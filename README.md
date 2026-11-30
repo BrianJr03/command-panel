@@ -13,7 +13,7 @@
 
 https://github.com/user-attachments/assets/fb2091b7-dc92-4c67-8b5d-bffaa5088878
 
-<p align="center"><sub>Music: “Careless Way” by Pecan Pie on <a href="https://uppbeat.io/c/pecan-pie">Uppbeat</a></sub></p>
+<p align="center"><sub>Music: “Hood 2 Hood” by Pecan Pie on <a href="https://uppbeat.io/c/pecan-pie">Uppbeat</a></sub></p>
 
 ---
 
