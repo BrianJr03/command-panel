@@ -21,14 +21,14 @@ https://github.com/user-attachments/assets/fe6379b3-bcc7-4a41-be42-1eb2219ed595
 
 Thor Command Panel stands on the shoulders of two projects:
 
-- **AYN's stock Dual-Screen Assistant** (`com.odin.dualscreen.assistant`) — the built-in app this replaces. Thor Command Panel rebuilds its layout, behavior and hardware integration so it feels native on the Thor.
-- **[Better Dual Screen Assistant](https://github.com/stormpanda/better-dual-screen-assistant) by stormpanda** — the source-available project that first showed how a normal app can stand in for the system assistant on this hardware. Everything shipped here is either my own work or re-derived from AYN's stock app. See [Upstream & licensing](#upstream--licensing) at the bottom.
+- **AYN's stock Dual-Screen Assistant** (`com.odin.dualscreen.assistant`): the built-in app this replaces. Thor Command Panel rebuilds its layout, behavior and hardware integration so it feels native on the Thor.
+- **[Better Dual Screen Assistant](https://github.com/stormpanda/better-dual-screen-assistant) by stormpanda**: the source-available project that first showed how a normal app can stand in for the system assistant on this hardware. Everything shipped here is either my own work or re-derived from AYN's stock app. See [Upstream & licensing](#upstream--licensing) at the bottom.
 
 ---
 
 ## Looks
 
-Thor Command Panel ships **16 overlay themes** (plus the stock look) — the whole panel re-skins live, fonts and all. Three favorites:
+Thor Command Panel ships **16 overlay themes** (plus the stock look). The whole panel re-skins live, fonts and all. Three favorites:
 
 | Aurora Glass | Tactical HUD | Stock |
 |:---:|:---:|:---:|
@@ -36,7 +36,7 @@ Thor Command Panel ships **16 overlay themes** (plus the stock look) — the who
 
 **[→ Browse all 17 looks](assets/looks/)** &nbsp;·&nbsp; or see the [gallery image](assets/looks-gallery.png) (Cartridge, Segment LCD, Terminal, Cockpit, Comic Panel, Neon Arcade, Bloom, Jelly, Y2K Chrome, E-Ink, Industrial, Sticker Book, Soft Console, …).
 
-> 🎨 **Want to add your own theme?** A single Look re-skins both the overlay and the companion. See the **[Theming Guide wiki](https://github.com/BrianJr03/command-panel/wiki)** — it walks through adding one (even with an AI agent) and the gotchas to watch for.
+> 🎨 **Want to add your own theme?** A single Look re-skins both the overlay and the companion. See the **[Theming Guide wiki](https://github.com/BrianJr03/command-panel/wiki)**. It walks through adding one (even with an AI agent) and the gotchas to watch for.
 >
 > 🧩 **Prefer no code?** Build your own in the **[Theme Studio](#theme-studio)** right on the device.
 >
@@ -81,40 +81,43 @@ Thor Command Panel ships **16 overlay themes** (plus the stock look) — the who
 
 ### Everything the stock assistant does
 - **Bottom-screen overlay** answering the AYN hardware button, as a persistent service.
-- **Screen modes** — dual screen, top-only, bottom-only (with real screen blanking).
+- **Screen modes**: dual screen, top-only, bottom-only (with real screen blanking).
 - **Brightness & volume** for each screen.
 - **60/120 Hz toggle** with a live FPS readout.
-- **Quick-setting tiles** — focus lock, performance mode, fan control (with stock's Custom 50 to 100% speed slider), clean memory, controller style, direct power, vibration, ambient LED, force landscape, theme.
-- **Hardware telemetry** — temperature, fan, and CPU / GPU / power / RAM gauges.
+- **Quick-setting tiles**: focus lock, performance mode, fan control (with stock's Custom 50 to 100% speed slider), clean memory, controller style, direct power, vibration, ambient LED, force landscape, theme.
+- **Hardware telemetry**: temperature, fan, and CPU / GPU / power / RAM gauges.
 - **Task** (recent apps) and **Settings** dialogs.
 
 ### What's added on top
 > The reason to run this instead of the stock app.
 
-- 🖌️ **[Theme Studio](#theme-studio)** — mix parts from any look or build one from scratch (Custom parts, shapes, colors, your own fonts) with a live preview; share looks as packs or follow GitHub theme repos for updates.
+- 🖌️ **[Theme Studio](#theme-studio)**: mix parts from any look or build one from scratch (Custom parts, shapes, colors, your own fonts) with a live preview; share looks as packs or follow GitHub theme repos for updates.
 - 🔗 **Shared look for Jarn**: Jarn (the Jarngreipr frontend) can match your current look's colors and fonts, including fonts you imported. Turn it on in Jarn's Look settings.
-- 🎨 **16 overlay themes** — Aurora Glass, Tactical HUD, Terminal, Segment LCD, Comic Panel, Cockpit, Neon Arcade, Bloom, Jelly, Y2K Chrome, E-Ink, and more. Each restyles cards, tiles, gauges, sliders and fonts.
+- 🎨 **16 overlay themes**: Aurora Glass, Tactical HUD, Terminal, Segment LCD, Comic Panel, Cockpit, Neon Arcade, Bloom, Jelly, Y2K Chrome, E-Ink, and more. Each restyles cards, tiles, gauges, sliders and fonts.
 - 🌄 **Backgrounds**: put your own PNG, JPG or WebP behind the panel on any look, or pick an **animated gradient**: 14 presets, or build your own in **Gradient Studio** (up to six colors, a style, a motion and a speed). Animated GIF/WebP images and moving gradients are under **Experimental**, play only while the panel is open, and a **Performance** page shows what they cost.
-- 📱 **Companion settings app** — a modern, fully **gamepad-navigable** console for configuring everything, with a guided tour of every section on first launch.
-- 🧩 **Customizable tiles** — turn each one on or off and **drag-and-drop to reorder** them. A **Background** tile switches your background image or gradient on and off right from the panel.
-- ✋ **Arrange mode** — long-press the overlay to drag-and-drop its cards into any layout.
-- ⏺️ **Replay Buffer** — a rolling screen-capture buffer you can dump to an MP4 clip after the moment. Capture the top screen, the bottom screen, or both stacked into one video. Save clips to internal storage or a folder on an **SD card or USB drive**; if the card is out, clips go to TCP Clips until it's back. It pauses while the screen is off or the lid is closed, so the Thor can still reach deep sleep, and turns back on when you wake it.
-- 💡 **Ambient-LED → accent sync** — the overlay accent follows the Thor's stick LED color.
-- 🚀 **Quick Launch** — a one-tap app launcher button in the nav bar.
-- ⏯️ **Media controls**: turn on **Media Controls** in General for previous, play/pause and next buttons in the middle of the panel's status bar. They control whatever is playing.
+- 📱 **Companion settings app**: a modern, fully **gamepad-navigable** console for configuring everything, with a guided tour of every section on first launch.
+- 🧩 **Customizable tiles**: turn each one on or off and **drag-and-drop to reorder** them. A **Background** tile switches your background image or gradient on and off right from the panel. A **ClusterTune** tile cycles your ClusterTune profiles.
+- ✋ **Arrange mode**: long-press the overlay to drag-and-drop its cards into any layout.
+- ⏺️ **Replay Buffer**: a rolling screen-capture buffer you can dump to an MP4 clip after the moment. Capture the top screen, the bottom screen, or both stacked into one video. Save clips to internal storage or a folder on an **SD card or USB drive**; if the card is out, clips go to TCP Clips until it's back. It pauses while the screen is off or the lid is closed, so the Thor can still reach deep sleep, and turns back on when you wake it.
+- ⚙️ **ClusterTune**: if you use [ClusterTune](https://github.com/AurelioB/ClusterTune/releases), set it up in **Extras → ClusterTune**. A panel tile cycles through the profiles you pick and shows the live one. Turn on **Swipe to ClusterTune** and swipe left on the panel for a ClusterTune page: see the live profile and limits, slide the CPU and GPU max limits and tap **Apply** (you get 10 seconds to keep them, or they go back on their own), watch the measured and target FPS while Auto Tune runs, or tap **Open ClusterTune**. The page opens locked, so swiping never changes a limit. Tap the padlock to unlock it. Games can have their own profile, limits or Auto Tune target. If ClusterTune isn't installed, the section offers **Get ClusterTune**.
+- 💡 **Ambient LED colors**: the overlay accent follows the Thor's stick LED color. Turn on **System colors from Ambient LED** and Android's own colors, like quick settings and the Settings app, follow it too.
+- 🚀 **Quick Launch and app dock**: a one-tap app launcher button in the nav bar. Turn on **Swipe to app dock** and pick up to 5 apps, then swipe the nav bar sideways to open one. **Open on** and **After launching** apply to dock apps too. Turn on **Hide button names** to show only icons, which also makes them bigger.
+- ⏯️ **Media controls**: turn on **Media Controls** in General for previous, play/pause and next buttons in the middle of the panel's status bar. They control whatever is playing, and step aside while System Shade's media card shows.
+- 🔔 **System Shade**: turn it on in **Extras** and allow notification access, then swipe right on the panel to see your notifications and what's playing. Tap a notification to open it on the top screen, tap X to dismiss it, or **Clear all**. Notifications you can't dismiss fold into **Ongoing**. A media card shows the art, title and artist with previous, play and next. Pick notifications, media or both. Private notifications hide their content while the Thor is locked.
 - 🔋 **Battery time estimate** and an option to **hide the network-speed** readout.
 - 💾 **Settings backup & restore.**
-- ⬆️ **In-app updates** — checks GitHub for new releases, shows the patch notes, and installs the update in one press (silently with root, otherwise through Android's installer). Skip a version if you like; What's New shows once after updating, with a **Tour** button that shows where each new feature lives.
+- ⬆️ **In-app updates**: checks GitHub for new releases, shows the patch notes, and installs the update in one press (silently with root, otherwise through Android's installer). Skip a version if you like; What's New shows once after updating, with a **Tour** button that shows where each new feature lives.
 - 🎮 **Full gamepad navigation** across the whole UI.
-- 🧷 **Quality-of-life:** the overlay reopens on your last tab, a pinned top nav bar, and a launcher icon of its own.
+- 🧷 **Quality-of-life:** the panel reopens on the tab and page you left it on (tile page, app dock, ClusterTune page or System Shade), dots next to the clock show which page you're on, the panel nudges sideways once the first time a swipe is on, a pinned top nav bar, and a launcher icon of its own.
 
 ---
 
 ## Requirements
 
 - An **AYN Thor** (the dual-screen Android handheld this targets).
-- The **stock Dual-Screen Assistant** present on the device — Command Panel loads AYN's icons from it at runtime rather than bundling copies (see below).
-- Root is obtained through the Thor's own `PServerBinder`, the same mechanism the stock app uses — no custom firmware or unlock needed.
+- The **stock Dual-Screen Assistant** present on the device. Command Panel loads AYN's icons from it at runtime rather than bundling copies (see below).
+- Root is obtained through the Thor's own `PServerBinder`, the same mechanism the stock app uses. No custom firmware or unlock needed.
+- ClusterTune features need the [ClusterTune](https://github.com/AurelioB/ClusterTune/releases) app. System Shade needs notification access, which Command Panel asks for when you turn it on.
 
 Command Panel installs side-by-side (`.debug` builds carry a `-debug` suffix). A **Replace Stock Assistant** toggle decides whether Command Panel or the built-in app answers the hardware button.
 
@@ -151,7 +154,7 @@ Signed release builds are produced by CI (`.github/workflows/build-release.yml`)
 
 **Sharing looks doesn't need a PR.** Build them in the [Theme Studio](#theme-studio), publish them in a repo made from the [tcp-themes template](https://github.com/BrianJr03/tcp-themes), and share the link.
 
-To add a **built-in** Look to the app itself, contribute a **new theme (Look)** — one Look re-skins both the overlay and the companion. The **[Theming Guide wiki](https://github.com/BrianJr03/command-panel/wiki)** is a full walkthrough (including a ready-to-use AI-agent prompt): the anatomy of a Look, a remix-existing-styles path vs. a new-renderer path, the screenshot workflow, and the gotchas (palette/contrast, font clipping, OFL-fonts-only, runtime stock icons). Please include before/after screenshots of both overlay tabs in your PR. Only contribute fonts/art/code you have the right to ship.
+To add a **built-in** Look to the app itself, contribute a **new theme (Look)**. One Look re-skins both the overlay and the companion. The **[Theming Guide wiki](https://github.com/BrianJr03/command-panel/wiki)** is a full walkthrough (including a ready-to-use AI-agent prompt): the anatomy of a Look, a remix-existing-styles path vs. a new-renderer path, the screenshot workflow, and the gotchas (palette/contrast, font clipping, OFL-fonts-only, runtime stock icons). Please include before/after screenshots of both overlay tabs in your PR. Only contribute fonts/art/code you have the right to ship.
 
 ---
 
@@ -161,7 +164,7 @@ Command Panel was **inspired by** stormpanda's Better Dual Screen Assistant (a s
 
 - **No upstream code is shipped.** BDSA was read as prior art; every technical fact was re-derived from AYN's own stock app. The app contains no stormpanda code.
 - **Only my own work was ported.** Features I wrote in my personal BDSA fork are mine to reuse; the few places that sat on upstream base code were **rewritten clean-room**, and the staging area that once held that work was **purged from this repo's git history**.
-- **No AYN art is redistributed.** The stock icons are loaded **at runtime** from the Thor's installed stock app — the repo and APK bundle **zero** AYN drawables.
+- **No AYN art is redistributed.** The stock icons are loaded **at runtime** from the Thor's installed stock app; the repo and APK bundle **zero** AYN drawables.
 - **Fonts** are SIL OFL 1.1, shipped with their notices.
 
 The full, auditable record lives in **[`docs/reference/LICENSE_COMPLIANCE.md`](docs/reference/LICENSE_COMPLIANCE.md)**.
