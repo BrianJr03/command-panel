@@ -150,7 +150,8 @@ internal fun ClusterTunePage(
                 if (hintShown) {
                     Text(
                         stringResource(R.string.overlay_clustertune_lock_hint),
-                        color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        // Primary, not accent: some looks' accents are too dark to read as text on the card.
+                        color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).debugBounds("ct_lock_hint"),
                     )
