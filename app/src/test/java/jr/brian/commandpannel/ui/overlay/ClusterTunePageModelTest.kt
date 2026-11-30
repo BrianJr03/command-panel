@@ -3,6 +3,9 @@ package jr.brian.commandpannel.ui.overlay
 import jr.brian.commandpannel.system.ClusterTuneContract as Ct
 import jr.brian.commandpannel.system.ClusterTuneStatus
 import jr.brian.commandpannel.system.ClusterTuneUi
+import jr.brian.commandpannel.system.CtAppDetection
+import jr.brian.commandpannel.system.CtApps
+import jr.brian.commandpannel.system.CtAutoTune
 import jr.brian.commandpannel.system.CtEffective
 import jr.brian.commandpannel.system.CtProfile
 import jr.brian.commandpannel.system.CtProfileRef
@@ -124,6 +127,46 @@ class ClusterTunePageModelTest {
         assertEquals("Name of bundled_large", ClusterTunePageModel.liveProfileName(ready("bundled_large")))
         assertNull(ClusterTunePageModel.liveProfileName(ready(null)))
         assertNull(ClusterTunePageModel.liveProfileName(ClusterTuneUi()))
+    }
+
+    @Test
+    fun `the header falls back to the applying setting's name, then Custom`() {
+        val gameCustom = CtEffective("app", "app:com.game", "Genshin settings", listOf("com.game"))
+        assertEquals("Name of mine", ClusterTunePageModel.liveName(ready("mine", gameCustom)))
+        assertEquals("Genshin settings", ClusterTunePageModel.liveName(ready(null, gameCustom)))
+        assertNull(ClusterTunePageModel.liveName(ready(null, gameCustom.copy(name = " "))))
+        assertNull(ClusterTunePageModel.liveName(ready(null)))
+    }
+
+    // ---- Auto Tune and app detection ----
+
+    private fun auto(active: Boolean = true, target: Int? = 60, measured: Double? = 57.6, status: String? = "optimizing") =
+        CtAutoTune(enabled = true, active = active, targetFps = target, packageName = "com.game", status = status,
+            reason = null, measuredFps = measured, frameBackend = null, message = null)
+
+    @Test
+    fun `the Auto Tune line shows only while it runs, with measured and target FPS and the status`() {
+        assertNull(ClusterTunePageModel.autoTuneLine(null))
+        assertNull(ClusterTunePageModel.autoTuneLine(auto(active = false)))
+        assertEquals(CtAutoTuneLine(60, 58, CtAutoTuneStatus.OPTIMIZING), ClusterTunePageModel.autoTuneLine(auto()))
+        assertEquals(CtAutoTuneLine(60, 58, CtAutoTuneStatus.MONITORING), ClusterTunePageModel.autoTuneLine(auto(status = "monitoring")))
+        // Still waiting for frames: any measured value is stale, so it isn't shown.
+        assertEquals(CtAutoTuneLine(60, null, CtAutoTuneStatus.WAITING), ClusterTunePageModel.autoTuneLine(auto(status = "waiting_for_frames")))
+        // Statuses we don't know (like "stopped") and missing numbers are left out, not guessed.
+        assertEquals(CtAutoTuneLine(null, null, null), ClusterTunePageModel.autoTuneLine(auto(target = null, measured = null, status = "stopped")))
+    }
+
+    @Test
+    fun `app detection being down is said only when per-app settings or Auto Tune need it`() {
+        val down = CtAppDetection(connected = false, error = "x")
+        val base = ready("mine")
+        fun withDetection(d: CtAppDetection?, apps: CtApps? = null, autoOn: Boolean = false) =
+            base.copy(state = base.state!!.copy(appDetection = d, autoTune = if (autoOn) auto(active = false) else null), apps = apps)
+        assertFalse(ClusterTunePageModel.detectionDown(withDetection(down)))
+        assertTrue(ClusterTunePageModel.detectionDown(withDetection(down, autoOn = true)))
+        assertTrue(ClusterTunePageModel.detectionDown(withDetection(down, apps = CtApps(true, down, emptyList()))))
+        assertFalse(ClusterTunePageModel.detectionDown(withDetection(CtAppDetection(true, null), autoOn = true)))
+        assertFalse(ClusterTunePageModel.detectionDown(withDetection(null, autoOn = true)))
     }
 
     // ---- live chip ----

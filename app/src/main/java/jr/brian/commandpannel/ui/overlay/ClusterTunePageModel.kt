@@ -3,6 +3,7 @@ package jr.brian.commandpannel.ui.overlay
 import jr.brian.commandpannel.system.ClusterTuneContract as Ct
 import jr.brian.commandpannel.system.ClusterTuneStatus
 import jr.brian.commandpannel.system.ClusterTuneUi
+import jr.brian.commandpannel.system.CtAutoTune
 import jr.brian.commandpannel.system.CtEffective
 import jr.brian.commandpannel.system.CtKeepState
 import jr.brian.commandpannel.system.CtProfile
@@ -94,6 +95,39 @@ object ClusterTunePageModel {
     /** The live profile's name, or null for custom values (no profile; shown as Custom, like the tile). */
     fun liveProfileName(ui: ClusterTuneUi): String? = ui.state?.profile?.name
 
+    /**
+     * The header's name: the live profile's, else the name ClusterTune gives the setting that applied the values (for
+     * example a game's own settings), else null for Custom.
+     */
+    fun liveName(ui: ClusterTuneUi): String? =
+        liveProfileName(ui) ?: ui.state?.effective?.name?.takeIf { it.isNotBlank() }
+
+    /** What the Auto Tune line says while Auto Tune runs, or null when it isn't running. */
+    fun autoTuneLine(auto: CtAutoTune?): CtAutoTuneLine? {
+        if (auto?.active != true) return null
+        val status = when (auto.status) {
+            AUTO_WAITING -> CtAutoTuneStatus.WAITING
+            AUTO_OPTIMIZING -> CtAutoTuneStatus.OPTIMIZING
+            AUTO_MONITORING -> CtAutoTuneStatus.MONITORING
+            else -> null
+        }
+        val measured = auto.measuredFps?.takeIf { it >= 0 && status != CtAutoTuneStatus.WAITING }?.let { Math.round(it).toInt() }
+        return CtAutoTuneLine(auto.targetFps?.takeIf { it > 0 }, measured, status)
+    }
+
+    /** How often the page re-reads ClusterTune's state while Auto Tune runs. */
+    const val AUTO_TUNE_POLL_MS = 2_000L
+
+    /**
+     * Whether to say app detection is down: per-app settings and Auto Tune only act while it's connected, so only when
+     * one of them is set up.
+     */
+    fun detectionDown(ui: ClusterTuneUi): Boolean {
+        val connected = (ui.state?.appDetection ?: ui.apps?.appDetection)?.connected ?: return false
+        if (connected) return false
+        return ui.state?.autoTune?.enabled == true || ui.apps?.autoTuneEnabled == true || !ui.apps?.assignments.isNullOrEmpty()
+    }
+
     /** Whether the chip for [profileId] is the live one. Nothing is lit until ClusterTune is ready. */
     fun isLive(ui: ClusterTuneUi, profileId: String): Boolean =
         ui.status == ClusterTuneStatus.Ready && ui.state?.profile?.id == profileId
@@ -113,10 +147,19 @@ object ClusterTunePageModel {
     fun shouldApply(ui: ClusterTuneUi, profileId: String, busy: Boolean): Boolean =
         !busy && ui.status == ClusterTuneStatus.Ready && !isLive(ui, profileId)
 
+    const val AUTO_WAITING = "waiting_for_frames"
+    const val AUTO_OPTIMIZING = "optimizing"
+    const val AUTO_MONITORING = "monitoring"
+
     const val SOURCE_APP = "app"
     const val SOURCE_SLEEP = "sleep"
     const val SOURCE_COMBINED = "combined"
 }
+
+/** The Auto Tune line's parts; any can be missing. [measured] is rounded FPS. */
+data class CtAutoTuneLine(val target: Int?, val measured: Int?, val status: CtAutoTuneStatus?)
+
+enum class CtAutoTuneStatus { WAITING, OPTIMIZING, MONITORING }
 
 /** Which of the ClusterTune page's controls take touches right now (#107). */
 data class CtPageControls(

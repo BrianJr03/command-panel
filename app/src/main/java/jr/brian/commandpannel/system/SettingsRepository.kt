@@ -736,6 +736,8 @@ class SettingsRepository(
 
     override fun refreshClusterTune() = clusterTune.refresh()
 
+    override fun pollClusterTuneState() = clusterTune.refreshState()
+
     /** The ClusterTune page's Apply (#98): writes on ClusterTune's own thread, then toasts what needs saying. */
     override fun applyClusterTuneTuning(json: String) {
         val status = clusterTune.ui.value.status

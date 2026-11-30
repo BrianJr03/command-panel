@@ -213,7 +213,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(
                 }.getOrNull()
         }
     }
-    val name = ClusterTunePageModel.liveProfileName(ui) ?: stringResource(R.string.tile_clustertune_custom)
+    val name = ClusterTunePageModel.liveName(ui) ?: stringResource(R.string.tile_clustertune_custom)
     val sourceText = when (source) {
         is CtSourceLine.App -> stringResource(R.string.overlay_clustertune_source_app, source.app)
         CtSourceLine.Sleep -> stringResource(R.string.overlay_clustertune_source_sleep)
@@ -226,11 +226,38 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(
         color = colors.primary, fontSize = 22.sp, fontWeight = FontWeight.Bold, style = tccDisplayTextStyle(),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
-    ui.state?.autoTune?.takeIf { it.active }?.let { auto ->
+    val autoLine = ClusterTunePageModel.autoTuneLine(ui.state?.autoTune)
+    if (autoLine != null) {
+        // ClusterTune doesn't signal Auto Tune's steps, so the page re-reads its state while Auto Tune runs.
+        LaunchedEffect(Unit) {
+            while (true) {
+                kotlinx.coroutines.delay(ClusterTunePageModel.AUTO_TUNE_POLL_MS)
+                actions.pollClusterTuneState()
+            }
+        }
+        val fps = when {
+            autoLine.measured != null && autoLine.target != null ->
+                stringResource(R.string.overlay_clustertune_autotune_measured_target, autoLine.measured, autoLine.target)
+            autoLine.target != null -> stringResource(R.string.overlay_clustertune_autotune_target, autoLine.target)
+            else -> stringResource(R.string.overlay_clustertune_autotune)
+        }
+        val status = when (autoLine.status) {
+            CtAutoTuneStatus.WAITING -> stringResource(R.string.overlay_clustertune_autotune_waiting)
+            CtAutoTuneStatus.OPTIMIZING -> stringResource(R.string.overlay_clustertune_autotune_optimizing)
+            CtAutoTuneStatus.MONITORING -> stringResource(R.string.overlay_clustertune_autotune_monitoring)
+            null -> null
+        }
         Text(
-            auto.targetFps?.let { stringResource(R.string.overlay_clustertune_autotune_target, it) }
-                ?: stringResource(R.string.overlay_clustertune_autotune),
+            if (status != null) stringResource(R.string.overlay_clustertune_autotune_status, fps, status) else fps,
             color = colors.secondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.debugBounds("ct_autotune_line"),
+        )
+    }
+    if (ClusterTunePageModel.detectionDown(ui)) {
+        Text(
+            stringResource(R.string.overlay_clustertune_detection_down),
+            color = colors.secondary, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.debugBounds("ct_detection_down"),
         )
     }
     // Header, profiles and Stock sit together at the top; the space below is kept for the tuning sliders.

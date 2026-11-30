@@ -347,6 +347,16 @@ class ClusterTuneRepository private constructor(
     }
 
     /**
+     * Main thread. Reads `state.get` again. The ClusterTune page polls this while Auto Tune runs, since ClusterTune
+     * signals Auto Tune starting and stopping but not its steps (measured FPS, status).
+     */
+    fun refreshState() {
+        if (!active) return
+        synchronized(pending) { pending += CtRead.STATE }
+        scheduleFlush(immediate = true)
+    }
+
+    /**
      * Main thread. Reads everything again, for example after the user answered the access question. When not active
      * though the tile is on and someone holds the repository (#106), activates instead, which reads everything.
      */

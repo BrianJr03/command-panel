@@ -6,6 +6,14 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **Bigger icons without names**
+  - Where: panel: nav bar and app dock, with Hide button names or Hide app names on
+  - Spot: none
+  - Callout: With names hidden, the panel's nav bar and app dock icons grow a little bigger so they're easier to tap.
+- **Auto Tune and app detection on the ClusterTune page**
+  - Where: panel: the ClusterTune page, under the profile name
+  - Spot: none
+  - Callout: While Auto Tune runs, the panel's ClusterTune page shows the measured and target FPS and what it's doing. If app detection stops, the page says per-app settings and Auto Tune are paused. A game's own settings now show by name instead of Custom.
 - **System colors from Ambient LED** (#101)
   - Where: Appearance, System colors from Ambient LED (under Accent from Ambient LED)
   - Spot: RGB_ACCENT

@@ -38,6 +38,12 @@
     <string name="overlay_clustertune_source_combined_app">combined: %1$s</string>
     <string name="overlay_clustertune_autotune">Auto Tune is on</string>
     <string name="overlay_clustertune_autotune_target">Auto Tune is on, aiming for %1$d FPS</string>
+    <string name="overlay_clustertune_autotune_measured_target">Auto Tune: %1$d of %2$d FPS</string>
+    <string name="overlay_clustertune_autotune_status">%1$s · %2$s</string>
+    <string name="overlay_clustertune_autotune_waiting">waiting for frames</string>
+    <string name="overlay_clustertune_autotune_optimizing">optimizing</string>
+    <string name="overlay_clustertune_autotune_monitoring">monitoring</string>
+    <string name="overlay_clustertune_detection_down">App detection is off in ClusterTune, so per-app settings and Auto Tune are paused.</string>
     <string name="overlay_clustertune_profiles">Profiles</string>
     <string name="overlay_clustertune_no_profiles">No profiles yet. Add some in ClusterTune.</string>
     <string name="overlay_clustertune_stock">Stock</string>

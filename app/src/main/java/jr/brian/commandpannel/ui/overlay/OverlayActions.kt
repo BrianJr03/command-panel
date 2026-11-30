@@ -69,6 +69,9 @@ interface OverlayActions {
     /** The ClusterTune page's Check again: reads ClusterTune again. A no-op elsewhere. */
     fun refreshClusterTune() {}
 
+    /** The ClusterTune page, every few seconds while Auto Tune runs: reads ClusterTune's live state again. */
+    fun pollClusterTuneState() {}
+
     /** The ClusterTune page's Apply (#98): sends [json] (`tuning.set`) and starts the keep-or-revert countdown. */
     fun applyClusterTuneTuning(json: String) {}
 
