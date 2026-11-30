@@ -127,6 +127,28 @@ object ShadeNotifications {
     fun iconId(kind: String, key: String, postTime: Long): String = "$kind:$key@$postTime"
 }
 
+/** When the shade asks the system to bind its listener again (#122). Pure, so it is unit-tested. */
+object ShadeRebind {
+    /** At most one rebind request per this while the listener stays unbound. */
+    const val MIN_INTERVAL_MS = 5_000L
+
+    /**
+     * True when the shade is on, access is allowed, the listener isn't connected or was [snoozed] (unbound on request,
+     * which a connection that's still open doesn't show), and no request went out in the last [MIN_INTERVAL_MS]
+     * ([lastRequestAt] null when none has since the listener last connected).
+     */
+    fun shouldRebind(
+        enabled: Boolean,
+        access: ShadeAccess,
+        connected: Boolean,
+        snoozed: Boolean,
+        now: Long,
+        lastRequestAt: Long?,
+    ): Boolean =
+        enabled && access == ShadeAccess.GRANTED && (!connected || snoozed) &&
+            (lastRequestAt == null || now - lastRequestAt >= MIN_INTERVAL_MS)
+}
+
 /** Which media session the card follows. Pure, so it is unit-tested. */
 object ShadeMediaPick {
     // android.media.session.PlaybackState values, so this stays free of Android classes.

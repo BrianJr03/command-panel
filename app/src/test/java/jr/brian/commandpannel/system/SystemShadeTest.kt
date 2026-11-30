@@ -113,6 +113,28 @@ class SystemShadeTest {
         assertTrue(ShadeMediaPick.canPrevious(16L))
     }
 
+    @Test fun rebindsOnlyWhenOnAllowedAndUnbound() {
+        val g = ShadeAccess.GRANTED
+        assertTrue(ShadeRebind.shouldRebind(true, g, connected = false, snoozed = false, now = 0, lastRequestAt = null))
+        assertFalse(ShadeRebind.shouldRebind(false, g, connected = false, snoozed = true, now = 0, lastRequestAt = null))
+        assertFalse(ShadeRebind.shouldRebind(true, g, connected = true, snoozed = false, now = 0, lastRequestAt = null))
+        for (a in listOf(ShadeAccess.UNKNOWN, ShadeAccess.MISSING, ShadeAccess.REVOKED, ShadeAccess.NO_ROOT)) {
+            assertFalse(ShadeRebind.shouldRebind(true, a, connected = false, snoozed = true, now = 0, lastRequestAt = null))
+        }
+    }
+
+    @Test fun rebindsAConnectedListenerThatWasSnoozed() {
+        val g = ShadeAccess.GRANTED
+        assertTrue(ShadeRebind.shouldRebind(true, g, connected = true, snoozed = true, now = 0, lastRequestAt = null))
+    }
+
+    @Test fun rebindIsThrottledWhileStillUnbound() {
+        val g = ShadeAccess.GRANTED
+        val gap = ShadeRebind.MIN_INTERVAL_MS
+        assertFalse(ShadeRebind.shouldRebind(true, g, false, false, now = 1_000 + gap - 1, lastRequestAt = 1_000))
+        assertTrue(ShadeRebind.shouldRebind(true, g, false, false, now = 1_000 + gap, lastRequestAt = 1_000))
+    }
+
     @Test fun artIdFollowsTrackAndSize() {
         val a = ShadeMediaPick.artId("p", "song", "band", 100, 100)
         assertNotEquals(a, ShadeMediaPick.artId("p", "song", "band", 512, 512))

@@ -89,6 +89,10 @@ class SystemShadeRepository private constructor(private val context: Context) {
     private var mediaJob: Job? = null
     private var mediaRegistered = false
     private var controller: MediaController? = null
+    /** When [rebindIfNeeded] last asked for a rebind (elapsed realtime), or null since the listener last connected. */
+    private var lastRebindAt: Long? = null
+    /** This process asked the system to unbind the listener (the shade was off) and hasn't asked to rebind since. */
+    private var snoozed = false
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == SystemShadePrefs.ENABLED || key == SystemShadePrefs.NOTIFICATIONS || key == SystemShadePrefs.MEDIA) {
@@ -104,7 +108,7 @@ class SystemShadeRepository private constructor(private val context: Context) {
 
     /**
      * Debug builds only (scripts/verify-system-shade-data.sh): `am broadcast -a <pkg prefix>.action.DEBUG_SHADE
-     * --es op <previous|playpause|next|clear|dump>` drives the actions and logs the state. Like the service's debug
+     * --es op <previous|playpause|next|clear|shade_on|shade_off|dump>` drives the actions and logs the state. Like the service's debug
      * actions it needs DUMP, which only adb and root have.
      */
     private fun registerDebugReceiver() {
@@ -115,6 +119,9 @@ class SystemShadeRepository private constructor(private val context: Context) {
                     "playpause" -> mediaPlayPause()
                     "next" -> mediaNext()
                     "clear" -> clearAll()
+                    // The companion switch's path: the pref listener reacts, with the app running (#122).
+                    "shade_on", "shade_off" ->
+                        prefs.edit().putBoolean(SystemShadePrefs.ENABLED, intent.getStringExtra("op") == "shade_on").apply()
                 }
                 val s = _state.value
                 Log.i(
@@ -176,9 +183,12 @@ class SystemShadeRepository private constructor(private val context: Context) {
 
     internal fun onListenerConnected(service: ShadeListenerService) {
         listener = service
+        lastRebindAt = null
         if (!_state.value.enabled) {
             // Allowed by hand while the shade is off: nothing should arrive.
-            runCatching { service.requestUnbind() }
+            val ok = runCatching { service.requestUnbind() }.onFailure { Log.w(TAG, "requestUnbind failed", it) }.isSuccess
+            if (ok) snoozed = true
+            if (BuildConfig.DEBUG) Log.i(TAG, "listener connected while off: requestUnbind ok=$ok")
             return
         }
         changeGen++
@@ -263,12 +273,13 @@ class SystemShadeRepository private constructor(private val context: Context) {
         _state.value = now
         if (now.enabled && !before.enabled) {
             changeGen++
-            if (started) grant(force = false)
+            // Access may already be allowed (by hand, or by the companion's card): read it, so sync() rebinds (#122).
+            if (started) grant(force = false) else refreshAccess()
         } else if (!now.enabled && before.enabled) {
             val service = listener
             scope.launch {
                 withContext(work) { PermissionGranter.revokeNotificationListener(context) }
-                runCatching { service?.requestUnbind() }
+                if (service != null && runCatching { service.requestUnbind() }.isSuccess) snoozed = true
                 refreshAccess()
             }
         }
@@ -279,10 +290,7 @@ class SystemShadeRepository private constructor(private val context: Context) {
     private fun grant(force: Boolean) {
         scope.launch {
             val access = withContext(work) { PermissionGranter.ensureNotificationListener(context, force) }
-            if (access == ShadeAccess.GRANTED && listener == null) {
-                // Bind (again) a listener that was unbound while the shade was off.
-                runCatching { NotificationListenerService.requestRebind(listenerComponent) }
-            }
+            // sync() rebinds a listener that was unbound while the shade was off.
             _state.update { it.copy(access = access) }
             if (BuildConfig.DEBUG) Log.i(TAG, "access $access")
             sync()
@@ -302,6 +310,7 @@ class SystemShadeRepository private constructor(private val context: Context) {
     /** Brings reads and callbacks in line with the switches, the panel and the screen. */
     private fun sync() {
         val s = _state.value
+        rebindIfNeeded()
         if (notificationsLive()) {
             if (changeGen != readGen) scheduleNotifications(0)
         } else {
@@ -317,6 +326,24 @@ class SystemShadeRepository private constructor(private val context: Context) {
             if (s.media != null) _state.update { it.copy(media = null) }
         }
         pruneImages()
+    }
+
+    /**
+     * Asks the system to bind the listener again when the shade is on, access is allowed, and the listener isn't
+     * connected or was unbound (snoozed) by this process (#122). A listener that connected while the shade was off
+     * unbound itself, and Android keeps a snoozed listener unbound (from the next restart or reboot on) until someone
+     * asks. Runs from every [sync] (start, the switch, access reads, the panel showing), so [ShadeRebind] keeps it to
+     * one request per [ShadeRebind.MIN_INTERVAL_MS].
+     */
+    private fun rebindIfNeeded() {
+        val s = _state.value
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!ShadeRebind.shouldRebind(s.enabled, s.access, listener != null, snoozed, now, lastRebindAt)) return
+        lastRebindAt = now
+        val ok = runCatching { NotificationListenerService.requestRebind(listenerComponent) }
+            .onFailure { Log.w(TAG, "requestRebind failed", it) }.isSuccess
+        if (ok) snoozed = false
+        if (BuildConfig.DEBUG) Log.i(TAG, "requestRebind ok=$ok")
     }
 
     private fun scheduleNotifications(delayMs: Long) {
