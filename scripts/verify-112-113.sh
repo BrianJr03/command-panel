@@ -208,7 +208,8 @@ reads_since() {
   [ -n "$pid" ] || { echo 0; return; }
   adb logcat -d -v brief -T "$1" --pid="$pid" -s ClusterTune:D 2>/dev/null | tr -d '\r' | grep -c ' read '
 }
-companion_top() { focused_top | grep -q "$COMPANION"; }
+# Matched on a captured string: piping dumpsys into `grep -q` fails under pipefail once grep exits early (SIGPIPE).
+companion_top() { local f; f="$(focused_top)"; [[ "$f" == *"$COMPANION"* ]]; }
 open_companion_section() {
   guard_focus
   sh_dev am start -W -n "$COMPANION" --display 0 --es section clustertune >/dev/null
