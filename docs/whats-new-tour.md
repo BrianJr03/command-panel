@@ -14,6 +14,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: panel: the ClusterTune page, under the profile name
   - Spot: none
   - Callout: While Auto Tune runs, the panel's ClusterTune page shows the measured and target FPS and what it's doing. If app detection stops, the page says per-app settings and Auto Tune are paused. A game's own settings now show by name instead of Custom.
+- **Open ClusterTune from the panel**
+  - Where: panel: the ClusterTune page, next to Apply and Reset
+  - Spot: none
+  - Callout: Need to make or edit a profile? Tap Open ClusterTune on the panel's ClusterTune page to jump straight to the app.
 - **System colors from Ambient LED** (#101)
   - Where: Appearance, System colors from Ambient LED (under Accent from Ambient LED)
   - Spot: RGB_ACCENT

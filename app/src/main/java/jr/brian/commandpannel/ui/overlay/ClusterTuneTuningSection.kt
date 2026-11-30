@@ -177,6 +177,11 @@ internal fun ColumnScope.ClusterTuneTuning(
                 stringResource(R.string.overlay_clustertune_reset), lit = false, dimmed = !M.isDirty(ds),
                 modifier = Modifier.debugBounds("ct_reset"), enabled = controls.applyReset,
             ) { update(M.reset(ds)) }
+            // Changes no limit, so it works while the page is locked too.
+            PageChip(
+                stringResource(R.string.overlay_clustertune_open), lit = false,
+                modifier = Modifier.debugBounds("ct_open_app"),
+            ) { actions.openClusterTune() }
             if (keep is CtKeepState.Applying) {
                 Text(stringResource(R.string.overlay_clustertune_applying), color = colors.secondary, fontSize = 12.sp)
             }

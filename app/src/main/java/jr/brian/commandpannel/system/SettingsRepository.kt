@@ -738,6 +738,13 @@ class SettingsRepository(
 
     override fun pollClusterTuneState() = clusterTune.refreshState()
 
+    /** Opens ClusterTune like a Quick Launch app (same screen and after-launch setting), or toasts when it can't. */
+    override fun openClusterTune() {
+        val app = context.packageManager.getLaunchIntentForPackage(ClusterTuneContract.PACKAGE)?.component
+        if (app != null && QuickLaunch.launch(context, app)) onQuickLaunched(app)
+        else onToast(str(R.string.msg_clustertune_open_failed))
+    }
+
     /** The ClusterTune page's Apply (#98): writes on ClusterTune's own thread, then toasts what needs saying. */
     override fun applyClusterTuneTuning(json: String) {
         val status = clusterTune.ui.value.status

@@ -76,6 +76,7 @@
     <string name="overlay_clustertune_allow_lower_desc">Lets the max sliders go below about half of stock. Very low limits can make games stutter or freeze.</string>
     <string name="overlay_clustertune_apply">Apply</string>
     <string name="overlay_clustertune_reset">Reset</string>
+    <string name="overlay_clustertune_open">Open ClusterTune</string>
     <string name="overlay_clustertune_warning">Changing CPU or GPU limits can affect stability, performance, heat and battery life. Start with values you trust, and pick Stock to go back to normal limits.</string>
     <string name="overlay_clustertune_autotune_confirm">This stops Auto Tune for the current game. Apply anyway?</string>
     <string name="overlay_clustertune_cancel">Cancel</string>

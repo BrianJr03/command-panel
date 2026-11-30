@@ -69,6 +69,9 @@ interface OverlayActions {
     /** The ClusterTune page's Check again: reads ClusterTune again. A no-op elsewhere. */
     fun refreshClusterTune() {}
 
+    /** The ClusterTune page's Open ClusterTune: opens the ClusterTune app like a Quick Launch app. A no-op elsewhere. */
+    fun openClusterTune() {}
+
     /** The ClusterTune page, every few seconds while Auto Tune runs: reads ClusterTune's live state again. */
     fun pollClusterTuneState() {}
 
