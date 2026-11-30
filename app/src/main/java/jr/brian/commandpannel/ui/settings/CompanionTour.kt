@@ -109,6 +109,8 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     /** The ClusterTune section's main card (#95). */
     CLUSTERTUNE_SECTION,
     BUTTON_ORDER, QUICK_LAUNCH,
+    /** Nav Bar's App dock header and card (#104, #109). */
+    APP_DOCK_CARD,
     TILE_LABELS, TILE_ORDER, TILE_PICKER,
     OVERLAY_THEME, FOLLOW_LOOK, RGB_ACCENT,
     ACTIVE_LOOK, MIX, MY_LOOKS, PACKS, REPOS, DEFAULT_REPO, BUILTIN,
@@ -194,6 +196,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
         sectionIntro(navBar, R.string.tour_nav_bar_body),
         TourStep(navBar, TourSpot.BUTTON_ORDER, R.string.settings_button_order, R.string.tour_button_order_body),
         TourStep(navBar, TourSpot.QUICK_LAUNCH, R.string.settings_quick_launch, R.string.tour_quick_launch_body),
+        TourStep(navBar, TourSpot.APP_DOCK_CARD, R.string.settings_dock_header, R.string.tour_app_dock_body),
 
         sectionIntro(tiles, R.string.tour_tiles_body),
         TourStep(tiles, TourSpot.TILE_LABELS, R.string.settings_hide_tile_labels, R.string.tour_tile_labels_body),

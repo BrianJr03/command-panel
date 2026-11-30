@@ -1722,7 +1722,10 @@ class SettingsViewModel @Inject constructor(
     private fun beginTour(whatsNew: String?) {
         // Waits (paused at its first step) while the overlay's onboarding is on screen.
         if (overlayOnboardingOnScreen) { pausedTourStep = 0; pausedTourWhatsNew = whatsNew; return }
-        // The Nav Bar section's cards are hidden while its app picker is open.
+        // A section's cards are hidden while one of its pickers or editors is open, so a spot would vanish: close
+        // Quick Launch's and the app dock's pickers (Nav Bar) and ClusterTune's per-app picker and editor.
+        appDock.closePicker()
+        clusterTuneApps.closeSubViews()
         _state.value = _state.value.copy(tourStep = 0, tourWhatsNew = whatsNew, appPickerOpen = false)
     }
 

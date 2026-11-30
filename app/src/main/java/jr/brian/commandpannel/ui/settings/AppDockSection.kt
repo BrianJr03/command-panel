@@ -78,9 +78,8 @@ internal fun AppDockCard(ui: AppDockUi, model: AppDockModel, focus: AppDockFocus
     reorder.onCommit = model::reorder
     LaunchedEffect(keys) { reorder.sync(keys) }
 
-    SectionHeader(stringResource(R.string.settings_dock_header))
-    // The APP_DOCK_CARD tour spot comes at "ship it", with its what's-new step (every spot needs a step).
-    Card {
+    SectionHeader(stringResource(R.string.settings_dock_header), Modifier.tourTarget(TourSpot.APP_DOCK_CARD))
+    Card(Modifier.tourTarget(TourSpot.APP_DOCK_CARD)) {
         SwitchRow(
             stringResource(R.string.settings_dock_switch),
             stringResource(R.string.settings_dock_switch_desc),
