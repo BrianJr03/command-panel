@@ -1917,6 +1917,8 @@ private fun Appearance(
         stringResource(R.string.settings_os_monet_led),
         stringResource(R.string.settings_os_monet_led_desc),
         state.osMonetFromLed, vm::setOsMonetFromLed,
+        // Joined with Accent from Ambient LED into one spot, so the what's-new step (#110) lights both.
+        Modifier.tourTarget(TourSpot.RGB_ACCENT),
     )
 }
 

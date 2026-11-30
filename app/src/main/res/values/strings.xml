@@ -1210,7 +1210,7 @@
     <string name="tour_new_clustertune_apps_title">Per-app ClusterTune</string>
     <string name="tour_new_clustertune_apps_body">Once ClusterTune connects, a Per-app card shows up in this section. Give a game its own profile, custom max limits or an Auto Tune target, and ClusterTune switches to it while that game is open.</string>
     <string name="tour_new_app_dock_body">Turn on Swipe to app dock and pick up to 5 apps. Swipe the panel\'s nav bar sideways and tap one to open it. Hide app names and Hide button names show only the icons.</string>
-    <string name="tour_new_system_colors_body">Turn on System colors from Ambient LED, just below this, and Android\'s own colors, like quick settings and the Settings app, follow your Ambient LED color too.</string>
+    <string name="tour_new_system_colors_body">Turn on System colors from Ambient LED and Android\'s own colors, like quick settings and the Settings app, follow your Ambient LED color too.</string>
     <string name="tour_new_fixes_v016_title">Fixes</string>
     <string name="tour_new_fixes_v016_body">A keyboard screen pin now holds through lock, unlock and restarts, and the panel\'s GPU ring fills again. If ClusterTune stops answering, its section offers Reconnect.</string>
     <plurals name="msg_restored_settings">
