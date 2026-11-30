@@ -120,6 +120,11 @@ listener_back() {
   if ! ${listener_before:-true} && listener_allowed; then
     sh_dev cmd notification disallow_listener "$PKG/jr.brian.commandpannel.service.ShadeListenerService"
     echo "  notification access taken back (it wasn't allowed before the run)"
+  elif ${listener_before:-false} && ! listener_allowed; then
+    # Turning the shade off mid-run took Command Panel's grant back, and the restored prefs say it granted it, so the
+    # app now reads it as revoked by hand and won't grant it again by itself: allow it again, as it was.
+    sh_dev cmd notification allow_listener "$PKG/jr.brian.commandpannel.service.ShadeListenerService"
+    echo "  notification access allowed again (it was allowed before the run)"
   fi
 }
 listener_before=false; listener_allowed && listener_before=true
@@ -157,6 +162,9 @@ for k in "$SHADE_KEY" clustertune_swipe_page overlay_onboarding_seen hint_ct_swi
   add="$add    <boolean name=\"$k\" value=\"true\" />\n"
 done
 sh_dev "run-as $PKG sed -i $edit -e 's|</map>|$add</map>|' $PREFS"
+# Allowed, the notification listener is bound again within a second of a force-stop, so the process may be back
+# with the old prefs in memory: stop it again so the next start reads the edited file.
+sh_dev am force-stop "$PKG"
 check "System Shade on" test "$(pref $SHADE_KEY)" = true
 check "Swipe to ClusterTune on" test "$(pref clustertune_swipe_page)" = true
 $ct_tile_on || echo "  info  the ClusterTune tile isn't on: its page stays off, so the ClusterTune steps SKIP"
@@ -229,6 +237,9 @@ set_bools() {
     a="$a    <boolean name=\"${kv%%=*}\" value=\"${kv#*=}\" />\n"
   done
   sh_dev "run-as $PKG sed -i $e -e 's|</map>|$a</map>|' $PREFS"
+  # Allowed, the notification listener is bound again within a second of a force-stop, so the process may be back
+  # with the old prefs in memory: stop it again so the next start reads the edited file.
+  sh_dev am force-stop "$PKG"
   guard_focus
   start_service
   hide_panel
@@ -238,10 +249,33 @@ peek_log() { adb logcat -d -v brief -s OverlayDebug:D 2>/dev/null | tr -d '\r' |
 step "System Shade swipe hint"
 set_bools "$SHADE_HINT=false" hint_ct_swipe_seen=true hint_dock_swipe_seen=true
 check "hint pref cleared" test "$(pref $SHADE_HINT)" = false
-open_panel
+# The peek is over in well under a second, often before the log line is read, so screenshots run in a burst from
+# before the panel opens; the frame least like the settled one (lowest PSNR against the last frame) is the mid-peek.
+peek_burst() { local i; for i in $(seq -w 1 16); do adb exec-out screencap -d "$BOTTOM_PHYSICAL" -p > "$OUT_DIR/hint_peek_$i.png" 2>/dev/null; done; }
+pick_mid_peek() {
+  local last f best="" low=999 v
+  last="$(ls "$OUT_DIR"/hint_peek_*.png | tail -1)"
+  for f in "$OUT_DIR"/hint_peek_*.png; do
+    [ "$f" = "$last" ] && continue
+    v="$("$FFMPEG" -v info -i "$f" -i "$last" -lavfi psnr -f null - 2>&1 | grep -oE 'average:[0-9.inf]+' | tail -1 | cut -d: -f2)"
+    [ -n "$v" ] && [ "$v" != inf ] || continue
+    if awk -v a="$v" -v b="$low" 'BEGIN { exit !(a < b) }'; then low="$v"; best="$f"; fi
+  done
+  [ -n "$best" ] || return 1
+  cp "$best" "$OUT_DIR/hint_mid_peek.png"
+  echo "  screenshot: $OUT_DIR/hint_mid_peek.png (from $(basename "$best"), PSNR $low dB against the settled frame)"
+}
+# Opened by hand so the burst starts as soon as the panel's window is up (open_panel waits 1.5 s more, when the peek
+# may already be over); frames from before the window would look least like the settled one for the wrong reason.
+panel_guard; adb logcat -c 2>/dev/null
+broadcast SHOW_OVERLAY
+wait_for 8 '[ "$(panel_windows)" -ge 1 ]'
+peek_burst &
+burst_pid=$!
 if wait_for 8 '[ "$(peek_log start)" -ge 1 ]'; then
   pass "the panel peeks toward System Shade"
-  sleep 0.3; shot hint_mid_peek
+  wait "$burst_pid"
+  pick_mid_peek || shot hint_mid_peek
   check "the peek finishes" wait_for 4 '[ "$(peek_log done)" -ge 1 ]'
   check "back on main after the peek" wait_for 4 "page_is MAIN"
   check "hint pref saved" wait_for 4 '[ "$(pref $SHADE_HINT)" = true ]'
@@ -250,6 +284,7 @@ if wait_for 8 '[ "$(peek_log start)" -ge 1 ]'; then
   sleep 3
   check "no second peek" test "$(peek_log start)" -eq 0
 else
+  wait "$burst_pid"
   fail "no System Shade peek"
 fi
 hide_panel

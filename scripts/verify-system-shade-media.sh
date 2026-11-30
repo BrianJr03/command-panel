@@ -121,6 +121,11 @@ listener_back() {
   if ! ${listener_before:-true} && listener_allowed; then
     sh_dev cmd notification disallow_listener "$PKG/jr.brian.commandpannel.service.ShadeListenerService"
     echo "  notification access taken back (it wasn't allowed before the run)"
+  elif ${listener_before:-false} && ! listener_allowed; then
+    # Turning the shade off mid-run took Command Panel's grant back, and the restored prefs say it granted it, so the
+    # app now reads it as revoked by hand and won't grant it again by itself: allow it again, as it was.
+    sh_dev cmd notification allow_listener "$PKG/jr.brian.commandpannel.service.ShadeListenerService"
+    echo "  notification access allowed again (it was allowed before the run)"
   fi
 }
 listener_before=false; listener_allowed && listener_before=true
@@ -158,6 +163,9 @@ for k in $keys; do
   add="$add    <boolean name=\"$k\" value=\"true\" />\n"
 done
 sh_dev "run-as $PKG sed -i $edit -e 's|</map>|$add</map>|' $PREFS"
+# Allowed, the notification listener is bound again within a second of a force-stop, so the process may be back
+# with the old prefs in memory: stop it again so the next start reads the edited file.
+sh_dev am force-stop "$PKG"
 check "System Shade on" test "$(pref system_shade_enabled)" = true
 check "media card on" test "$(pref system_shade_media)" = true
 guard_focus

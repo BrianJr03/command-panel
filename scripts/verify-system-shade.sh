@@ -112,6 +112,11 @@ listener_back() {
   if ! ${listener_before:-true} && listener_allowed; then
     sh_dev cmd notification disallow_listener "$PKG/jr.brian.commandpannel.service.ShadeListenerService"
     echo "  notification access taken back (it wasn't allowed before the run)"
+  elif ${listener_before:-false} && ! listener_allowed; then
+    # Turning the shade off mid-run took Command Panel's grant back, and the restored prefs say it granted it, so the
+    # app now reads it as revoked by hand and won't grant it again by itself: allow it again, as it was.
+    sh_dev cmd notification allow_listener "$PKG/jr.brian.commandpannel.service.ShadeListenerService"
+    echo "  notification access allowed again (it was allowed before the run)"
   fi
 }
 # One key, only with the release app not focused on the top screen and the debug companion in front.
