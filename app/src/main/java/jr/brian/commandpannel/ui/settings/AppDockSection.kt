@@ -80,13 +80,19 @@ internal fun AppDockCard(ui: AppDockUi, model: AppDockModel, focus: AppDockFocus
 
     SectionHeader(stringResource(R.string.settings_dock_header))
     // The APP_DOCK_CARD tour spot comes at "ship it", with its what's-new step (every spot needs a step).
-    Card {
-        SwitchRow(
-            stringResource(R.string.settings_dock_switch),
-            stringResource(R.string.settings_dock_switch_desc),
-            ui.enabled,
-            model::setEnabled,
-        )
+    val isNew = LocalNewBadges.current.state.cardNew(SettingsCategory.NAV_BAR, NewItems.CARD_APP_DOCK)
+    val title = stringResource(R.string.settings_dock_switch)
+    Card(Modifier.newCard(SettingsCategory.NAV_BAR, NewItems.CARD_APP_DOCK).newCornerDot(isNew, p.accent, p.bg)) {
+        // In a Box, so the zero-size label (the corner dot, described for TalkBack) adds no gap to the card's column.
+        Box {
+            SwitchRow(
+                title,
+                stringResource(R.string.settings_dock_switch_desc),
+                ui.enabled,
+                model::setEnabled,
+            )
+            if (isNew) NewBadgeLabel(title)
+        }
         // Off hides the slots but keeps the saved apps, so turning it back on brings the same dock back.
         if (!ui.enabled) return@Card
         SwitchRow(
