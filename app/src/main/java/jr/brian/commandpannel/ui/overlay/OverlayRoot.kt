@@ -80,15 +80,17 @@ fun OverlayRoot(
         // "Swipe to ClusterTune" (#97): the body pages sideways to ClusterTune; with it off, the panel is as before.
         val panelWindow = windowBlur != null
         val ctPagerOn = ClusterTunePageModel.pagerOn(state.clusterTuneSwipe, state.clusterTuneInUse, onboarding, panelWindow)
-        // Each show builds a new panel, so it opens on page 0 unless "Open ClusterTune screen" asked just now.
+        // Each show builds a new panel: it opens on the page the user left it on, or ClusterTune when "Open ClusterTune
+        // screen" asked just now.
         val openRequested = remember {
             panelWindow && ClusterTunePageModel.requestFresh(
                 ClusterTunePanelRequest.requestedAt.value, android.os.SystemClock.elapsedRealtime(),
             )
         }
         val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-            initialPage = ClusterTunePageModel.initialPage(ctPagerOn, openRequested),
+            initialPage = ClusterTunePageModel.initialPage(ctPagerOn, openRequested, if (panelWindow) PanelPages.body else 0),
         ) { 2 }
+        if (panelWindow) androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) { PanelPages.body = pagerState.settledPage }
         // "Open ClusterTune screen" took the pager to page 1, so settling there isn't the user's swipe (#114).
         var ctViaRequest by remember { mutableStateOf(openRequested) }
         // The ClusterTune page on its own, with a Back chip (the open-screen button while the pager is off).

@@ -18,6 +18,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: panel: the ClusterTune page, next to Apply and Reset
   - Spot: none
   - Callout: Need to make or edit a profile? Tap Open ClusterTune on the panel's ClusterTune page to jump straight to the app.
+- **The panel remembers its pages**
+  - Where: panel: Quick Tiles pages, the nav bar and app dock, and the ClusterTune page
+  - Spot: none
+  - Callout: Close the panel on a second page of tiles, the app dock or the ClusterTune page, and it opens right back there next time.
 - **System colors from Ambient LED** (#101)
   - Where: Appearance, System colors from Ambient LED (under Accent from Ambient LED)
   - Spot: RGB_ACCENT

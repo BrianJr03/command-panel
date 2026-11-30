@@ -119,7 +119,10 @@ private fun DockPager(
     row: @Composable () -> Unit,
 ) {
     val colors = LocalTccColors.current
-    val pagerState = rememberPagerState { 2 }
+    // The real panel reopens on the page it was left on (buttons or dock); previews always show the buttons.
+    val panelWindow = jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current != null
+    val pagerState = rememberPagerState(initialPage = if (panelWindow && scrollEnabled) PanelPages.restore(PanelPages.nav, 2) else 0) { 2 }
+    if (panelWindow) LaunchedEffect(pagerState.settledPage) { PanelPages.nav = pagerState.settledPage }
     LaunchedEffect(scrollEnabled) { if (!scrollEnabled && pagerState.currentPage != 0) pagerState.scrollToPage(0) }
     // The first-time swipe hint (#114): nothing else moves this pager to page 1, so settling there is the user's swipe.
     val peeked by rememberUpdatedState(onPeeked)

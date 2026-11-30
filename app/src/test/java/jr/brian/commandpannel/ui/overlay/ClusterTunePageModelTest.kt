@@ -63,10 +63,24 @@ class ClusterTunePageModelTest {
     // ---- page reset ----
 
     @Test
-    fun `a panel opens on the main page unless ClusterTune was just asked for`() {
+    fun `a panel opens on the page it was left on, or ClusterTune when just asked for`() {
         assertEquals(0, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = false))
+        assertEquals(1, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = false, lastPage = 1))
         assertEquals(1, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = true))
+        assertEquals(1, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = true, lastPage = 0))
+        // With the pager off there's only the main page, whatever was saved.
         assertEquals(0, ClusterTunePageModel.initialPage(pagerOn = false, openRequested = true))
+        assertEquals(0, ClusterTunePageModel.initialPage(pagerOn = false, openRequested = false, lastPage = 1))
+        // A saved page the pager doesn't have falls back to the main page.
+        assertEquals(0, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = false, lastPage = 5))
+    }
+
+    @Test
+    fun `a saved page is restored only when the pager still has it`() {
+        assertEquals(2, PanelPages.restore(2, pageCount = 3))
+        assertEquals(0, PanelPages.restore(3, pageCount = 3)) // tiles removed since: back to the first page
+        assertEquals(0, PanelPages.restore(-1, pageCount = 3))
+        assertEquals(0, PanelPages.restore(1, pageCount = 0))
     }
 
     @Test

@@ -47,11 +47,14 @@ object ClusterTunePageModel {
     enum class OpenTarget { PAGER_PAGE, STANDALONE, NONE }
 
     /**
-     * The page the panel opens on. Every show builds a new panel, so the pager starts on page 0 unless the open-screen
-     * button asked for ClusterTune just now: the panel is for quick toggles mid-game, and it shouldn't come back on a
-     * page the user swiped to last time.
+     * The page the panel opens on: ClusterTune when the open-screen button asked for it just now, else the page the
+     * user left it on ([lastPage], see [PanelPages]). Always the main page while the pager is off.
      */
-    fun initialPage(pagerOn: Boolean, openRequested: Boolean): Int = if (pagerOn && openRequested) 1 else 0
+    fun initialPage(pagerOn: Boolean, openRequested: Boolean, lastPage: Int = 0): Int = when {
+        !pagerOn -> 0
+        openRequested -> 1
+        else -> PanelPages.restore(lastPage, 2)
+    }
 
     /** Long-press enters Arrange mode only on the main page, settled, and never on the stand-alone ClusterTune page. */
     fun arrangeAllowed(pagerOn: Boolean, settledPage: Int, standalone: Boolean): Boolean =

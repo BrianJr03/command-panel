@@ -111,7 +111,13 @@ private const val UNAVAILABLE_ALPHA = 0.38f
 internal fun QuickTilesPanel(state: OverlayUiState, onTile: (String) -> Unit, modifier: Modifier) {
     val colors = LocalTccColors.current
     val pages = state.tiles.chunked(QuickTileSizing.PAGE_SIZE)
-    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
+    // The real panel reopens on the tile page it was left on; previews start on the first.
+    val panelWindow = jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current != null
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+        initialPage = if (panelWindow) PanelPages.restore(PanelPages.tiles, pages.size) else 0,
+        pageCount = { pages.size.coerceAtLeast(1) },
+    )
+    if (panelWindow) androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) { PanelPages.tiles = pagerState.settledPage }
     val labelSize = 10.sp
     val density = androidx.compose.ui.platform.LocalDensity.current
     TccCard(modifier) {
