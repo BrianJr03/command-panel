@@ -542,6 +542,54 @@ object CtAccessRecheck {
         if (nowMs < sinceMs || nowMs - sinceMs + INTERVAL_MS > WINDOW_MS) null else INTERVAL_MS
 }
 
+/**
+ * When the repository reads ClusterTune (#106). In use is read live from the roster csv every time, never from a value
+ * cached by a pref listener, so a missed change notice can't leave the repository idle while the tile is on.
+ */
+object CtActivation {
+    /** The ClusterTune tile is in the roster (`qs_enabled_tiles`, a csv of tile keys). */
+    fun inUse(enabledTilesCsv: String?, tileKey: String): Boolean =
+        enabledTilesCsv?.split(",")?.any { it.trim() == tileKey } == true
+
+    /** Active while in use and someone needs it: the service, or an open companion screen. */
+    fun wanted(inUse: Boolean, serviceStarted: Boolean, holders: Int): Boolean =
+        inUse && (serviceStarted || holders > 0)
+
+    enum class RefreshAction {
+        /** Already active: queue the reads. */
+        READ,
+        /** Not active though it should be: activate now, which reads everything. */
+        ACTIVATE,
+        /** Not in use, or nobody needs it: stay idle (no access prompt). */
+        NONE,
+    }
+
+    fun onRefresh(active: Boolean, inUse: Boolean, serviceStarted: Boolean, holders: Int): RefreshAction = when {
+        active -> RefreshAction.READ
+        wanted(inUse, serviceStarted, holders) -> RefreshAction.ACTIVATE
+        else -> RefreshAction.NONE
+    }
+}
+
+/**
+ * The "isn't answering" watchdog (#106): if ClusterTune still hasn't given a real answer [STALL_MS] after the
+ * repository went active (or the screen came on, or a reconnect), with the screen on and someone holding the
+ * repository, the companion offers Reconnect.
+ */
+object CtWatchdog {
+    const val STALL_MS = 10_000L
+
+    /** The statuses that mean nothing usable came back yet. */
+    fun waiting(status: ClusterTuneStatus): Boolean =
+        status == ClusterTuneStatus.Unknown || status == ClusterTuneStatus.AccessPending
+
+    /** How long to wait before checking, from a start at [sinceMs]. */
+    fun delayUntilCheck(sinceMs: Long, nowMs: Long): Long = (sinceMs + STALL_MS - nowMs).coerceIn(0L, STALL_MS)
+
+    fun stalled(status: ClusterTuneStatus, sinceMs: Long?, nowMs: Long, screenOn: Boolean, held: Boolean): Boolean =
+        sinceMs != null && screenOn && held && waiting(status) && nowMs >= sinceMs && nowMs - sinceMs >= STALL_MS
+}
+
 /** Everything the UI shows about ClusterTune. */
 data class ClusterTuneUi(
     val status: ClusterTuneStatus = ClusterTuneStatus.Unknown,

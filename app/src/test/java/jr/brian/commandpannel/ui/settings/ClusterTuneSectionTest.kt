@@ -176,6 +176,18 @@ class ClusterTuneSectionTest {
     }
 
     @Test
+    fun `a stalled repository shows not answering, and pending shows the access hint (#106)`() {
+        fun map(status: ClusterTuneStatus, stalled: Boolean) = ClusterTuneSourceState.from(ClusterTuneUi(status), stalled).status
+        assertEquals(ClusterTuneSectionStatus.NotAnswering, map(ClusterTuneStatus.Unknown, true))
+        assertEquals(ClusterTuneSectionStatus.AccessStalled, map(ClusterTuneStatus.AccessPending, true))
+        assertEquals(ClusterTuneSectionStatus.Checking, map(ClusterTuneStatus.Unknown, false))
+        assertEquals(ClusterTuneSectionStatus.AccessPending, map(ClusterTuneStatus.AccessPending, false))
+        // An answer wins over a stale flag.
+        assertEquals(ClusterTuneSectionStatus.Ready(null), map(ClusterTuneStatus.Ready, true))
+        assertEquals(ClusterTuneSectionStatus.AccessDenied, map(ClusterTuneStatus.AccessDenied, true))
+    }
+
+    @Test
     fun `ready carries the execution method and the profiles in order`() {
         val ui = ClusterTuneUi(
             status = ClusterTuneStatus.Ready,

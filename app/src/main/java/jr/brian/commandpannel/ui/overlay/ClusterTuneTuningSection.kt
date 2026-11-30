@@ -1,7 +1,13 @@
 package jr.brian.commandpannel.ui.overlay
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.rotate
+import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.SideEffect
@@ -127,10 +133,7 @@ internal fun ColumnScope.ClusterTuneTuning(
         }
 
         Spacer(Modifier.height(4.dp))
-        PageChip(
-            stringResource(if (advanced) R.string.overlay_clustertune_advanced_hide else R.string.overlay_clustertune_advanced_show),
-            lit = false, modifier = Modifier.debugBounds("ct_advanced"),
-        ) { advanced = !advanced }
+        AdvancedHeader(open = advanced) { advanced = !advanced }
         if (advanced) Advanced(ds, device, allowLower, actions, ::update)
     }
 
@@ -247,6 +250,37 @@ private fun BarButton(label: String, filled: Boolean, debugName: String, onClick
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (filled) colors.accent else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/**
+ * The Advanced accordion's header (#106): the title and a chevron that turns while open, like the companion's
+ * Performance row. Closed every time the page opens (its state is a plain `remember`).
+ */
+@Composable
+private fun AdvancedHeader(open: Boolean, onToggle: () -> Unit) {
+    val colors = LocalTccColors.current
+    val motion = LocalTccLookSpec.current.traits.animate
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "ctAdvancedChevron")
+    Row(
+        Modifier.fillMaxWidth().debugBounds("ct_advanced")
+            .clip(RoundedCornerShape(12.dp))
+            .noRippleClickable(onClick = onToggle)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.overlay_clustertune_advanced),
+            color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
+        )
+        Icon(
+            Icons.Rounded.ExpandMore,
+            contentDescription = stringResource(
+                if (open) R.string.overlay_clustertune_advanced_hide else R.string.overlay_clustertune_advanced_show,
+            ),
+            tint = colors.secondary,
+            modifier = Modifier.size(24.dp).rotate(if (motion) turn else if (open) 180f else 0f),
+        )
     }
 }
 

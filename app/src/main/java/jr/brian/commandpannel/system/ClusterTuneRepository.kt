@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Log
 import jr.brian.commandpannel.system.ClusterTuneContract as Ct
 import kotlinx.coroutines.CoroutineScope
@@ -85,19 +86,34 @@ class ClusterTuneRepository private constructor(
     /** String ids to show the user: why a restore didn't happen. The service shows them as toasts. */
     val notices: SharedFlow<Int> = _notices.asSharedFlow()
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val calls = Dispatchers.IO.limitedParallelism(1)
-    private val scope = CoroutineScope(SupervisorJob() + calls)
+    /**
+     * The one-call-at-a-time thread and its scope. Replaced by [reconnect] (#106): a binder call that never returns
+     * can't be cancelled, so the next calls go to a fresh thread instead of queuing behind it forever.
+     */
+    @Volatile
+    private var calls = newCallDispatcher()
+    @Volatile
+    private var scope = CoroutineScope(SupervisorJob() + calls)
 
     // Main-thread state (start/stop, acquire/release, screen and pref callbacks all arrive there).
     private var serviceStarted = false
     private var holders = 0
     private var screenInteractive = true
     private var active = false
+    /** The roster's answer the last time [syncActive] looked: only to spot the in-use to out-of-use edge (restore). */
     private var inUse = isFeatureInUse()
     private var debounceJob: Job? = null
     private var backoffJob: Job? = null
     private var recheckJob: Job? = null
+    private var watchdogJob: Job? = null
+
+    /** When the current wait for a first answer began ([CtWatchdog]), or null while not waiting. */
+    private var watchSince: Long? = null
+
+    private val _stalled = MutableStateFlow(false)
+
+    /** ClusterTune hasn't answered for [CtWatchdog.STALL_MS] (#106): the companion offers [reconnect]. */
+    val stalled: StateFlow<Boolean> = _stalled.asStateFlow()
 
     /** When the status turned `access_pending` ([CtAccessRecheck]'s window), or null while it isn't. */
     private var accessPendingSince: Long? = null
@@ -120,7 +136,10 @@ class ClusterTuneRepository private constructor(
     private var keepTimer: Job? = null
     private var keepRetry: Job? = null
 
-    private val observer = object : ContentObserver(null) {
+    /** A new observer per registration, so [reconnect] can drop the old one cleanly. */
+    private var registeredObserver: ContentObserver? = null
+
+    private fun newObserver() = object : ContentObserver(null) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             val reads = CtRead.forPath(uri?.path, appsWatched)
             if (reads.isEmpty()) return
@@ -141,6 +160,7 @@ class ClusterTuneRepository private constructor(
     /** The service started (its panel needs the tile's state). */
     fun start() {
         serviceStarted = true
+        syncScreen()
         syncActive()
         retryRestore()
         resumeKeep()
@@ -154,6 +174,7 @@ class ClusterTuneRepository private constructor(
     /** A companion screen that shows ClusterTune opened; pair with [release]. */
     fun acquire() {
         holders++
+        syncScreen()
         syncActive()
         retryRestore()
         resumeKeep()
@@ -163,6 +184,7 @@ class ClusterTuneRepository private constructor(
         if (holders > 0) holders--
         cancelRecheck()
         syncActive()
+        if (active) checkWatchdog()
     }
 
     /** From [SettingsRepository.setScreenInteractive] (#91/#92): read what changed on screen-on, stop retrying on off. */
@@ -175,44 +197,136 @@ class ClusterTuneRepository private constructor(
         if (on) {
             synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING) }
             scheduleFlush()
+            if (CtWatchdog.waiting(client.ui.value.status)) armWatchdog()
         } else {
             debounceJob?.cancel(); debounceJob = null
             backoffJob?.cancel(); backoffJob = null
             cancelRecheck()
+            cancelWatchdog()
         }
     }
 
-    /** Main thread. The tile roster changed: restore if the feature just went out of use. */
-    private fun onUseChanged() {
+    /**
+     * Main thread. Takes the screen state from PowerManager (#106). The cached flag is otherwise only pushed by the
+     * service's screen broadcasts, and a new service instance with the screen on never pushes it (its own flag starts
+     * on, so it skips the call): a singleton that saw the screen go off would wait for a screen-on that never comes.
+     */
+    private fun syncScreen() {
+        val on = runCatching { context.getSystemService(PowerManager::class.java)?.isInteractive }.getOrNull() ?: return
+        setScreenInteractive(on)
+    }
+
+    /** Main thread. The tile roster changed. */
+    private fun onUseChanged() = syncActive()
+
+    /**
+     * Main thread. Reads the roster live (#106) and makes [active] match, so a missed pref notice can't leave a stale
+     * in-use value behind. When the feature just went out of use, its restore runs first.
+     */
+    private fun syncActive() {
         val now = isFeatureInUse()
         val wasInUse = inUse
         inUse = now
-        // Queued on [calls] before syncActive's reset, so the restore still sees what was read.
+        // Queued on [calls] before the reset below, so the restore still sees what was read.
         if (wasInUse && !now) scope.launch { restoreSnapshot(notify = true) }
         // The restore above goes back further than an unconfirmed Apply (#98), so the countdown just ends.
         if (wasInUse && !now) dispatchKeep(CtKeepEvent.FeatureOff)
-        syncActive()
-    }
 
-    private fun syncActive() {
-        val want = inUse && (serviceStarted || holders > 0)
+        val want = CtActivation.wanted(now, serviceStarted, holders)
         if (want == active) return
         active = want
-        val resolver = context.contentResolver
         if (want) {
-            resolver.registerContentObserver(Uri.parse(Ct.URI), true, observer)
+            register()
             synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES, CtRead.DEVICE) }
             if (appsWatched) synchronized(pending) { pending += CtRead.APPS }
+            Log.d(TAG, "active")
             scheduleFlush(immediate = true)
+            armWatchdog()
         } else {
-            resolver.unregisterContentObserver(observer)
+            unregister()
             debounceJob?.cancel(); debounceJob = null
             backoffJob?.cancel(); backoffJob = null
             cancelRecheck()
+            cancelWatchdog()
             accessPendingSince = null
             synchronized(pending) { pending.clear() }
             scope.launch { client.reset() }
         }
+    }
+
+    private fun register() {
+        unregister()
+        val o = newObserver()
+        context.contentResolver.registerContentObserver(Uri.parse(Ct.URI), true, o)
+        registeredObserver = o
+    }
+
+    private fun unregister() {
+        registeredObserver?.let { context.contentResolver.unregisterContentObserver(it) }
+        registeredObserver = null
+    }
+
+    /**
+     * Main thread. Reconnect (#106), for when ClusterTune isn't answering: drops every pending job, moves calls to a
+     * fresh thread and scope (a stuck call stays stuck on the old thread, and a late reply from it is harmless),
+     * registers a new observer, forgets what was read, and reads everything again.
+     */
+    fun reconnect() {
+        Log.i(TAG, "reconnect")
+        debounceJob?.cancel(); debounceJob = null
+        backoffJob?.cancel(); backoffJob = null
+        cancelRecheck()
+        cancelWatchdog()
+        accessPendingSince = null
+        synchronized(pending) { pending.clear() }
+        val keepTimerOn = keepTimer?.isActive == true
+        val keepRetryOn = keepRetry?.isActive == true
+        val oldScope = scope
+        calls = newCallDispatcher()
+        scope = CoroutineScope(SupervisorJob() + calls)
+        oldScope.coroutineContext[Job]?.cancel()
+        // The keep-or-revert guard's timers ran on the old scope: start them again on the new one.
+        runKeepEffects(
+            buildList {
+                if (keepTimerOn) add(CtKeepEffect.START_TIMER)
+                if (keepRetryOn) add(CtKeepEffect.SCHEDULE_RETRY)
+            },
+        )
+        // A tap whose call was stuck on the old thread would otherwise block every later tap.
+        tapInFlight.value = false
+        if (active) {
+            active = false
+            unregister()
+        }
+        scope.launch { client.reset() }
+        syncScreen()
+        syncActive()
+    }
+
+    /** Main thread. Starts the [CtWatchdog] wait from now. */
+    private fun armWatchdog() {
+        cancelWatchdog()
+        if (!active || !screenInteractive) return
+        val since = android.os.SystemClock.elapsedRealtime()
+        watchSince = since
+        watchdogJob = scope.launch(Dispatchers.Main.immediate) {
+            delay(CtWatchdog.delayUntilCheck(since, android.os.SystemClock.elapsedRealtime()))
+            checkWatchdog()
+        }
+    }
+
+    private fun cancelWatchdog() {
+        watchdogJob?.cancel(); watchdogJob = null
+        watchSince = null
+        _stalled.value = false
+    }
+
+    /** Main thread. Sets [stalled] from the status now. */
+    private fun checkWatchdog() {
+        _stalled.value = active && CtWatchdog.stalled(
+            client.ui.value.status, watchSince, android.os.SystemClock.elapsedRealtime(),
+            screenOn = screenInteractive, held = serviceStarted || holders > 0,
+        )
     }
 
     /** Whether `app.list` is kept fresh; on only while the companion's per-app list is open. */
@@ -232,11 +346,20 @@ class ClusterTuneRepository private constructor(
         scheduleFlush(immediate = true)
     }
 
-    /** Reads everything again, for example after the user answered the access question. */
+    /**
+     * Main thread. Reads everything again, for example after the user answered the access question. When not active
+     * though the tile is on and someone holds the repository (#106), activates instead, which reads everything.
+     */
     fun refresh() {
-        if (!active) return
-        synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES, CtRead.DEVICE) }
-        scheduleFlush(immediate = true)
+        syncScreen()
+        when (CtActivation.onRefresh(active, isFeatureInUse(), serviceStarted, holders)) {
+            CtActivation.RefreshAction.READ -> {
+                synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES, CtRead.DEVICE) }
+                scheduleFlush(immediate = true)
+            }
+            // NONE goes through syncActive too, in case the feature just went out of use.
+            CtActivation.RefreshAction.ACTIVATE, CtActivation.RefreshAction.NONE -> syncActive()
+        }
     }
 
     suspend fun applyProfile(id: String): CtWriteOutcome = withContext(calls) {
@@ -439,8 +562,7 @@ class ClusterTuneRepository private constructor(
     }
 
     /** In use while the tile is in the roster; the companion's switch adds and removes it. */
-    private fun isFeatureInUse(): Boolean =
-        prefs.getString(PREF_ENABLED_TILES, null)?.split(",")?.contains(TILE_KEY) == true
+    private fun isFeatureInUse(): Boolean = CtActivation.inUse(prefs.getString(PREF_ENABLED_TILES, null), TILE_KEY)
 
     /** On [calls]. Saves the tuning as it is now, unless a snapshot from an earlier first write is still there. */
     private fun saveSnapshotIfMissing() {
@@ -538,6 +660,8 @@ class ClusterTuneRepository private constructor(
                 scheduleRetry(reads, attempt + 1)
             }
             syncAccessRecheck(status)
+            // An answer clears the stall at once; a stall itself is only declared by the watchdog's timer.
+            if (_stalled.value || (watchSince != null && !CtWatchdog.waiting(status))) checkWatchdog()
         }
     }
 
@@ -596,6 +720,9 @@ class ClusterTuneRepository private constructor(
 
         /** "Allow lower limits" on the panel page (#98): lifts the max floor ([ClusterTuneFloor]). Off by default. */
         const val PREF_ALLOW_LOWER = "clustertune_allow_lower"
+
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        private fun newCallDispatcher() = Dispatchers.IO.limitedParallelism(1)
 
         const val DEBOUNCE_MS = 150L
         const val HOST_RETRIES = 3

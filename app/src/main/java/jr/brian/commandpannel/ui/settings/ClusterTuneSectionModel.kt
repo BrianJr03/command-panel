@@ -61,6 +61,10 @@ sealed interface ClusterTuneSectionStatus {
     /** Any other error code. */
     data class Failed(val code: String?) : ClusterTuneSectionStatus
     data class Ready(val executionMethod: String?) : ClusterTuneSectionStatus
+    /** Still nothing heard after [jr.brian.commandpannel.system.CtWatchdog.STALL_MS] (#106): offer Reconnect. */
+    data object NotAnswering : ClusterTuneSectionStatus
+    /** Access still pending after the same wait (#106): the prompt may not have shown. Offer Open ClusterTune too. */
+    data object AccessStalled : ClusterTuneSectionStatus
 }
 
 /** What the section reads from ClusterTune. */
@@ -70,14 +74,19 @@ data class ClusterTuneSourceState(
     val profiles: List<ClusterTuneProfileItem> = emptyList(),
 ) {
     companion object {
-        /** The repository's state as the section shows it. Pure, so it is unit-tested. */
-        fun from(ui: ClusterTuneUi) = ClusterTuneSourceState(
+        /**
+         * The repository's state as the section shows it. [stalled] is the repository's watchdog (#106). Pure, so it
+         * is unit-tested.
+         */
+        fun from(ui: ClusterTuneUi, stalled: Boolean = false) = ClusterTuneSourceState(
             status = when (val s = ui.status) {
-                ClusterTuneStatus.Unknown -> ClusterTuneSectionStatus.Checking
+                ClusterTuneStatus.Unknown ->
+                    if (stalled) ClusterTuneSectionStatus.NotAnswering else ClusterTuneSectionStatus.Checking
+                ClusterTuneStatus.AccessPending ->
+                    if (stalled) ClusterTuneSectionStatus.AccessStalled else ClusterTuneSectionStatus.AccessPending
                 ClusterTuneStatus.Ready ->
                     ClusterTuneSectionStatus.Ready(ui.profiles?.executionMethod ?: ui.state?.executionMethod)
                 ClusterTuneStatus.NotInstalled -> ClusterTuneSectionStatus.NotInstalled
-                ClusterTuneStatus.AccessPending -> ClusterTuneSectionStatus.AccessPending
                 ClusterTuneStatus.AccessDenied -> ClusterTuneSectionStatus.AccessDenied
                 is ClusterTuneStatus.Unavailable -> when (s.reason) {
                     ClusterTuneContract.REASON_NO_EXECUTION_METHOD -> ClusterTuneSectionStatus.NoExecutionMethod
@@ -101,6 +110,9 @@ interface ClusterTuneSource {
      */
     fun refresh()
 
+    /** Reconnect (#106): drops a stuck connection to ClusterTune and reads everything again. */
+    fun reconnect() = refresh()
+
     /** The companion stops showing ClusterTune (its ViewModel is cleared). */
     fun close()
 }
@@ -117,14 +129,18 @@ private class RepositoryClusterTuneSource(
     init {
         repo.acquire()
         // Allowing access in ClusterTune (its notification, its dialog) sends no change notification: read again
-        // whenever the companion comes back to the front.
+        // whenever the companion comes back to the front. refresh() also activates the repository if it's idle while
+        // the tile is on (#106).
         scope.launch { CompanionPresence.resumed.drop(1).filter { it }.collect { repo.refresh() } }
     }
 
-    override val state: StateFlow<ClusterTuneSourceState> = repo.ui.map(ClusterTuneSourceState::from)
-        .stateIn(scope, SharingStarted.Eagerly, ClusterTuneSourceState.from(repo.ui.value))
+    override val state: StateFlow<ClusterTuneSourceState> =
+        combine(repo.ui, repo.stalled) { ui, stalled -> ClusterTuneSourceState.from(ui, stalled) }
+            .stateIn(scope, SharingStarted.Eagerly, ClusterTuneSourceState.from(repo.ui.value, repo.stalled.value))
 
     override fun refresh() = repo.refresh()
+
+    override fun reconnect() = repo.reconnect()
 
     private var closed = false
 
@@ -184,6 +200,9 @@ class ClusterTuneSectionModel(
 
     /** Asks ClusterTune again (the switch turning on, the section opening, Check again). */
     fun refresh() = source.refresh()
+
+    /** Reconnect, when ClusterTune isn't answering (#106). */
+    fun reconnect() = source.reconnect()
 
     fun setCycleProfile(id: String, checked: Boolean) {
         val s = state.value

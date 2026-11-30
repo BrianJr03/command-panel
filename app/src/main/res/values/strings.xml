@@ -345,6 +345,9 @@
     <string name="settings_clustertune_get">Get ClusterTune</string>
     <string name="settings_clustertune_open_app">Open ClusterTune</string>
     <string name="settings_clustertune_retry">Check again</string>
+    <string name="settings_clustertune_status_not_answering">ClusterTune isn\'t answering</string>
+    <string name="settings_clustertune_reconnect">Reconnect</string>
+    <string name="settings_clustertune_allow_hint">Open ClusterTune to allow access</string>
     <string name="settings_clustertune_cycle_header">Profiles to cycle</string>
     <string name="settings_clustertune_cycle_desc">Each tap on the tile moves to the next checked profile.</string>
     <string name="settings_clustertune_cycle_empty">Your profiles show up here once ClusterTune lets Command Panel in.</string>

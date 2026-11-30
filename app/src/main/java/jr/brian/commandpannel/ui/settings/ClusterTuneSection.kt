@@ -172,8 +172,16 @@ private fun ClusterTuneStatusLine(status: ClusterTuneSectionStatus, model: Clust
         ClusterTuneSectionStatus.AccessPending,
         ClusterTuneSectionStatus.AccessDenied -> R.string.settings_clustertune_open_app to model::openClusterTune
         ClusterTuneSectionStatus.NoExecutionMethod -> R.string.settings_clustertune_open_app to model::openClusterTune
+        ClusterTuneSectionStatus.NotAnswering -> R.string.settings_clustertune_reconnect to model::reconnect
+        ClusterTuneSectionStatus.AccessStalled -> R.string.settings_clustertune_open_app to model::openClusterTune
         is ClusterTuneSectionStatus.Ready, ClusterTuneSectionStatus.Checking -> null
         else -> R.string.settings_clustertune_retry to model::refresh
+    }
+    if (status == ClusterTuneSectionStatus.AccessStalled) {
+        Text(
+            stringResource(R.string.settings_clustertune_allow_hint),
+            color = p.textSecondary, fontSize = 13.sp, style = tccTextStyle(),
+        )
     }
     if (action != null) {
         Spacer(Modifier.height(6.dp))
@@ -183,6 +191,10 @@ private fun ClusterTuneStatusLine(status: ClusterTuneSectionStatus, model: Clust
             if (status == ClusterTuneSectionStatus.AccessDenied || status == ClusterTuneSectionStatus.AccessPending) {
                 AccentButton(stringResource(R.string.settings_clustertune_retry), onClick = model::refresh)
             }
+            // Pending with no answer for a while (#106): the prompt may never have shown, so a fresh connection asks again.
+            if (status == ClusterTuneSectionStatus.AccessStalled) {
+                AccentButton(stringResource(R.string.settings_clustertune_reconnect), onClick = model::reconnect)
+            }
         }
     }
 }
@@ -190,6 +202,8 @@ private fun ClusterTuneStatusLine(status: ClusterTuneSectionStatus, model: Clust
 @Composable
 internal fun clusterTuneStatusText(status: ClusterTuneSectionStatus): String = when (status) {
     ClusterTuneSectionStatus.Checking -> stringResource(R.string.settings_clustertune_status_checking)
+    ClusterTuneSectionStatus.NotAnswering, ClusterTuneSectionStatus.AccessStalled ->
+        stringResource(R.string.settings_clustertune_status_not_answering)
     ClusterTuneSectionStatus.NotInstalled -> stringResource(R.string.settings_clustertune_status_not_installed)
     ClusterTuneSectionStatus.AccessPending -> stringResource(R.string.settings_clustertune_status_pending)
     ClusterTuneSectionStatus.AccessDenied -> stringResource(R.string.settings_clustertune_status_denied)
