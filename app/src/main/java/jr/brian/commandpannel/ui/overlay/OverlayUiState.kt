@@ -65,6 +65,12 @@ data class OverlayUiState(
     val navHideLabels: Boolean = false,
     /** Dock apps show icons only (#108, `app_dock_hide_labels`). */
     val dockHideLabels: Boolean = false,
+    /**
+     * The swipe hints' seen flags (#114, [PanelHints.Hint]). True by default, so previews and the Theme Studio never
+     * peek; the repository reads the prefs.
+     */
+    val ctSwipeHintSeen: Boolean = true,
+    val dockSwipeHintSeen: Boolean = true,
     /** The app dock's apps in order (#103, `app_dock_apps`); missing apps keep their slot with a null label. */
     val dockApps: List<jr.brian.commandpannel.system.DockApp> = emptyList(),
     /** Installed Panel plugins, one nav button each (empty hides them). Filled by the service, not the repository. */

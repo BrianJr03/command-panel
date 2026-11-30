@@ -25,6 +25,7 @@ import jr.brian.commandpannel.ui.overlay.OverlayActions
 import jr.brian.commandpannel.ui.overlay.OverlayOnboarding
 import jr.brian.commandpannel.ui.overlay.OverlayOnboardingStep
 import jr.brian.commandpannel.ui.overlay.OverlayUiState
+import jr.brian.commandpannel.ui.overlay.PanelHints
 import jr.brian.commandpannel.ui.overlay.QuickTile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -344,6 +345,8 @@ class SettingsRepository(
                 navHideLabels = prefs.getBoolean("nav_bar_hide_labels", false),
                 dockHideLabels = prefs.getBoolean(AppDock.PREF_HIDE_LABELS, false),
                 dockApps = dockApps(),
+                ctSwipeHintSeen = prefs.getBoolean(PanelHints.Hint.CLUSTER_TUNE.key, false),
+                dockSwipeHintSeen = prefs.getBoolean(PanelHints.Hint.DOCK.key, false),
                 bottomVolume = bottomVolumeFor(it.bottomVolume),
                 dualBrightness = settings.getInt(Keys.DUAL_BRIGHTNESS, 50) / 100f,
                 topBrightness = settings.getInt(Keys.SCREEN_BRIGHTNESS, 128) / 255f,
@@ -879,6 +882,17 @@ class SettingsRepository(
                 homePackages = home,
             )
             plan.remove.forEach { privileged.removeTask(it) }
+        }
+    }
+
+    override fun markPanelHintSeen(hint: PanelHints.Hint) {
+        if (prefs.getBoolean(hint.key, false)) return
+        prefs.edit().putBoolean(hint.key, true).apply()
+        _uiState.update {
+            when (hint) {
+                PanelHints.Hint.CLUSTER_TUNE -> it.copy(ctSwipeHintSeen = true)
+                PanelHints.Hint.DOCK -> it.copy(dockSwipeHintSeen = true)
+            }
         }
     }
 

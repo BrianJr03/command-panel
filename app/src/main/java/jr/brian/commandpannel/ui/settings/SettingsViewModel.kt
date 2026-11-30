@@ -1699,10 +1699,13 @@ class SettingsViewModel @Inject constructor(
 
     /**
      * General → Updates → "Take the tour": replays the overlay's onboarding on the bottom screen, then this tour.
-     * Clearing the onboarding's seen flag restarts it in the overlay; an explicit show brings the overlay up for it.
+     * Clearing the onboarding's seen flag restarts it in the overlay; an explicit show brings the overlay up for it. The
+     * panel's swipe hints (#114) are cleared too, so they peek again on later opens.
      */
     fun replayTour() {
-        prefs.edit().remove(OverlayOnboarding.KEY_SEEN).apply()
+        val edit = prefs.edit().remove(OverlayOnboarding.KEY_SEEN)
+        jr.brian.commandpannel.ui.overlay.PanelHints.Hint.entries.forEach { edit.remove(it.key) }
+        edit.apply()
         runCatching {
             app.startService(Intent(app, AssistantService::class.java).setAction(AssistantService.ACTION_SHOW_OVERLAY))
         }

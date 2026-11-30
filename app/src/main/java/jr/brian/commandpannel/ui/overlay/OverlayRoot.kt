@@ -89,6 +89,8 @@ fun OverlayRoot(
         val pagerState = androidx.compose.foundation.pager.rememberPagerState(
             initialPage = ClusterTunePageModel.initialPage(ctPagerOn, openRequested),
         ) { 2 }
+        // "Open ClusterTune screen" took the pager to page 1, so settling there isn't the user's swipe (#114).
+        var ctViaRequest by remember { mutableStateOf(openRequested) }
         // The ClusterTune page on its own, with a Back chip (the open-screen button while the pager is off).
         var ctStandalone by remember {
             mutableStateOf(
@@ -118,6 +120,7 @@ fun OverlayRoot(
                     when (ClusterTunePageModel.openTarget(pagerOnNow, inUseNow)) {
                         ClusterTunePageModel.OpenTarget.PAGER_PAGE -> {
                             ctStandalone = false
+                            ctViaRequest = true
                             if (settled) pagerState.animateScrollToPage(1) else pagerState.scrollToPage(1)
                         }
                         ClusterTunePageModel.OpenTarget.STANDALONE -> ctStandalone = true
@@ -147,6 +150,49 @@ fun OverlayRoot(
         }
 
         val dockOn = jr.brian.commandpannel.system.AppDock.pagerOn(state.dockEnabled, state.dockApps.size, onboarding)
+        // First-time swipe hints (#114): once the panel settles, an unseen pager peeks toward page 1 and back, one per
+        // open, ClusterTune first. The animator scale is read once per open; with animations off there's no peek.
+        val animationsOn = remember {
+            PanelHints.animationsOn(
+                android.provider.Settings.Global.getFloat(
+                    context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+                ),
+            )
+        }
+        var peekedThisOpen by remember { mutableStateOf(false) }
+        var onboardingThisOpen by remember { mutableStateOf(onboarding) }
+        androidx.compose.runtime.LaunchedEffect(onboarding) { if (onboarding) onboardingThisOpen = true }
+        val hint = PanelHints.next(
+            PanelHints.Conditions(
+                panelWindow = panelWindow,
+                settled = jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current?.value == true,
+                animationsOn = animationsOn,
+                onboarding = onboarding,
+                onboardingThisOpen = onboardingThisOpen,
+                arranging = arrange.isArranging,
+                dialogOpen = dialog != OverlayDialogKind.NONE || showBottomTip,
+                ctStandalone = ctStandalone,
+                openRequested = openRequested,
+                peekedThisOpen = peekedThisOpen,
+                ctPagerOn = ctPagerOn,
+                ctSettledPage = if (ctPagerOn) pagerState.settledPage else 0,
+                ctSeen = state.ctSwipeHintSeen,
+                dockOn = dockOn,
+                dockSeen = state.dockSwipeHintSeen,
+            ),
+        )
+        androidx.compose.runtime.LaunchedEffect(hint) {
+            if (hint != PanelHints.Hint.CLUSTER_TUNE) return@LaunchedEffect
+            kotlinx.coroutines.delay(PanelHints.START_DELAY_MS)
+            pagerState.runHintPeek(hint, uiScope) {
+                peekedThisOpen = true
+                actions.markPanelHintSeen(hint)
+            }
+        }
+        androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) {
+            if (PanelHints.swipeCounts(pagerState.settledPage, ctViaRequest)) actions.markPanelHintSeen(PanelHints.Hint.CLUSTER_TUNE)
+            if (pagerState.settledPage == 0) ctViaRequest = false
+        }
         val navBar: @Composable () -> Unit = {
             ArrangeableCard(OverlayCardId.NAV_BAR, arrange, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 15.dp)) {
                 NavBar(
@@ -172,6 +218,12 @@ fun OverlayRoot(
                     onDockApp = { actions.launchDockApp(it) },
                     showLabels = !state.navHideLabels,
                     dockShowLabels = !state.dockHideLabels,
+                    dockPeek = hint == PanelHints.Hint.DOCK,
+                    onDockPeeked = {
+                        peekedThisOpen = true
+                        actions.markPanelHintSeen(PanelHints.Hint.DOCK)
+                    },
+                    onDockSwiped = { actions.markPanelHintSeen(PanelHints.Hint.DOCK) },
                 )
             }
         }
