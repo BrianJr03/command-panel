@@ -38,7 +38,6 @@ import jr.brian.commandpannel.system.ScreenModeController
 import jr.brian.commandpannel.system.SettingsRepository
 import jr.brian.commandpannel.system.StockCoexistence
 import jr.brian.commandpannel.system.VolumeKeyChain
-import jr.brian.commandpannel.ui.overlay.OverlayActions
 import jr.brian.commandpannel.ui.overlay.OverlayRoot
 import jr.brian.commandpannel.ui.overlay.PanelPluginButton
 import jr.brian.commandpannel.privileged.RootHelper
@@ -294,16 +293,7 @@ class AssistantService : Service() {
             showPanel = { onVisible -> overlay.show(onVisible) },
             hidePanel = { overlay.hide() },
         )
-        val overlayActions = object : OverlayActions by repository {
-            override fun openPanelPlugin(key: String) = startPanelPlugin(key)
-            override fun onTileClick(id: String) {
-                when (id) {
-                    QuickSettingTileId.KEYBOARD.key -> openKeyboard()
-                    QuickSettingTileId.REPLAY_STUDIO.key -> openReplayStudio()
-                    else -> repository.onTileClick(id)
-                }
-            }
-        }
+        val overlayActions = PanelActions(repository, ::startPanelPlugin, ::openKeyboard, ::openReplayStudio)
         overlay = OverlayHost(
             this,
             content = { _ ->
