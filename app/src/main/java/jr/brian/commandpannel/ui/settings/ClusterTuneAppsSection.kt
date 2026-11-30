@@ -1,6 +1,5 @@
 package jr.brian.commandpannel.ui.settings
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,21 +13,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -36,18 +31,14 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
-import androidx.core.graphics.drawable.toBitmap
 import jr.brian.commandpannel.R
 import jr.brian.commandpannel.system.CtCpuPolicy
 import jr.brian.commandpannel.ui.theme.tccTextStyle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /*
  * Extras → ClusterTune → Per-app (#99): the card, the app picker and the assignment editor. The picker and editor
@@ -110,39 +101,18 @@ internal fun ClusterTuneAppsCard(
 /** Picks an installed app for a new assignment. */
 @Composable
 internal fun ClusterTuneAppPicker(ui: ClusterTuneAppsUi, model: ClusterTuneAppsModel) {
-    val searchFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-        runCatching { searchFocus.requestFocus() }
-    }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.settings_clustertune_app_picker_title), color = p.textPrimary, fontSize = 18.sp,
-            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
-        )
-        AccentButton(stringResource(R.string.settings_back), onClick = model::closePicker)
-    }
-    GamepadTextField(
-        value = ui.query,
-        onValueChange = model::setQuery,
-        textStyle = tccTextStyle().copy(color = p.textPrimary, fontSize = 15.sp),
-        modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
-        placeholder = stringResource(R.string.settings_clustertune_app_search),
+    SearchableAppPicker(
+        title = stringResource(R.string.settings_clustertune_app_picker_title),
+        searchHint = stringResource(R.string.settings_clustertune_app_search),
+        emptyText = stringResource(R.string.settings_clustertune_app_picker_empty),
+        query = ui.query,
+        onQuery = model::setQuery,
+        apps = ui.pickerApps,
+        packageOf = { it.packageName },
+        labelOf = { it.label },
+        onPick = model::pick,
+        onClose = model::closePicker,
     )
-    val apps = ui.pickerApps
-    when {
-        apps == null -> CardDesc(stringResource(R.string.settings_loading))
-        apps.isEmpty() -> CardDesc(stringResource(R.string.settings_clustertune_app_picker_empty))
-        else -> Card {
-            for (app in apps) {
-                FocusRow(selected = false, onClick = { model.pick(app) }) {
-                    AppIcon(app.packageName)
-                    Spacer(Modifier.width(12.dp))
-                    Text(app.label, color = p.textPrimary, fontSize = 15.sp, style = tccTextStyle(), modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
 }
 
 /** Sets one app's assignment: a profile, custom max limits, or an Auto Tune target. */
@@ -335,21 +305,3 @@ private fun inactiveText(r: CtAppInactive): String = stringResource(
         CtAppInactive.OTHER -> R.string.settings_clustertune_app_inactive
     },
 )
-
-/** The app's launcher icon, loaded off the main thread; a blank square until then (or when it can't be read). */
-@Composable
-private fun AppIcon(packageName: String) {
-    val context = LocalContext.current
-    val icon by produceState<ImageBitmap?>(null, packageName) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                context.packageManager.getApplicationIcon(packageName).toBitmap(APP_ICON_PX, APP_ICON_PX).asImageBitmap()
-            }.getOrNull()
-        }
-    }
-    val bmp = icon
-    if (bmp != null) Image(bmp, contentDescription = null, modifier = Modifier.size(32.dp))
-    else Box(Modifier.size(32.dp).clip(controlShape(8.dp)).background(p.surfaceHigh))
-}
-
-private const val APP_ICON_PX = 96

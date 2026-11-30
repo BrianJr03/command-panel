@@ -1658,8 +1658,35 @@ private fun OrderCard(
     Card(modifier) {
         CardDesc(description)
         Spacer(Modifier.height(6.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(ORDER_ROW_SPACING)) {
-            reorder.items.forEachIndexed { index, k -> key(k) { OrderRow(index, k, label(k), note(k), reorder, leading?.let { { it(k) } }) } }
+        OrderList(reorder, label, note, leading)
+    }
+}
+
+/**
+ * The rows of an order list over [reorder] (Button Order, Tiles, the App dock #104). With [onOpen], A or a tap on a
+ * row opens it instead of picking it up, and the row's handle takes focus: A on the handle picks the row up, the
+ * D-pad moves it, A drops it. [trailing] adds controls before the handle; [focusOf] lets the caller move focus to a row.
+ */
+@Composable
+internal fun OrderList(
+    reorder: ReorderListState,
+    label: @Composable (String) -> String,
+    note: @Composable (String) -> String? = { null },
+    leading: (@Composable (String) -> Unit)? = null,
+    onOpen: ((String) -> Unit)? = null,
+    trailing: (@Composable (String) -> Unit)? = null,
+    focusOf: ((String) -> FocusRequester)? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(ORDER_ROW_SPACING)) {
+        reorder.items.forEachIndexed { index, k ->
+            key(k) {
+                OrderRow(
+                    index, k, label(k), note(k), reorder, leading?.let { { it(k) } },
+                    onOpen = onOpen?.let { { it(k) } },
+                    trailing = trailing?.let { { it(k) } },
+                    focusRequester = focusOf?.invoke(k),
+                )
+            }
         }
     }
 }
@@ -1674,13 +1701,20 @@ private fun OrderRow(
     note: String?,
     reorder: ReorderListState,
     leading: (@Composable () -> Unit)? = null,
+    onOpen: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     val f = focusState()
+    // With onOpen, the handle is its own control and does the pick up / drop.
+    val handleFocus = focusState()
+    val grabFocused = if (onOpen != null) handleFocus.value else f.value
+    val rowFocused = f.value || handleFocus.value
     val lifted = reorder.isLifted(key)
     val grabbed = reorder.grabbed == key
     val shape = controlShape(12.dp)
-    val scale by focusScale(lifted || f.value, if (lifted) 1.03f else 1.015f, "orderScale")
-    val bg by focusColor(if (lifted || f.value) p.surfaceHigh else Color.Transparent, "orderBg")
+    val scale by focusScale(lifted || rowFocused, if (lifted) 1.03f else 1.015f, "orderScale")
+    val bg by focusColor(if (lifted || rowFocused) p.surfaceHigh else Color.Transparent, "orderBg")
     val spacingPx = with(LocalDensity.current) { ORDER_ROW_SPACING.toPx() }
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -1688,7 +1722,7 @@ private fun OrderRow(
     val rowCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val handleCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // Losing focus while picked up (e.g. touch elsewhere) drops the tile where it is.
-    LaunchedEffect(f.value) { if (!f.value && reorder.grabbed == key) reorder.drop() }
+    LaunchedEffect(grabFocused) { if (!grabFocused && reorder.grabbed == key) reorder.drop() }
 
     fun begin(coords: LayoutCoordinates?, local: Offset) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1711,10 +1745,11 @@ private fun OrderRow(
             .then(
                 when {
                     grabbed -> Modifier.border(2.dp, p.accent, shape)
-                    f.value -> Modifier.border(1.5.dp, p.accent, shape)
+                    rowFocused -> Modifier.border(1.5.dp, p.accent, shape)
                     else -> Modifier
                 },
             )
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onKeyEvent { e ->
                 if (!grabbed || e.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (e.key) {
@@ -1727,7 +1762,14 @@ private fun OrderRow(
                     else -> false
                 }
             }
-            .focusControl(f) { if (grabbed) reorder.drop() else reorder.grab(key) }
+            .focusControl(f) {
+                when {
+                    onOpen != null -> onOpen()
+                    grabbed -> reorder.drop()
+                    else -> reorder.grab(key)
+                }
+            }
+            .then(if (onOpen != null) Modifier.noRippleClickable(onClick = onOpen) else Modifier)
             .pointerInput(key) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { begin(rowCoords[0], it) },
@@ -1745,12 +1787,20 @@ private fun OrderRow(
             Text(lookLabel(label), color = p.textPrimary, fontSize = 15.sp, style = tccTextStyle())
             if (note != null) Text(note, color = p.textTertiary, fontSize = 12.sp)
         }
+        trailing?.let { Spacer(Modifier.width(8.dp)); it(); Spacer(Modifier.width(8.dp)) }
         Icon(
             Icons.Rounded.DragHandle,
             contentDescription = stringResource(R.string.settings_drag_to_reorder),
-            tint = if (lifted || f.value) p.accent else p.textTertiary,
+            tint = if (lifted || grabFocused || (onOpen == null && f.value)) p.accent else p.textTertiary,
             modifier = Modifier.size(36.dp)
                 .onGloballyPositioned { handleCoords[0] = it }
+                .then(
+                    if (onOpen != null) {
+                        Modifier.clip(CircleShape)
+                            .background(if (handleFocus.value || grabbed) p.accentSoft else Color.Transparent)
+                            .focusControl(handleFocus) { if (grabbed) reorder.drop() else reorder.grab(key) }
+                    } else Modifier,
+                )
                 .pointerInput(key) {
                     detectDragGestures(
                         onDragStart = { begin(handleCoords[0], it) },
@@ -1770,6 +1820,17 @@ private fun OrderRow(
 private fun NavBarSettings(state: SettingsState, vm: SettingsViewModel, scroll: ScrollState, viewport: () -> Rect) {
     if (state.appPickerOpen) {
         AppPicker(state, vm)
+        return
+    }
+    // App dock (#104): re-read on entry (an app may be gone since); leaving the section closes its picker.
+    val dock by vm.appDock.state.collectAsState()
+    val dockFocus = rememberAppDockFocus()
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        vm.appDock.refresh()
+        onDispose { vm.appDock.closePicker() }
+    }
+    if (dock.pickerOpen) {
+        AppDockPicker(dock, vm.appDock, dockFocus)
         return
     }
     SectionHeader(stringResource(R.string.settings_button_order), Modifier.tourTarget(TourSpot.BUTTON_ORDER))
@@ -1808,6 +1869,7 @@ private fun NavBarSettings(state: SettingsState, vm: SettingsViewModel, scroll: 
         state.quickLaunchShowApp, vm::setQuickLaunchShowApp,
         Modifier.tourTarget(TourSpot.QUICK_LAUNCH),
     )
+    AppDockCard(dock, vm.appDock, dockFocus, scroll, viewport)
 }
 
 // ---- Appearance ----

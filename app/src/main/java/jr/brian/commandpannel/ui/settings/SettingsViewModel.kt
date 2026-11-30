@@ -240,6 +240,9 @@ class SettingsViewModel @Inject constructor(
         app, viewModelScope, jr.brian.commandpannel.system.ClusterTuneRepository.get(app),
     )
 
+    /** Panel → Nav Bar → App dock (#104). */
+    val appDock = AppDockModel(app, viewModelScope, AppDockStore(prefs))
+
     private val _state = MutableStateFlow(load())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
