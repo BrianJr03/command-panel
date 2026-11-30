@@ -134,6 +134,8 @@ class AssistantService : Service() {
                     recheckStandby(force = false)
                     onScreenPower(on = true)
                 }
+                Intent.ACTION_USER_PRESENT -> coexistence.onUserPresent()
+                Intent.ACTION_SHUTDOWN -> coexistence.onShutdown()
             }
         }
     }
@@ -360,6 +362,8 @@ class AssistantService : Service() {
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SHUTDOWN)
         })
         registerReceiver(packageReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)

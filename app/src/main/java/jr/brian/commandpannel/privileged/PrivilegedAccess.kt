@@ -149,6 +149,14 @@ class PrivilegedAccess @Inject constructor() {
     fun surfaceFlingerFrameCount(): Long? =
         RootHelper.binder?.let { h -> runCatching { h.surfaceFlingerFrameCount() }.getOrNull()?.takeIf { it >= 0 } }
 
+    /** AYN's keyboard screen pin (helper only); -1 when the helper is down or the firmware lacks it. */
+    fun getPinScreenMode(): Int =
+        RootHelper.binder?.let { runCatching { it.getPinScreenMode() }.getOrDefault(-1) } ?: -1
+
+    /** Sets that pin (0 = not pinned); false when the helper is down or the call failed. */
+    fun setPinScreenMode(mode: Int): Boolean =
+        RootHelper.binder?.let { runCatching { it.setPinScreenMode(mode) }.getOrDefault(false) } ?: false
+
     /**
      * Arms or disarms the helper's stock recovery: when armed and this app goes away for good (uninstall,
      * force-stop, a crash it doesn't come back from), the helper restores the stock assistant before exiting.

@@ -86,4 +86,10 @@ interface IRootHelper {
 
     /** Removes the layer showBlankLayer added (v9). True once it's gone. */
     boolean hideBlankLayer(int displayId);
+
+    /** AYN's keyboard screen pin (vendor IWindowManager.getPinScreenMode, v10). -1 when the firmware lacks it. */
+    int getPinScreenMode();
+
+    /** Sets that pin (0 = not pinned, v10). True if the call went through. */
+    boolean setPinScreenMode(int mode);
 }

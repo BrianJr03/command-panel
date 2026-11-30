@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.system
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.util.Log
 import jr.brian.commandpannel.privileged.PrivilegedAccess
@@ -24,6 +25,9 @@ import kotlinx.coroutines.withContext
  * restarts unfrozen and answers the AYN button again. So on every screen off and on the process is unfrozen for up to
  * [UNFREEZE_MS] and then re-frozen, long enough for a busy broadcast queue to reach it. A check [RECHECK_MS] after each
  * freeze ([scheduleRecheck]) and on each AYN press ([ensureSuppressed]) catches a restart for any other reason.
+ *
+ * Those short windows also let stock clear the keyboard screen pin without ever putting it back, so [pinKeeper] does
+ * that part while stock is replaced (#102).
  */
 class StockCoexistence(
     context: Context,
@@ -39,6 +43,14 @@ class StockCoexistence(
     }
 
     private val prefs = Prefs.of(context)
+    private val keyguard = context.getSystemService(KeyguardManager::class.java)
+    private val pinKeeper = ImePinKeeper(
+        object : ImePinKeeper.Pin {
+            override fun get() = privileged.getPinScreenMode()
+            override fun set(mode: Int) = privileged.setPinScreenMode(mode)
+        },
+        ImePinKeeper.PrefsStore(prefs),
+    )
     private val suppressor = StockSuppressor { privileged.shell(it) }
     /** The other build (debug / release); only one of the two replaces stock at a time. */
     val sibling = SiblingBuild(context, privileged)
@@ -79,7 +91,9 @@ class StockCoexistence(
                 return@launch
             }
             sibling.claim()
-            if (!standby) suppressAndArm()
+            if (standby) return@launch
+            pinKeeper.remember(locked())
+            suppressAndArm()
         }
     }
 
@@ -91,6 +105,7 @@ class StockCoexistence(
             if (enable) sibling.claim() else sibling.release()
             // On standby the choice is kept and applied once the other replacement stands down.
             if (standby) return@launch
+            if (enable) pinKeeper.adopt(locked())
             val ok = if (enable) suppressAndArm() else restoreAndDisarm()
             Log.i(TAG, "setEnabled($enable) -> ${if (enable) "suppressed" else "restored"}=$ok")
         }
@@ -128,6 +143,8 @@ class StockCoexistence(
     private suspend fun suppressAndArm(): Boolean {
         privileged.setStockRecoveryArmed(true)
         val ok = suppressor.suppress()
+        // Suppressing restarts the stock process, and a starting stock clears the keyboard pin.
+        reassertPin()
         scheduleRecheck()
         return ok
     }
@@ -138,19 +155,41 @@ class StockCoexistence(
         return suppressor.restore()
     }
 
-    fun onScreenOff() = unfreezeBriefly()
+    fun onScreenOff() = unfreezeBriefly { pinKeeper.remember(locked()) }
 
-    fun onScreenOn() = unfreezeBriefly()
+    /** Clears the keyboard pin first if the lock screen is up, the way stock does, so the PIN pad shows on top. */
+    fun onScreenOn() = unfreezeBriefly { reassertPin() }
+
+    /** Unlocked: the keyboard pin stock would have put back. */
+    fun onUserPresent() {
+        if (!_enabled.value || standby) return
+        scope.launch(Dispatchers.IO) { reassertPin() }
+    }
+
+    /** Shutting down: save the keyboard pin, since stock clears it as it starts again. */
+    fun onShutdown() {
+        if (!_enabled.value || standby) return
+        runBlocking(Dispatchers.IO) { pinKeeper.remember(locked()) }
+    }
+
+    private fun locked(): Boolean = keyguard?.isKeyguardLocked == true
+
+    private fun reassertPin() {
+        pinKeeper.reassert(locked())?.let { Log.i(TAG, "keyboard screen pin set to $it") }
+    }
 
     /** Lets the stock process handle a screen broadcast, then freezes it again (see the class comment). */
-    private fun unfreezeBriefly() {
+    private fun unfreezeBriefly(beforeUnfreeze: () -> Unit) {
         if (!_enabled.value || standby) return
         refreezeJob?.cancel()
         recheckJob?.cancel()
         refreezeJob = scope.launch(Dispatchers.IO) {
+            beforeUnfreeze()
             suppressor.continueProcess()
             delay(UNFREEZE_MS)
             suppressor.stopProcess()
+            // Whatever stock did to the keyboard pin while it ran (cleared it at the lock screen, or reset it).
+            reassertPin()
             scheduleRecheck()
         }
     }

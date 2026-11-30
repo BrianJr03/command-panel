@@ -201,6 +201,10 @@ class RootHelperService(
 
     override fun taskFps(displayId: Int): Bundle = TaskFps.sample(preferredDisplayId = displayId)
 
+    override fun getPinScreenMode(): Int = ImePin.get()
+
+    override fun setPinScreenMode(mode: Int): Boolean = ImePin.set(mode)
+
     override fun stopTaskFps() = TaskFps.stop()
 
     override fun setStockRecoveryArmed(armed: Boolean) {
