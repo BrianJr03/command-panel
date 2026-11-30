@@ -3,7 +3,20 @@ package jr.brian.commandpannel.ui.components
 import android.content.ComponentName
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -23,6 +36,8 @@ sealed interface TileIcon {
     data class App(val component: ComponentName) : TileIcon
     /** A Panel plugin's service icon (its `android:icon`, falling back to its app's). */
     data class Plugin(val service: ComponentName) : TileIcon
+    /** A letter drawn as the icon (the ClusterTune tile's live profile), in the look's display font, tinted like a glyph. */
+    data class Letter(val letter: String) : TileIcon
 
     /** Keeps its own colors (an app or plugin icon), so it's drawn untinted. */
     val fullColor: Boolean get() = this is App || this is Plugin
@@ -32,6 +47,11 @@ sealed interface TileIcon {
 fun TileIcon.painter(): Painter = when (this) {
     is TileIcon.Stock -> rememberStockPainter(name)
     is TileIcon.Vector -> rememberVectorPainter(image)
+    is TileIcon.Letter -> {
+        val measurer = rememberTextMeasurer()
+        val style = jr.brian.commandpannel.ui.theme.tccDisplayTextStyle()
+        remember(letter, measurer, style) { LetterPainter(letter, measurer, style) }
+    }
     is TileIcon.App -> {
         val context = LocalContext.current
         val bitmap = remember(component) {
@@ -55,3 +75,37 @@ fun TileIcon.painter(): Painter = when (this) {
 }
 
 private const val APP_ICON_PX = 144
+
+/**
+ * Draws [letter] centered and sized to the icon box, in white through the tint the [androidx.compose.foundation.Image]
+ * applies, so it colors like the glyph icons do.
+ */
+private class LetterPainter(
+    private val letter: String,
+    private val measurer: TextMeasurer,
+    private val style: TextStyle,
+) : Painter() {
+    private var filter: ColorFilter? = null
+    override val intrinsicSize: Size = Size.Unspecified
+
+    override fun applyColorFilter(colorFilter: ColorFilter?): Boolean {
+        filter = colorFilter
+        return true
+    }
+
+    override fun DrawScope.onDraw() {
+        val layout = measurer.measure(
+            letter,
+            style.copy(color = Color.White, fontSize = (size.height * LETTER_HEIGHT).toSp(), lineHeight = TextUnit.Unspecified),
+        )
+        val topLeft = Offset((size.width - layout.size.width) / 2f, (size.height - layout.size.height) / 2f)
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { colorFilter = filter })
+            drawText(layout, topLeft = topLeft)
+            canvas.restore()
+        }
+    }
+}
+
+/** The letter's font size as a share of the icon box, so a capital fills it about as much as a glyph icon does. */
+private const val LETTER_HEIGHT = 0.95f

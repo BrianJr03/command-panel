@@ -61,6 +61,27 @@ object ClusterTuneTile {
         },
     )
 
+    /**
+     * The tile's icon: the live profile's first letter or digit, so each profile reads at a glance. Stock keeps its own
+     * icon (its name starts like Small Underclock's), and custom values or a ClusterTune that isn't ready keep theirs.
+     */
+    fun tileIcon(ui: ClusterTuneUi): TileIcon = letterFor(ui)?.let { TileIcon.Letter(it) } ?: icon(kindFor(ui))
+
+    /** The live profile's first letter or digit, uppercased, or null when the tile shows an icon instead. */
+    fun letterFor(ui: ClusterTuneUi): String? {
+        if (ui.status != ClusterTuneStatus.Ready) return null
+        val profile = ui.state?.profile ?: return null
+        if (profile.id == Ct.PROFILE_STOCK) return null
+        val name = profile.name
+        var i = 0
+        while (i < name.length) {
+            val cp = name.codePointAt(i)
+            if (Character.isLetterOrDigit(cp)) return String(Character.toChars(cp)).uppercase()
+            i += Character.charCount(cp)
+        }
+        return null
+    }
+
     /** The live profile's icon kind; its source comes from `profile.list` when we have it. */
     fun kindFor(ui: ClusterTuneUi): CtIconKind {
         if (ui.status != ClusterTuneStatus.Ready) return CtIconKind.TUNE

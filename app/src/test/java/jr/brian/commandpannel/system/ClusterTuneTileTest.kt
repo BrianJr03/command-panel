@@ -212,4 +212,35 @@ class ClusterTuneTileTest {
         state = CtState(profile, "pserver", emptyList(), null, null, null, null),
         profiles = CtProfiles(true, null, "pserver", profiles),
     )
+
+    // ---- letter icon ----
+
+    private fun live(id: String?, name: String = "x", status: ClusterTuneStatus = ClusterTuneStatus.Ready) = ClusterTuneUi(
+        status = status,
+        state = CtState(
+            profile = id?.let { CtProfileRef(it, name) }, executionMethod = "pserver", cpu = emptyList(), gpu = null,
+            effective = null, autoTune = null, appDetection = null,
+        ),
+    )
+
+    @Test
+    fun `the tile shows the live profile's first letter or digit, uppercased`() {
+        assertEquals("S", ClusterTuneTile.letterFor(live("bundled_small", "Small Underclock")))
+        assertEquals("M", ClusterTuneTile.letterFor(live("bundled_medium", "medium underclock")))
+        assertEquals("L", ClusterTuneTile.letterFor(live("mine", "  (Low power)")))
+        assertEquals("2", ClusterTuneTile.letterFor(live("mine", "2 GHz cap")))
+        assertEquals("É", ClusterTuneTile.letterFor(live("mine", "économie")))
+    }
+
+    @Test
+    fun `Stock, custom values, a nameless profile and a ClusterTune that isn't ready keep an icon`() {
+        assertNull(ClusterTuneTile.letterFor(live(Ct.PROFILE_STOCK, "Stock")))
+        assertNull(ClusterTuneTile.letterFor(live(null)))
+        assertNull(ClusterTuneTile.letterFor(live("mine", " - ")))
+        assertNull(ClusterTuneTile.letterFor(live("bundled_small", "Small", ClusterTuneStatus.AccessDenied)))
+        assertEquals(
+            jr.brian.commandpannel.ui.components.TileIcon.Letter("S"),
+            ClusterTuneTile.tileIcon(live("bundled_small", "Small Underclock")),
+        )
+    }
 }

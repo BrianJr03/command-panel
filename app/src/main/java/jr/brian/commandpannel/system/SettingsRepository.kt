@@ -470,7 +470,7 @@ class SettingsRepository(
                 // Grayed out until ClusterTune is ready, but still pressable so a tap can say why.
                 val ready = clusterTuneUi.status == ClusterTuneStatus.Ready
                 return@mapNotNull QuickTile(
-                    key, ClusterTuneTile.icon(ClusterTuneTile.kindFor(clusterTuneUi)), title, active,
+                    key, ClusterTuneTile.tileIcon(clusterTuneUi), title, active,
                     unavailable = !ready, pressWhenUnavailable = true,
                 )
             }

@@ -77,7 +77,7 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 - **ClusterTune profile tile** (#96)
   - Where: panel: ClusterTune tile (turn it on in Extras > ClusterTune, or in Tiles under Tools)
   - Spot: none
-  - Callout: With ClusterTune installed, turn on the ClusterTune tile in Extras, ClusterTune. Tap it in the panel to switch to the next profile. Its icon and name follow the profile that's live.
+  - Callout: With ClusterTune installed, turn on the ClusterTune tile in Extras, ClusterTune. Tap it in the panel to switch to the next profile. It shows the live profile's name, with its first letter as the icon.
 - **ClusterTune in Extras** (#95)
   - Where: Extras > ClusterTune
   - Spot: CLUSTERTUNE_SECTION
