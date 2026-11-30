@@ -1516,7 +1516,7 @@ private fun SaveClipAction(text: String, filled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun QuickLaunchCard(state: SettingsState, vm: SettingsViewModel) {
+private fun QuickLaunchCard(state: SettingsState, vm: SettingsViewModel, dock: AppDockUi) {
     Card(Modifier.tourTarget(TourSpot.QUICK_LAUNCH)) {
         CardTitle(stringResource(R.string.settings_quick_launch))
         CardDesc(stringResource(R.string.settings_quick_launch_desc))
@@ -1533,7 +1533,8 @@ private fun QuickLaunchCard(state: SettingsState, vm: SettingsViewModel) {
             AccentButton(stringResource(R.string.settings_choose_app), onClick = vm::openAppPicker)
             if (state.quickLaunchLabel != null) AccentButton(stringResource(R.string.settings_clear), onClick = vm::clearQuickLaunch)
         }
-        if (state.quickLaunchLabel != null) {
+        // Dock apps open with these too, so they show for a dock-only setup as well (#115).
+        if (AppDockSlots.showLaunchOptions(state.quickLaunchLabel != null, dock.enabled, dock.keys)) {
             Spacer(Modifier.height(10.dp))
             CardDesc(stringResource(R.string.settings_open_on))
             jr.brian.commandpannel.system.QuickLaunchDisplay.entries.forEach { d ->
@@ -1866,15 +1867,15 @@ private fun NavBarSettings(state: SettingsState, vm: SettingsViewModel, scroll: 
         stringResource(R.string.settings_nav_hide_labels_desc),
         state.navHideLabels, vm::setNavHideLabels,
     )
+    AppDockCard(dock, vm.appDock, dockFocus, scroll, viewport)
     SectionHeader(stringResource(R.string.settings_quick_launch), Modifier.tourTarget(TourSpot.QUICK_LAUNCH))
-    QuickLaunchCard(state, vm)
+    QuickLaunchCard(state, vm, dock)
     SwitchCard(
         stringResource(R.string.settings_show_app_on_launch),
         stringResource(R.string.settings_show_app_on_launch_desc),
         state.quickLaunchShowApp, vm::setQuickLaunchShowApp,
         Modifier.tourTarget(TourSpot.QUICK_LAUNCH),
     )
-    AppDockCard(dock, vm.appDock, dockFocus, scroll, viewport)
 }
 
 // ---- Appearance ----

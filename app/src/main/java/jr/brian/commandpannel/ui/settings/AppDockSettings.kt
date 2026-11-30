@@ -84,6 +84,16 @@ object AppDockSlots {
 
     /** The "add at least one app" hint shows while the dock is on with nothing in it. */
     fun showEmptyHint(enabled: Boolean, keys: List<String>): Boolean = enabled && keys.isEmpty()
+
+    /** "Hide app names" shows once the dock is on with at least one app (#115). */
+    fun showHideLabels(enabled: Boolean, keys: List<String>): Boolean = enabled && keys.isNotEmpty()
+
+    /**
+     * Quick Launch's "Open on" and "After launching" show while Quick Launch has an app, or the dock is on with at
+     * least one app, since dock apps open with those settings too (#115).
+     */
+    fun showLaunchOptions(quickLaunchSet: Boolean, dockEnabled: Boolean, dockKeys: List<String>): Boolean =
+        quickLaunchSet || (dockEnabled && dockKeys.isNotEmpty())
 }
 
 /**

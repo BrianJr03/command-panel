@@ -18,6 +18,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Panel > Nav Bar, App dock card
   - Spot: new: APP_DOCK_CARD
   - Callout: Turn on Swipe to app dock and pick up to 5 apps. Swipe the panel's nav bar sideways to open them, just like Quick Launch.
+- **Launch settings for the app dock** (#115)
+  - Where: Panel > Nav Bar, Quick Launch card (the App dock card now sits above it)
+  - Spot: QUICK_LAUNCH
+  - Callout: Using only the app dock? Open on and After launching now show in the Quick Launch card, so you can choose where dock apps open.
 - **Hide nav bar names** (#108)
   - Where: Panel > Nav Bar (under Button order, and in the App dock card)
   - Spot: none

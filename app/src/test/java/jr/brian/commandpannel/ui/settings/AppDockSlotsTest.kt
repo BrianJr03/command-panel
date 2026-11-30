@@ -105,6 +105,20 @@ class AppDockSlotsTest {
         assertFalse(AppDockSlots.showEmptyHint(false, emptyList()))
     }
 
+    @Test fun hideLabelsOnlyOnceAnAppIsSet() {
+        assertFalse(AppDockSlots.showHideLabels(true, emptyList()))
+        assertTrue(AppDockSlots.showHideLabels(true, listOf(a)))
+        assertFalse(AppDockSlots.showHideLabels(false, listOf(a)))
+    }
+
+    @Test fun launchOptionsShowForQuickLaunchOrADockWithApps() {
+        assertTrue(AppDockSlots.showLaunchOptions(quickLaunchSet = true, dockEnabled = false, dockKeys = emptyList()))
+        assertTrue(AppDockSlots.showLaunchOptions(quickLaunchSet = false, dockEnabled = true, dockKeys = listOf(a)))
+        assertFalse(AppDockSlots.showLaunchOptions(quickLaunchSet = false, dockEnabled = true, dockKeys = emptyList()))
+        // A dock that's off keeps its apps but doesn't launch them.
+        assertFalse(AppDockSlots.showLaunchOptions(quickLaunchSet = false, dockEnabled = false, dockKeys = listOf(a)))
+    }
+
     // ---- toggle ----
 
     @Test fun turningTheDockOffAndOnKeepsTheApps() {

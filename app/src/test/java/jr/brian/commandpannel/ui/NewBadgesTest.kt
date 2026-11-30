@@ -113,9 +113,12 @@ class NewBadgesTest {
         assertTrue(s.groupNew(RailGroup.PANEL))
         s = s.copy(seen = s.seen + s.keysAt(tile))
         assertFalse(s.sectionNew(SettingsCategory.QUICK_TOGGLES))
-        assertFalse(s.groupNew(RailGroup.PANEL))
-        // Nav Bar never had anything new.
+        // Nav Bar's only new item is the later app dock card: Panel clears once it's seen too.
+        assertTrue(s.sectionNew(SettingsCategory.NAV_BAR))
+        assertTrue(s.groupNew(RailGroup.PANEL))
+        s = s.copy(seen = s.seen + s.keysAt(NewPlace.Card(SettingsCategory.NAV_BAR, NewItems.CARD_APP_DOCK)))
         assertFalse(s.sectionNew(SettingsCategory.NAV_BAR))
+        assertFalse(s.groupNew(RailGroup.PANEL))
     }
 
     @Test
@@ -157,10 +160,45 @@ class NewBadgesTest {
         assertTrue(s.sectionNew(replay))
         s = s.copy(seen = s.seen + s.keysAt(autoDelete))
         assertFalse(s.sectionNew(replay))
+        // Extras still holds the later ClusterTune section until it is seen.
+        assertTrue(s.groupNew(RailGroup.EXTRAS))
+        s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(SettingsCategory.CLUSTERTUNE)))
         assertFalse(s.groupNew(RailGroup.EXTRAS))
-        // A fresh install of the Replay Studio release shows nothing.
-        assertEquals(17, NewBadgeState.firstBaseline(versionCode = 16, upgraded = false))
+        // A fresh install of the Replay Studio release shows nothing from it.
+        val upToStudio = NewItems.ALL.filter { it.since <= 17 }
+        assertEquals(17, NewBadgeState.firstBaseline(versionCode = 16, upgraded = false, items = upToStudio))
         assertFalse(NewBadgeState(baseline = 17).sectionNew(replay))
+    }
+
+    @Test
+    fun `0_15_1 users see the ClusterTune section and the app dock card, which roll up and clear bottom-up`() {
+        val clusterTune = SettingsCategory.CLUSTERTUNE
+        val navBar = SettingsCategory.NAV_BAR
+        val dock = NewPlace.Card(navBar, NewItems.CARD_APP_DOCK)
+        assertEquals(24, NewItems.ALL.single { it.place == NewPlace.Section(clusterTune) }.since)
+        assertEquals(24, NewItems.ALL.single { it.place == dock }.since)
+        var s = NewBadgeState(baseline = 23)
+        // Nothing older shows to someone on 0.15.1.
+        assertFalse(s.sectionNew(SettingsCategory.REPLAY))
+        assertFalse(s.sectionNew(KEYBOARD))
+        assertTrue(s.sectionNew(clusterTune))
+        assertTrue(s.groupNew(RailGroup.EXTRAS))
+        assertTrue(s.cardNew(navBar, NewItems.CARD_APP_DOCK))
+        assertTrue(s.sectionNew(navBar))
+        assertTrue(s.groupNew(RailGroup.PANEL))
+        s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(clusterTune)))
+        assertFalse(s.sectionNew(clusterTune))
+        assertFalse(s.groupNew(RailGroup.EXTRAS))
+        // Focusing Nav Bar on the rail doesn't clear the card inside it.
+        s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(navBar)))
+        assertTrue(s.sectionNew(navBar))
+        s = s.copy(seen = s.seen + s.keysAt(dock))
+        assertFalse(s.sectionNew(navBar))
+        assertFalse(s.groupNew(RailGroup.PANEL))
+        // A fresh install of this release shows neither.
+        assertEquals(24, NewBadgeState.firstBaseline(versionCode = 23, upgraded = false))
+        assertFalse(NewBadgeState(baseline = 24).sectionNew(clusterTune))
+        assertFalse(NewBadgeState(baseline = 24).sectionNew(navBar))
     }
 
     @Test
