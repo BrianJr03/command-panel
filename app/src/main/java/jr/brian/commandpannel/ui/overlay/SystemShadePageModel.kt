@@ -25,6 +25,20 @@ enum class ShadeBody {
 /** One listed row: [hidden] while its title and text stay private (a `VISIBILITY_PRIVATE` notification, locked). */
 data class ShadeRow(val notification: ShadeNotification, val hidden: Boolean)
 
+/**
+ * The list split for the "Ongoing" accordion (#124): [clearable] rows first, then the ones that can't be dismissed,
+ * folded under one header. [ongoingShown] are the folded rows to draw now (empty while collapsed).
+ */
+data class ShadeSections(
+    val clearable: List<ShadeRow>,
+    val ongoing: List<ShadeRow>,
+    val expanded: Boolean,
+) {
+    /** The accordion's header shows while anything can't be dismissed. */
+    val showOngoingHeader: Boolean get() = ongoing.isNotEmpty()
+    val ongoingShown: List<ShadeRow> get() = if (expanded) ongoing else emptyList()
+}
+
 /** A notification's age, for the row's short time label. */
 sealed interface ShadeAge {
     data object Now : ShadeAge
@@ -74,6 +88,15 @@ object SystemShadePageModel {
                 .filter { it.visibility != VISIBILITY_SECRET }
                 .map { ShadeRow(it, hidden = it.visibility == VISIBILITY_PRIVATE) }
         }
+
+    /**
+     * Splits [rows] for the "Ongoing" accordion (#124), keeping each half's order (newest first). Rows that can't be
+     * dismissed fold under the header, collapsed unless [expanded].
+     */
+    fun sections(rows: List<ShadeRow>, expanded: Boolean): ShadeSections {
+        val (clearable, ongoing) = rows.partition { it.notification.clearable }
+        return ShadeSections(clearable, ongoing, expanded)
+    }
 
     /** "Clear all" shows while a listed row can be cleared. */
     fun showClearAll(body: ShadeBody, rows: List<ShadeRow>): Boolean =

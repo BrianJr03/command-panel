@@ -113,6 +113,57 @@ class SystemShadePageModelTest {
         assertFalse(SystemShadePageModel.showClearAll(ShadeBody.EMPTY, emptyList()))
     }
 
+    // ---- the "Ongoing" accordion (#124) ----
+
+    @Test
+    fun `rows that can't be dismissed fold under the header, each half keeping its order`() {
+        val all = listOf(note("a"), note("o1", clearable = false), note("b"), note("o2", clearable = false))
+        val s = SystemShadePageModel.sections(SystemShadePageModel.rows(all, false), expanded = false)
+        assertEquals(listOf("a", "b"), s.clearable.map { it.notification.key })
+        assertEquals(listOf("o1", "o2"), s.ongoing.map { it.notification.key })
+        assertTrue(s.showOngoingHeader)
+    }
+
+    @Test
+    fun `collapsed shows no folded rows, expanded shows them all`() {
+        val rows = SystemShadePageModel.rows(listOf(note("a"), note("o", clearable = false)), false)
+        assertTrue(SystemShadePageModel.sections(rows, expanded = false).ongoingShown.isEmpty())
+        assertEquals(listOf("o"), SystemShadePageModel.sections(rows, expanded = true).ongoingShown.map { it.notification.key })
+    }
+
+    @Test
+    fun `no header without rows that can't be dismissed`() {
+        val rows = SystemShadePageModel.rows(listOf(note("a"), note("b")), false)
+        val s = SystemShadePageModel.sections(rows, expanded = true)
+        assertFalse(s.showOngoingHeader)
+        assertTrue(s.ongoingShown.isEmpty())
+    }
+
+    @Test
+    fun `only rows that can't be dismissed, the list shows the collapsed header, no empty state or Clear all`() {
+        val st = shade(notifications = listOf(note("o1", clearable = false), note("o2", clearable = false)))
+        val rows = SystemShadePageModel.rows(st.notifications, false)
+        val body = SystemShadePageModel.body(st, rows)
+        assertEquals(ShadeBody.LIST, body)
+        assertFalse(SystemShadePageModel.showClearAll(body, rows))
+        val s = SystemShadePageModel.sections(rows, expanded = false)
+        assertTrue(s.clearable.isEmpty())
+        assertTrue(s.showOngoingHeader)
+        assertTrue(s.ongoingShown.isEmpty())
+    }
+
+    @Test
+    fun `the lock rules still apply inside the accordion`() {
+        val all = listOf(
+            note("p", VISIBILITY_PRIVATE, clearable = false),
+            note("s", VISIBILITY_SECRET, clearable = false),
+            note("a", clearable = false),
+        )
+        val s = SystemShadePageModel.sections(SystemShadePageModel.rows(all, locked = true), expanded = true)
+        assertEquals(listOf("p", "a"), s.ongoingShown.map { it.notification.key })
+        assertEquals(listOf(true, false), s.ongoingShown.map { it.hidden })
+    }
+
     // ---- time labels ----
 
     @Test

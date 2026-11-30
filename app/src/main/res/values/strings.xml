@@ -33,6 +33,13 @@
     <string name="overlay_shade_dismiss">Dismiss</string>
     <string name="overlay_shade_contents_hidden">Contents hidden</string>
     <string name="overlay_shade_empty">No notifications</string>
+    <string name="overlay_shade_ongoing">Ongoing</string>
+    <plurals name="overlay_shade_ongoing_count">
+        <item quantity="one">%1$d notification</item>
+        <item quantity="other">%1$d notifications</item>
+    </plurals>
+    <string name="overlay_shade_ongoing_expand">Show ongoing notifications</string>
+    <string name="overlay_shade_ongoing_collapse">Hide ongoing notifications</string>
     <string name="overlay_shade_access">Command Panel can\'t read notifications yet</string>
     <string name="overlay_shade_access_hint">Allow notification access in Command Panel: Extras > System Shade</string>
     <string name="overlay_shade_both_off">Notifications and media are both off. Turn one on in Command Panel: Extras > System Shade</string>

@@ -105,6 +105,9 @@ interface OverlayActions {
     /** System Shade's Clear all: dismisses every listed notification that can be cleared. A no-op elsewhere. */
     fun clearShadeNotifications() {}
 
+    /** System Shade: opens or closes the "Ongoing" accordion (#124), remembered in a pref. A no-op elsewhere. */
+    fun setShadeOngoingExpanded(expanded: Boolean) {}
+
     /** System Shade media card: previous track. A no-op elsewhere. */
     fun shadeMediaPrevious() {}
 

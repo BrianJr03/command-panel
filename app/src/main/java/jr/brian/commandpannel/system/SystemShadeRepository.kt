@@ -240,6 +240,12 @@ class SystemShadeRepository private constructor(private val context: Context) {
         _state.update { s -> s.copy(notifications = s.notifications.filterNot { it.clearable }) }
     }
 
+    /** Opens or closes the page's "Ongoing" accordion (#124) and remembers it. */
+    fun setOngoingExpanded(expanded: Boolean) {
+        prefs.edit().putBoolean(SystemShadePrefs.ONGOING_EXPANDED, expanded).apply()
+        _state.update { it.copy(ongoingExpanded = expanded) }
+    }
+
     fun mediaPrevious() {
         controller?.transportControls?.skipToPrevious()
     }
@@ -265,6 +271,7 @@ class SystemShadeRepository private constructor(private val context: Context) {
         enabled = prefs.getBoolean(SystemShadePrefs.ENABLED, false),
         notificationsOn = prefs.getBoolean(SystemShadePrefs.NOTIFICATIONS, true),
         mediaOn = prefs.getBoolean(SystemShadePrefs.MEDIA, true),
+        ongoingExpanded = prefs.getBoolean(SystemShadePrefs.ONGOING_EXPANDED, false),
     )
 
     private fun onSwitchesChanged() {

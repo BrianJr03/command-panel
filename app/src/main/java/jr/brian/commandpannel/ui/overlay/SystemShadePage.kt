@@ -26,6 +26,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,7 +99,8 @@ fun SystemShadePage(
             TccCard(Modifier.fillMaxWidth().weight(1f)) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     when (body) {
-                        ShadeBody.LIST, ShadeBody.EMPTY -> NotificationList(body, rows, now, actions)
+                        ShadeBody.LIST, ShadeBody.EMPTY ->
+                            NotificationList(body, rows, shade.ongoingExpanded, now, actions)
                         ShadeBody.ACCESS -> Message(
                             stringResource(R.string.overlay_shade_access),
                             stringResource(R.string.overlay_shade_access_hint),
@@ -109,7 +116,13 @@ fun SystemShadePage(
 }
 
 @Composable
-private fun ColumnScope.NotificationList(body: ShadeBody, rows: List<ShadeRow>, now: Long, actions: OverlayActions) {
+private fun ColumnScope.NotificationList(
+    body: ShadeBody,
+    rows: List<ShadeRow>,
+    ongoingExpanded: Boolean,
+    now: Long,
+    actions: OverlayActions,
+) {
     val colors = LocalTccColors.current
     Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -134,24 +147,83 @@ private fun ColumnScope.NotificationList(body: ShadeBody, rows: List<ShadeRow>, 
         return
     }
     Spacer(Modifier.height(6.dp))
-    // Vertical only, so the pager still turns on a sideways swipe. Rows are keyed so a dismiss doesn't reuse its slot.
+    val sections = SystemShadePageModel.sections(rows, ongoingExpanded)
+    // Vertical only, so the pager still turns on a sideways swipe. Rows are keyed so a dismiss doesn't reuse its slot,
+    // and animateItem slides the rows below the accordion (#124) as it opens and closes.
     LazyColumn(
         Modifier.weight(1f).fillMaxWidth().clipToBounds().debugBounds("shade_list"),
         contentPadding = PaddingValues(bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        itemsIndexed(rows, key = { _, row -> row.notification.key }) { index, row ->
-            NotificationRow(row, index, now, actions)
+        itemsIndexed(sections.clearable, key = { _, row -> row.notification.key }) { index, row ->
+            NotificationRow(row, index, now, actions, Modifier.animateItem())
+        }
+        if (sections.showOngoingHeader) {
+            item(key = ONGOING_HEADER_KEY) {
+                OngoingHeader(sections.ongoing.size, sections.expanded, Modifier.animateItem()) {
+                    actions.setShadeOngoingExpanded(!sections.expanded)
+                }
+            }
+        }
+        val offset = sections.clearable.size
+        itemsIndexed(sections.ongoingShown, key = { _, row -> row.notification.key }) { index, row ->
+            NotificationRow(row, offset + index, now, actions, Modifier.animateItem())
         }
     }
 }
 
+/** The list key of the "Ongoing" header; notification keys never take this form. */
+private const val ONGOING_HEADER_KEY = "#ongoing_header"
+
+/**
+ * The "Ongoing" accordion's header (#124): styled like a row, with the folded count and a chevron that turns as it
+ * opens. A tap anywhere on it opens or closes it.
+ */
 @Composable
-private fun NotificationRow(row: ShadeRow, index: Int, now: Long, actions: OverlayActions) {
+private fun OngoingHeader(count: Int, expanded: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+    val colors = LocalTccColors.current
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "shadeOngoingChevron")
+    val toggleLabel = stringResource(
+        if (expanded) R.string.overlay_shade_ongoing_collapse else R.string.overlay_shade_ongoing_expand,
+    )
+    Row(
+        modifier.fillMaxWidth()
+            .debugBounds("shade_ongoing_header")
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.fifth)
+            .noRippleClickable(onClick = onToggle)
+            .semantics { contentDescription = toggleLabel }
+            .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.overlay_shade_ongoing),
+            color = colors.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        )
+        Text(
+            " · " + pluralStringResource(R.plurals.overlay_shade_ongoing_count, count, count),
+            color = colors.secondary, fontSize = 13.sp, maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            Icons.Rounded.ExpandMore, contentDescription = null, tint = colors.secondary,
+            modifier = Modifier.size(24.dp).rotate(turn),
+        )
+    }
+}
+
+@Composable
+private fun NotificationRow(
+    row: ShadeRow,
+    index: Int,
+    now: Long,
+    actions: OverlayActions,
+    modifier: Modifier = Modifier,
+) {
     val colors = LocalTccColors.current
     val n = row.notification
     Row(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .debugBounds("shade_row_$index")
             .clip(RoundedCornerShape(14.dp))
             .background(colors.fifth)

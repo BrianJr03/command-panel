@@ -18,6 +18,8 @@ data class SystemShadeUiState(
     val notifications: List<ShadeNotification> = emptyList(),
     /** The media card, or null when nothing is playing or paused (or the media card is off). */
     val media: ShadeMedia? = null,
+    /** [SystemShadePrefs.ONGOING_EXPANDED]: the page's "Ongoing" accordion is open (#124). */
+    val ongoingExpanded: Boolean = false,
 ) {
     /** At least one listed notification can be cleared, so "Clear all" has something to do. */
     val anyClearable: Boolean get() = notifications.any { it.clearable }

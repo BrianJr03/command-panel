@@ -10,4 +10,7 @@ object SystemShadePrefs {
 
     /** Show the media card on the System Shade page. On by default. */
     const val MEDIA = "system_shade_media"
+
+    /** The page's "Ongoing" accordion (#124) is open. Collapsed by default; kept across swipes and panel hides. */
+    const val ONGOING_EXPANDED = "system_shade_ongoing_expanded"
 }

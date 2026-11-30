@@ -983,6 +983,8 @@ class SettingsRepository(
 
     override fun clearShadeNotifications() = shade.clearAll()
 
+    override fun setShadeOngoingExpanded(expanded: Boolean) = shade.setOngoingExpanded(expanded)
+
     override fun shadeMediaPrevious() = shade.mediaPrevious()
 
     override fun shadeMediaPlayPause() = shade.mediaPlayPause()

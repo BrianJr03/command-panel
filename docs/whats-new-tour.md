@@ -10,10 +10,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Extras > System Shade, main card
   - Spot: SYSTEM_SHADE_SECTION
   - Callout: Turn on System Shade and allow notification access to get a panel page with your notifications and what's playing. Pick whether it shows notifications, media or both.
-- **Notifications and media on the panel** (#116, #119, #120, #121, #123)
+- **Notifications and media on the panel** (#116, #119, #120, #121, #123, #124)
   - Where: panel: swipe right from the main page (System Shade on)
   - Spot: none
-  - Callout: Swipe right on the panel to see your notifications and what's playing. Tap one to open it on the top screen, tap X to dismiss it, or Clear all. Play, pause and skip from the media card; the header's media buttons step aside while it shows.
+  - Callout: Swipe right on the panel to see your notifications and what's playing. Tap one to open it on the top screen, tap X to dismiss it, or Clear all. Ones you can't dismiss fold into Ongoing; tap it to show them. Play, pause and skip from the media card; the header's media buttons step aside while it shows.
 - **Bigger nav bar and app dock icons**
   - Where: panel: nav bar and app dock
   - Spot: none
