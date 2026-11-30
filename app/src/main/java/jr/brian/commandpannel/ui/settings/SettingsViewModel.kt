@@ -1383,6 +1383,17 @@ class SettingsViewModel @Inject constructor(
                 showWhatsNew()
             }
         }
+        if (jr.brian.commandpannel.BuildConfig.DEBUG) viewModelScope.launch {
+            jr.brian.commandpannel.CompanionPresence.requestedTour.collect { requested ->
+                requested ?: return@collect
+                jr.brian.commandpannel.CompanionPresence.requestedTour.value = null
+                // A what's-new tour started here doesn't mark What's new as seen, unlike the dialog's Tour button.
+                when {
+                    requested == "full" -> startTour()
+                    whatsNewTourFor(requested) != null -> beginTour(whatsNew = requested)
+                }
+            }
+        }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { jr.brian.commandpannel.system.update.UpdateInstaller.cleanup(app) }
             showWhatsNewIfUpdated()

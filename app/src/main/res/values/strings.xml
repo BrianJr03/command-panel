@@ -1199,6 +1199,17 @@
     <string name="tour_new_panel_sleep_body">The panel stops refreshing its stats while the screen is off to save battery, and catches up the moment you wake the Thor.</string>
     <string name="tour_new_fixes_v014_title">CPU gauge and tiles fixed</string>
     <string name="tour_new_fixes_v014_body">The panel\'s CPU gauge shows your processor speed again, and the Bluetooth and Do Not Disturb tiles turn off as well as on.</string>
+    <string name="tour_new_clustertune_body">Use ClusterTune? Turn on its tile here and allow Command Panel in ClusterTune. Then tap the tile in the panel to switch to the next profile you checked.</string>
+    <string name="tour_new_clustertune_page_title">ClusterTune page</string>
+    <string name="tour_new_clustertune_page_body">Turn on Swipe to ClusterTune, then swipe the panel sideways to a page with the live profile and limits. The dots by the clock show which page you\'re on, and the nav bar slides away to give the page more room.</string>
+    <string name="tour_new_clustertune_limits_title">Safe limits</string>
+    <string name="tour_new_clustertune_limits_body">The ClusterTune page opens locked, so a swipe never changes a limit. Tap the padlock to unlock it, slide the CPU and GPU max limits and tap Apply. You get 10 seconds to keep them, or they go back on their own.</string>
+    <string name="tour_new_clustertune_apps_title">Per-app ClusterTune</string>
+    <string name="tour_new_clustertune_apps_body">Once ClusterTune connects, a Per-app card shows up in this section. Give a game its own profile, custom max limits or an Auto Tune target, and ClusterTune switches to it while that game is open.</string>
+    <string name="tour_new_app_dock_body">Turn on Swipe to app dock and pick up to 5 apps. Swipe the panel\'s nav bar sideways and tap one to open it. Hide app names and Hide button names show only the icons.</string>
+    <string name="tour_new_system_colors_body">Turn on System colors from Ambient LED, just below this, and Android\'s own colors, like quick settings and the Settings app, follow your Ambient LED color too.</string>
+    <string name="tour_new_fixes_v016_title">Fixes</string>
+    <string name="tour_new_fixes_v016_body">A keyboard screen pin now holds through lock, unlock and restarts, and the panel\'s GPU ring fills again. If ClusterTune stops answering, its section offers Reconnect.</string>
     <plurals name="msg_restored_settings">
         <item quantity="one">Restored %1$d setting</item>
         <item quantity="other">Restored %1$d settings</item>

@@ -243,8 +243,12 @@ internal val TOUR_STEPS: List<TourStep> = run {
 /**
  * The version the newest what's-new tour belongs to, pinned at "ship it" to the release that brought those changes.
  * The next release's tour goes under its own key.
+ *
+ * Working key: "0.16.0" is the expected next minor, not a shipped version yet. At "ship it", set this to the version
+ * actually shipped. Until then a build still on 0.15.1 gets the 0.15.1 tour, and debug builds can start this one with
+ * `--es debug_tour 0.16.0` (MainActivity.EXTRA_DEBUG_TOUR).
  */
-internal const val WHATS_NEW_TOUR_VERSION = "0.15.1"
+internal const val WHATS_NEW_TOUR_VERSION = "0.16.0"
 
 /** The opening step of a what's-new tour: "What's new in <version>", with no section or spotlight. */
 private fun whatsNewIntro(version: String) =
@@ -261,6 +265,19 @@ private val whatsNewDone = TourStep(null, null, R.string.tour_whats_new_done_tit
 internal val WHATS_NEW_TOURS: Map<String, List<TourStep>> = mapOf(
     WHATS_NEW_TOUR_VERSION to listOf(
         whatsNewIntro(WHATS_NEW_TOUR_VERSION),
+        TourStep(SettingsCategory.CLUSTERTUNE, TourSpot.CLUSTERTUNE_SECTION, R.string.settings_clustertune_title, R.string.tour_new_clustertune_body),
+        // The panel's ClusterTune page (#97, #108) and its guard rails (#98, #107) are panel only: text steps.
+        TourStep(null, null, R.string.tour_new_clustertune_page_title, R.string.tour_new_clustertune_page_body),
+        TourStep(null, null, R.string.tour_new_clustertune_limits_title, R.string.tour_new_clustertune_limits_body),
+        // Per-app (#99) is a card that shows once ClusterTune connects, so the step lights the section's main card.
+        TourStep(SettingsCategory.CLUSTERTUNE, TourSpot.CLUSTERTUNE_SECTION, R.string.tour_new_clustertune_apps_title, R.string.tour_new_clustertune_apps_body),
+        TourStep(SettingsCategory.NAV_BAR, TourSpot.APP_DOCK_CARD, R.string.settings_dock_header, R.string.tour_new_app_dock_body),
+        TourStep(SettingsCategory.APPEARANCE, TourSpot.RGB_ACCENT, R.string.settings_os_monet_led, R.string.tour_new_system_colors_body),
+        TourStep(null, null, R.string.tour_new_fixes_v016_title, R.string.tour_new_fixes_v016_body),
+        whatsNewDone,
+    ),
+    "0.15.1" to listOf(
+        whatsNewIntro("0.15.1"),
         TourStep(null, null, R.string.tour_new_replay_sleep_title, R.string.tour_new_replay_sleep_body),
         TourStep(null, null, R.string.tour_new_panel_sleep_title, R.string.tour_new_panel_sleep_body),
         whatsNewDone,

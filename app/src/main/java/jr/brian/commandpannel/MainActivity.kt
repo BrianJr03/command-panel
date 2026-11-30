@@ -32,6 +32,9 @@ object CompanionPresence {
 
     /** Debug builds only: open the What's new dialog, from [MainActivity.EXTRA_DEBUG_WHATS_NEW] (scripts, #62). */
     val requestedWhatsNew = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** Debug builds only: start a tour, from [MainActivity.EXTRA_DEBUG_TOUR] (scripts, #110). */
+    val requestedTour = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 
 @AndroidEntryPoint
@@ -61,6 +64,8 @@ class MainActivity : ComponentActivity() {
             CompanionPresence.requestedWhatsNew.value = true
         }
         intent?.removeExtra(EXTRA_DEBUG_WHATS_NEW)
+        if (jr.brian.commandpannel.BuildConfig.DEBUG) intent?.getStringExtra(EXTRA_DEBUG_TOUR)?.let { CompanionPresence.requestedTour.value = it }
+        intent?.removeExtra(EXTRA_DEBUG_TOUR)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,5 +119,11 @@ class MainActivity : ComponentActivity() {
 
         /** Debug builds only: `--ez debug_whats_new true` opens the What's new dialog (scripts, #62). */
         const val EXTRA_DEBUG_WHATS_NEW = "debug_whats_new"
+
+        /**
+         * Debug builds only: `--es debug_tour full` starts the full tour, and `--es debug_tour <version>` starts that
+         * version's what's-new tour, even one this build's version doesn't offer yet (scripts, #110).
+         */
+        const val EXTRA_DEBUG_TOUR = "debug_tour"
     }
 }
