@@ -42,8 +42,9 @@ import jr.brian.commandpannel.ui.theme.tccTextStyle
 internal fun ClusterTuneSection(state: SettingsState, vm: SettingsViewModel) {
     val ui by vm.clusterTune.state.collectAsState()
     val enabled = QuickSettingTileId.CLUSTER_TUNE.key in state.enabledTiles
-    // Opening the section with the tile on re-reads ClusterTune, so the status is current.
-    LaunchedEffect(enabled) { if (enabled) vm.clusterTune.refresh() }
+    // Opening the section with the tile on re-reads ClusterTune, so the status is current. With it off, only the
+    // package manager is asked whether ClusterTune is installed (#113): no access prompt before the switch.
+    LaunchedEffect(enabled) { if (enabled) vm.clusterTune.refresh() else vm.clusterTune.checkInstalled() }
 
     // Per-app (#99): app.list is kept fresh only while the section shows it.
     val apps = vm.clusterTuneApps
@@ -105,9 +106,10 @@ internal fun ClusterTuneSection(state: SettingsState, vm: SettingsViewModel) {
             // The first call from here, so ClusterTune's access prompt shows on this screen and not over a game.
             if (on) vm.clusterTune.refresh()
         }
-        if (enabled) {
+        // Shown with the tile off too while ClusterTune isn't installed, with Get ClusterTune (#113).
+        ClusterTuneSetupStatus.shown(enabled, ui.status, ui.installed)?.let { status ->
             Spacer(Modifier.height(6.dp))
-            ClusterTuneStatusLine(ui.status, vm.clusterTune)
+            ClusterTuneStatusLine(status, vm.clusterTune)
         }
         ui.message?.let { Spacer(Modifier.height(6.dp)); InfoLine(it) }
     }

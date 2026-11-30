@@ -980,11 +980,12 @@ class SettingsRepository(
         _uiState.update { it.copy(onboardingStep = null) }
     }
 
-    override fun launchCompanion() {
+    override fun launchCompanion(section: String?) {
         runCatching {
             context.startActivity(
                 Intent(context, jr.brian.commandpannel.MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    .apply { section?.let { putExtra(jr.brian.commandpannel.MainActivity.EXTRA_SECTION, it) } },
             )
         }
     }

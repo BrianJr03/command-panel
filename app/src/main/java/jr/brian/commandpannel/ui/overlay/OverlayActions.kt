@@ -30,8 +30,11 @@ interface OverlayActions {
     /** Nav-bar "Task" button: opens the system recents/overview (stock shows bottom-screen recents). */
     fun openRecents()
 
-    /** Opens the Command Panel companion settings app (on the top screen). */
-    fun launchCompanion()
+    /**
+     * Opens the Command Panel companion settings app (on the top screen), on [section] (a
+     * [jr.brian.commandpannel.ui.settings.SettingsCategory.key]) when given.
+     */
+    fun launchCompanion(section: String? = null)
 
     /** Persists the selected nav tab so the overlay reopens on it. */
     fun setNavTab(tab: OverlayTab)
@@ -103,7 +106,7 @@ interface OverlayActions {
         override fun setSuppressBottomTip(suppress: Boolean) {}
         override fun quickLaunch() {}
         override fun openRecents() {}
-        override fun launchCompanion() {}
+        override fun launchCompanion(section: String?) {}
         override fun setNavTab(tab: OverlayTab) {}
         override fun setOverlayLayout(layout: jr.brian.commandpannel.system.OverlayLayout) {}
         override fun setLook(look: jr.brian.commandpannel.ui.theme.TccUiLook) {}
