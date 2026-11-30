@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.OpenInNew
@@ -155,6 +156,9 @@ private fun DockPager(
     }
 }
 
+/** A nav button's circle: larger when names are hidden, which still fits in the height a named button takes. */
+private fun navCircle(showLabels: Boolean): Dp = if (showLabels) 44.dp else 52.dp
+
 /** The dock's apps, spaced like the nav buttons. A missing app shows the stock glyph and a "Not installed" label. */
 @Composable
 private fun DockRow(apps: List<DockApp>, onDockApp: (ComponentName) -> Unit, showLabels: Boolean, modifier: Modifier) {
@@ -167,7 +171,7 @@ private fun DockRow(apps: List<DockApp>, onDockApp: (ComponentName) -> Unit, sho
     ) {
         apps.take(AppDock.MAX).forEachIndexed { index, app ->
             TccIconButton(
-                icon = TileIcon.App(app.component), label = app.label ?: missing, circleSize = 44.dp,
+                icon = TileIcon.App(app.component), label = app.label ?: missing, circleSize = navCircle(showLabels),
                 contentDescription = stringResource(R.string.overlay_dock_open, app.label ?: missing),
                 modifier = Modifier.debugBounds("dock_app_$index"),
                 variant = nav, index = index, showLabel = showLabels, onClick = { onDockApp(app.component) },
@@ -216,33 +220,33 @@ private fun NavButtonsRow(
             shown.forEachIndexed { index, button ->
                 when (button) {
                     NavBarButton.MODE -> TccIconButton(
-                        "ic_screen_control", stringResource(R.string.navigation_screen_control_text), circleSize = 44.dp, active = activeTab == OverlayTab.MODE,
+                        "ic_screen_control", stringResource(R.string.navigation_screen_control_text), circleSize = navCircle(showLabels), active = activeTab == OverlayTab.MODE,
                         variant = nav, index = index, showLabel = showLabels, onClick = onMode,
                     )
-                    NavBarButton.TASK -> TccIconButton("ic_task_manage", stringResource(R.string.navigation_task_manage_text), circleSize = 44.dp, variant = nav, index = index, showLabel = showLabels, onClick = onTask)
+                    NavBarButton.TASK -> TccIconButton("ic_task_manage", stringResource(R.string.navigation_task_manage_text), circleSize = navCircle(showLabels), variant = nav, index = index, showLabel = showLabels, onClick = onTask)
                     NavBarButton.LAUNCH -> if (quickLaunchApp != null) {
                         TccIconButton(
                             // Default inset, like the other buttons: the app icon gets the same box, so it matches their size
                             // and its label lines up with theirs.
-                            icon = TileIcon.App(quickLaunchApp), label = quickLaunchLabel ?: stringResource(R.string.nav_launch), circleSize = 44.dp,
+                            icon = TileIcon.App(quickLaunchApp), label = quickLaunchLabel ?: stringResource(R.string.nav_launch), circleSize = navCircle(showLabels),
                             modifier = launchModifier, variant = nav, index = index, showLabel = showLabels, onClick = onLaunch,
                         )
                     } else {
-                        TccIconButton("ic_app_manage", stringResource(R.string.nav_launch), circleSize = 44.dp, modifier = launchModifier, variant = nav, index = index, showLabel = showLabels, onClick = onLaunch)
+                        TccIconButton("ic_app_manage", stringResource(R.string.nav_launch), circleSize = navCircle(showLabels), modifier = launchModifier, variant = nav, index = index, showLabel = showLabels, onClick = onLaunch)
                     }
                     NavBarButton.SETTINGS -> TccIconButton(
-                        "ic_system_set", stringResource(R.string.navigation_system_set_text), circleSize = 44.dp, active = activeTab == OverlayTab.SETTINGS,
+                        "ic_system_set", stringResource(R.string.navigation_system_set_text), circleSize = navCircle(showLabels), active = activeTab == OverlayTab.SETTINGS,
                         variant = nav, index = index, showLabel = showLabels, onClick = onSettings,
                     )
                     NavBarButton.APP -> TccIconButton(
                         icon = TileIcon.Vector(Icons.Filled.OpenInNew),
-                        label = stringResource(R.string.nav_app), circleSize = 44.dp, variant = nav, index = index, showLabel = showLabels, onClick = onApp,
+                        label = stringResource(R.string.nav_app), circleSize = navCircle(showLabels), variant = nav, index = index, showLabel = showLabels, onClick = onApp,
                     )
                 }
             }
             plugins.forEachIndexed { i, plugin ->
                 TccIconButton(
-                    icon = TileIcon.Plugin(plugin.service), label = plugin.label, circleSize = 44.dp,
+                    icon = TileIcon.Plugin(plugin.service), label = plugin.label, circleSize = navCircle(showLabels),
                     contentDescription = stringResource(R.string.nav_plugin_open, plugin.label),
                     variant = nav, index = shown.size + i, showLabel = showLabels, onClick = { onPlugin(plugin.key) },
                 )
