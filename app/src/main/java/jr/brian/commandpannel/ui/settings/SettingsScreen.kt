@@ -1861,6 +1861,11 @@ private fun NavBarSettings(state: SettingsState, vm: SettingsViewModel, scroll: 
         scroll = scroll,
         viewport = viewport,
     )
+    SwitchCard(
+        stringResource(R.string.settings_nav_hide_labels),
+        stringResource(R.string.settings_nav_hide_labels_desc),
+        state.navHideLabels, vm::setNavHideLabels,
+    )
     SectionHeader(stringResource(R.string.settings_quick_launch), Modifier.tourTarget(TourSpot.QUICK_LAUNCH))
     QuickLaunchCard(state, vm)
     SwitchCard(

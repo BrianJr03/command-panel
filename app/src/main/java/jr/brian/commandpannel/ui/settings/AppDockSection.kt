@@ -89,6 +89,12 @@ internal fun AppDockCard(ui: AppDockUi, model: AppDockModel, focus: AppDockFocus
         )
         // Off hides the slots but keeps the saved apps, so turning it back on brings the same dock back.
         if (!ui.enabled) return@Card
+        SwitchRow(
+            stringResource(R.string.settings_dock_hide_labels),
+            stringResource(R.string.settings_dock_hide_labels_desc),
+            ui.hideLabels,
+            model::setHideLabels,
+        )
         if (AppDockSlots.showEmptyHint(ui.enabled, keys)) {
             InfoLine(stringResource(R.string.settings_dock_hint_empty), tone = p.textTertiary)
         } else {

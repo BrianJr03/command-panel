@@ -56,6 +56,13 @@ object ClusterTunePageModel {
     fun arrangeAllowed(pagerOn: Boolean, settledPage: Int, standalone: Boolean): Boolean =
         !standalone && (!pagerOn || settledPage == 0)
 
+    /**
+     * The nav bar slides away while the ClusterTune page is showing (#108): on its own, or as the pager's page 1.
+     * [currentPage] flips halfway through a swipe, so the bar leaves as the page arrives and returns on the way back.
+     */
+    fun navHidden(standalone: Boolean, pagerOn: Boolean, currentPage: Int): Boolean =
+        standalone || (pagerOn && currentPage == 1)
+
     /** A request older than this (the panel couldn't show at the time) is dropped instead of surprising a later open. */
     const val REQUEST_TTL_MS = 3_000L
 

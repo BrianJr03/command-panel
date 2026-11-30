@@ -50,7 +50,10 @@ class SettingsBackupTest {
 
     @Test
     fun appDockIsBackedUp() {
-        val prefs = mapOf(AppDock.PREF_ENABLED to true, AppDock.PREF_APPS to "com.a/.Main,com.b/com.b.Home")
+        val prefs = mapOf(
+            AppDock.PREF_ENABLED to true, AppDock.PREF_APPS to "com.a/.Main,com.b/com.b.Home",
+            AppDock.PREF_HIDE_LABELS to true, "nav_bar_hide_labels" to true,
+        )
         assertEquals(prefs, SettingsBackup.decode(SettingsBackup.encode(prefs, "1.0")))
     }
 

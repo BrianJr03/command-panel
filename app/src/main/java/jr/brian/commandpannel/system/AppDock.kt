@@ -15,12 +15,14 @@ data class DockApp(val component: ComponentName, val label: String?)
  * Prefs contract (the companion writes these, the panel reads them):
  *  - [PREF_ENABLED]: Boolean, default false. Turning it off leaves [PREF_APPS] as it is.
  *  - [PREF_APPS]: ordered CSV of `ComponentName.flattenToString()`, at most [MAX] entries.
+ *  - [PREF_HIDE_LABELS]: Boolean, default false. The dock shows icons only (#108).
  *
  * The `*Keys` functions are pure string work, so they are unit-tested without Android.
  */
 object AppDock {
     const val PREF_ENABLED = "app_dock_enabled"
     const val PREF_APPS = "app_dock_apps"
+    const val PREF_HIDE_LABELS = "app_dock_hide_labels"
     const val MAX = 5
 
     /** The saved apps in order: blank, unparseable and duplicate entries dropped, capped at [MAX]. */

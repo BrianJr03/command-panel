@@ -18,6 +18,14 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Panel > Nav Bar, App dock card
   - Spot: new: APP_DOCK_CARD
   - Callout: Turn on Swipe to app dock and pick up to 5 apps. Swipe the panel's nav bar sideways to open them, just like Quick Launch.
+- **Hide nav bar names** (#108)
+  - Where: Panel > Nav Bar (under Button order, and in the App dock card)
+  - Spot: none
+  - Callout: Turn on Hide button names or Hide app names in Panel, Nav Bar to show only icons on the panel's nav bar and app dock.
+- **More room on the ClusterTune page** (#108)
+  - Where: panel: the ClusterTune page
+  - Spot: none
+  - Callout: The nav bar slides away on the panel's ClusterTune page to give it more room. Lock the page and swipe back to bring it back.
 - **ClusterTune reconnects on its own** (#106)
   - Where: Extras > ClusterTune
   - Spot: none

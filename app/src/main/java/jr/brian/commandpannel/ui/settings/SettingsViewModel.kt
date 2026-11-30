@@ -112,6 +112,8 @@ data class SettingsState(
     val quickLaunchAfter: QuickLaunchAfter = QuickLaunchAfter.CLOSE,
     /** Show the Quick Launch app's icon and name on its nav button instead of the stock glyph and "Launch". */
     val quickLaunchShowApp: Boolean = true,
+    /** The panel's nav bar shows icons only (#108). */
+    val navHideLabels: Boolean = false,
     val quickLaunchComponent: ComponentName? = null,
     /** Nav bar button keys in display order. */
     val navOrder: List<String> = jr.brian.commandpannel.system.NavBarButton.entries.map { it.key },
@@ -276,6 +278,7 @@ class SettingsViewModel @Inject constructor(
         quickLaunchDisplay = QuickLaunch.savedDisplay(getApplication()),
         quickLaunchAfter = QuickLaunch.savedAfter(getApplication()),
         quickLaunchShowApp = prefs.getBoolean("quick_launch_show_app", true),
+        navHideLabels = prefs.getBoolean("nav_bar_hide_labels", false),
         quickLaunchComponent = QuickLaunch.savedComponent(getApplication()),
         navOrder = jr.brian.commandpannel.system.NavBarButton.ordered(prefs.getString("nav_bar_order", null)).map { it.key },
         overlayLayout = jr.brian.commandpannel.system.OverlayLayout.decode(prefs.getString("overlay_layout", null)),
@@ -1104,6 +1107,11 @@ class SettingsViewModel @Inject constructor(
         if (now == _state.value.railExpanded) return
         prefs.edit().putString(RailExpanded.KEY, RailExpanded.encode(now)).apply()
         _state.value = _state.value.copy(railExpanded = now)
+    }
+
+    fun setNavHideLabels(enable: Boolean) {
+        prefs.edit().putBoolean("nav_bar_hide_labels", enable).apply()
+        _state.value = _state.value.copy(navHideLabels = enable)
     }
 
     fun setQuickLaunchShowApp(enable: Boolean) {

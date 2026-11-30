@@ -59,6 +59,7 @@ class AppDockTest {
     fun prefKeysMatchTheContract() {
         assertEquals("app_dock_enabled", AppDock.PREF_ENABLED)
         assertEquals("app_dock_apps", AppDock.PREF_APPS)
+        assertEquals("app_dock_hide_labels", AppDock.PREF_HIDE_LABELS)
         assertEquals(5, AppDock.MAX)
     }
 

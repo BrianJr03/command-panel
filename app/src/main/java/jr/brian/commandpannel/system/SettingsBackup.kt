@@ -27,7 +27,7 @@ object SettingsBackup {
         "suppress_bottom_tip", "rgb_accent_sync", MonetSeedSync.KEY, "qs_enabled_tiles", "qs_hide_labels",
         "quick_launch_component", "quick_launch_display", "quick_launch_after",
         "overlay_look", CustomLookStore.KEY, BackgroundImageTile.PREF, BackgroundImageSetting.KEY_FILE, BackgroundImageSetting.KEY_ANIMATED, BackgroundImageSetting.KEY_ANIMATIONS_ON, BackgroundSetting.KEY_SOURCE, GradientStore.KEY, ThemeSources.KEY, "companion_follow_look", "nav_bar_order", "quick_launch_show_app",
-        AppDock.PREF_ENABLED, AppDock.PREF_APPS,
+        AppDock.PREF_ENABLED, AppDock.PREF_APPS, AppDock.PREF_HIDE_LABELS, "nav_bar_hide_labels",
         RailLayout.KEY_LEGACY_ORDER, TelemetryMonitor.PREF_TASK_FPS, jr.brian.commandpannel.plugin.PluginNavPrefs.KEY,
     ) + RailLayout.KEYS
 

@@ -97,6 +97,12 @@ class AppDockStore(private val prefs: SharedPreferences) {
         prefs.edit().putBoolean(AppDock.PREF_ENABLED, on).apply()
     }
 
+    fun hideLabels(): Boolean = prefs.getBoolean(AppDock.PREF_HIDE_LABELS, false)
+
+    fun setHideLabels(on: Boolean) {
+        prefs.edit().putBoolean(AppDock.PREF_HIDE_LABELS, on).apply()
+    }
+
     fun apps(): List<ComponentName> = AppDock.parse(prefs.getString(AppDock.PREF_APPS, null))
 
     fun saveApps(apps: List<ComponentName>) {
@@ -107,6 +113,8 @@ class AppDockStore(private val prefs: SharedPreferences) {
 /** Everything the App dock card and its picker draw. */
 data class AppDockUi(
     val enabled: Boolean = false,
+    /** The dock shows icons only (#108). */
+    val hideLabels: Boolean = false,
     val slots: List<AppDockSlot> = emptyList(),
     /** The slot the picker fills, or null while it's closed. */
     val pickerSlot: Int? = null,
@@ -124,7 +132,7 @@ class AppDockModel(
     private val scope: CoroutineScope,
     private val store: AppDockStore,
 ) {
-    private val _state = MutableStateFlow(AppDockUi(enabled = store.enabled()))
+    private val _state = MutableStateFlow(AppDockUi(enabled = store.enabled(), hideLabels = store.hideLabels()))
     val state: StateFlow<AppDockUi> = _state.asStateFlow()
 
     private var installed: List<DockPickerApp>? = null
@@ -133,7 +141,9 @@ class AppDockModel(
     fun refresh() {
         val keys = store.apps().map { it.flattenToString() }
         val known = _state.value.slots.associate { it.key to it.label }
-        _state.value = _state.value.copy(enabled = store.enabled(), slots = keys.map { AppDockSlot(it, known[it]) })
+        _state.value = _state.value.copy(
+            enabled = store.enabled(), hideLabels = store.hideLabels(), slots = keys.map { AppDockSlot(it, known[it]) },
+        )
         scope.launch {
             val labels = withContext(Dispatchers.IO) { keys.associateWith { labelOf(it) } }
             // Only if the slots didn't change meanwhile.
@@ -147,6 +157,12 @@ class AppDockModel(
     fun setEnabled(on: Boolean) {
         store.setEnabled(on)
         _state.value = _state.value.copy(enabled = on)
+    }
+
+    /** Icons only on the dock page (#108). */
+    fun setHideLabels(on: Boolean) {
+        store.setHideLabels(on)
+        _state.value = _state.value.copy(hideLabels = on)
     }
 
     fun openPicker(slot: Int) {

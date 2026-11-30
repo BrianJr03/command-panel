@@ -122,6 +122,17 @@ class AppDockSlotsTest {
         assertEquals(csv, prefs.getString(AppDock.PREF_APPS, null))
     }
 
+    @Test fun hideLabelsIsSavedAndTheDockSwitchLeavesIt() {
+        val store = AppDockStore(FakePrefs())
+        assertFalse(store.hideLabels())
+        store.setHideLabels(true)
+        store.setEnabled(true)
+        store.setEnabled(false)
+        assertTrue(store.hideLabels())
+        store.setHideLabels(false)
+        assertFalse(store.hideLabels())
+    }
+
     /** An in-memory [SharedPreferences] for the store test. */
     private class FakePrefs : SharedPreferences {
         val map = mutableMapOf<String, Any?>()

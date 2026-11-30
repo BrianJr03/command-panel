@@ -61,6 +61,10 @@ data class OverlayUiState(
     val navOrder: List<jr.brian.commandpannel.system.NavBarButton> = jr.brian.commandpannel.system.NavBarButton.entries,
     /** The app dock switch (#103, `app_dock_enabled`). */
     val dockEnabled: Boolean = false,
+    /** Nav bar buttons show icons only (#108, `nav_bar_hide_labels`). */
+    val navHideLabels: Boolean = false,
+    /** Dock apps show icons only (#108, `app_dock_hide_labels`). */
+    val dockHideLabels: Boolean = false,
     /** The app dock's apps in order (#103, `app_dock_apps`); missing apps keep their slot with a null label. */
     val dockApps: List<jr.brian.commandpannel.system.DockApp> = emptyList(),
     /** Installed Panel plugins, one nav button each (empty hides them). Filled by the service, not the repository. */

@@ -341,6 +341,8 @@ class SettingsRepository(
                 quickLaunchApp = if (prefs.getBoolean("quick_launch_show_app", true)) QuickLaunch.savedComponent(context) else null,
                 navOrder = NavBarButton.ordered(prefs.getString("nav_bar_order", null)),
                 dockEnabled = prefs.getBoolean(AppDock.PREF_ENABLED, false),
+                navHideLabels = prefs.getBoolean("nav_bar_hide_labels", false),
+                dockHideLabels = prefs.getBoolean(AppDock.PREF_HIDE_LABELS, false),
                 dockApps = dockApps(),
                 bottomVolume = bottomVolumeFor(it.bottomVolume),
                 dualBrightness = settings.getInt(Keys.DUAL_BRIGHTNESS, 50) / 100f,

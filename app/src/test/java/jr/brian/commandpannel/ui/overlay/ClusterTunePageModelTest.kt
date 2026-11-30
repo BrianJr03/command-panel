@@ -83,6 +83,16 @@ class ClusterTunePageModelTest {
         assertFalse(ClusterTunePageModel.arrangeAllowed(pagerOn = false, settledPage = 0, standalone = true))
     }
 
+    @Test
+    fun `the nav bar hides only while the ClusterTune page shows`() {
+        assertFalse(ClusterTunePageModel.navHidden(standalone = false, pagerOn = false, currentPage = 0))
+        assertFalse(ClusterTunePageModel.navHidden(standalone = false, pagerOn = true, currentPage = 0))
+        assertTrue(ClusterTunePageModel.navHidden(standalone = false, pagerOn = true, currentPage = 1))
+        assertTrue(ClusterTunePageModel.navHidden(standalone = true, pagerOn = false, currentPage = 0))
+        // The pager turned off while on page 1 drops back to the main page; the stale page number doesn't hide the bar.
+        assertFalse(ClusterTunePageModel.navHidden(standalone = false, pagerOn = false, currentPage = 1))
+    }
+
     // ---- header source ----
 
     @Test

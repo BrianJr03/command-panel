@@ -170,6 +170,8 @@ fun OverlayRoot(
                     // the prefs live, so turning it off on the dock page drops back to the nav row.
                     dockApps = if (dockOn) state.dockApps else emptyList(),
                     onDockApp = { actions.launchDockApp(it) },
+                    showLabels = !state.navHideLabels,
+                    dockShowLabels = !state.dockHideLabels,
                 )
             }
         }
@@ -208,7 +210,17 @@ fun OverlayRoot(
             ) {
                 Spacer(Modifier.height(10.dp))
                 if (showStatusBar) StatusBar(state, actions, pager = pagerState.takeIf { ctPagerOn && !ctStandalone })
-                if (navAtTop) { if (showStatusBar) Spacer(Modifier.height(8.dp)); navBar() }
+                // The nav bar slides away on the ClusterTune page to give it the room (#108), toward its own edge.
+                val navShown = !ClusterTunePageModel.navHidden(ctStandalone, ctPagerOn, pagerState.currentPage)
+                val navSlide: @Composable (Alignment.Vertical) -> Unit = { edge ->
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = navShown,
+                        enter = androidx.compose.animation.expandVertically(expandFrom = edge) + androidx.compose.animation.fadeIn(),
+                        exit = androidx.compose.animation.shrinkVertically(shrinkTowards = edge) + androidx.compose.animation.fadeOut(),
+                        label = "navBarVisibility",
+                    ) { navBar() }
+                }
+                if (navAtTop) { if (showStatusBar) Spacer(Modifier.height(8.dp)); navSlide(Alignment.Top) }
                 val tabContent: @Composable (Modifier) -> Unit = { m ->
                     Column(
                         modifier = m.padding(horizontal = 15.dp, vertical = 5.dp).arrangeContentArea(arrange),
@@ -235,7 +247,8 @@ fun OverlayRoot(
                         // The ClusterTune page exists only while it's on screen.
                         beyondViewportPageCount = 0,
                         // Arrange mode drags cards; the pager stays put meanwhile. An unlocked ClusterTune card (#107)
-                        // stops swipes too, so a slider drag can never turn the page; the nav tabs still leave it.
+                        // stops swipes too, so a slider drag can never turn the page. The nav bar is hidden there (#108),
+                        // so the way out is to lock the card and swipe back.
                         userScrollEnabled = ClusterTuneLock.pagerSwipe(ctLocked, arrange.isArranging),
                         verticalAlignment = Alignment.Top,
                     ) { page ->
@@ -243,7 +256,7 @@ fun OverlayRoot(
                     }
                     else -> tabContent(Modifier.fillMaxWidth().weight(1f))
                 }
-                if (!navAtTop) navBar()
+                if (!navAtTop) navSlide(Alignment.Bottom)
                 Spacer(Modifier.height(12.dp))
             }
             if (arrange.isArranging) {
