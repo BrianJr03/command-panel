@@ -6,6 +6,15 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **ClusterTune profile tile** (#96)
+  - Where: panel: ClusterTune tile (turn it on in the companion's Tiles section, under Tools)
+  - Spot: none
+  - Callout: With ClusterTune installed, turn on the ClusterTune tile in Extras, ClusterTune. Tap it in the panel to switch to the next profile. Its icon and name follow the profile that's live.
+- **ClusterTune in Extras** (#95)
+  - Where: Extras > ClusterTune
+  - Spot: new: CLUSTERTUNE_SECTION
+  - Callout: Use ClusterTune? Turn on its tile here and allow Command Panel in ClusterTune, then pick the profiles each tap cycles through.
+
 ## v0.15.1
 
 - **Replay Buffer pauses while the Thor sleeps** (#91)

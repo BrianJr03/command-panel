@@ -55,6 +55,7 @@ enum class SettingsCategory(val key: String, @StringRes val titleRes: Int) {
     THEMES("themes", R.string.settings_cat_themes),
     REPLAY("replay", R.string.settings_cat_replay),
     KEYBOARD("keyboard", R.string.virtual_keyboard_text),
+    CLUSTERTUNE("clustertune", R.string.settings_cat_clustertune),
     DIAGNOSTICS("diagnostics", R.string.settings_cat_diagnostics),
     EXPERIMENTAL("experimental", R.string.settings_cat_experimental);
 
@@ -227,6 +228,10 @@ class SettingsViewModel @Inject constructor(
 
     private val prefs = Prefs.of(app)
     private val settings = SystemSettings(app.contentResolver, privileged)
+
+    /** Extras → ClusterTune (#95), over the ClusterTune repository (#94), held until [onCleared]. */
+    private val clusterTuneSource = clusterTuneSource(app, viewModelScope)
+    val clusterTune = ClusterTuneSectionModel(app, prefs, viewModelScope, clusterTuneSource)
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
@@ -1159,6 +1164,7 @@ class SettingsViewModel @Inject constructor(
         runCatching { app.unregisterReceiver(bdsaPackageReceiver) }
         app.contentResolver.unregisterContentObserver(ledColorObserver)
         prefs.unregisterOnSharedPreferenceChangeListener(onboardingListener)
+        clusterTuneSource.close()
         super.onCleared()
     }
 

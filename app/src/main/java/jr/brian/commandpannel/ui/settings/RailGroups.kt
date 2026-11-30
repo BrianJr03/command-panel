@@ -3,6 +3,7 @@ package jr.brian.commandpannel.ui.settings
 import androidx.annotation.StringRes
 import jr.brian.commandpannel.R
 import jr.brian.commandpannel.ui.settings.SettingsCategory.APPEARANCE
+import jr.brian.commandpannel.ui.settings.SettingsCategory.CLUSTERTUNE
 import jr.brian.commandpannel.ui.settings.SettingsCategory.DIAGNOSTICS
 import jr.brian.commandpannel.ui.settings.SettingsCategory.EXPERIMENTAL
 import jr.brian.commandpannel.ui.settings.SettingsCategory.KEYBOARD
@@ -18,7 +19,7 @@ import jr.brian.commandpannel.ui.settings.SettingsCategory.THEMES
 enum class RailGroup(val key: String, @StringRes val titleRes: Int, val sections: List<SettingsCategory>) {
     PANEL("panel", R.string.settings_group_panel, listOf(NAV_BAR, QUICK_TOGGLES)),
     LOOK("look", R.string.settings_group_look, listOf(APPEARANCE, THEMES)),
-    EXTRAS("extras", R.string.settings_group_extras, listOf(REPLAY, KEYBOARD)),
+    EXTRAS("extras", R.string.settings_group_extras, listOf(REPLAY, KEYBOARD, CLUSTERTUNE)),
     ADVANCED("advanced", R.string.settings_group_advanced, listOf(DIAGNOSTICS, EXPERIMENTAL));
 
     /** Pref holding this group's own section order (a CSV of section keys). */

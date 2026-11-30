@@ -93,6 +93,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -155,6 +156,7 @@ private enum class NavItem(val category: SettingsCategory, val icon: ImageVector
     THEMES(SettingsCategory.THEMES, Icons.Rounded.Brush, R.string.settings_cat_themes_desc),
     REPLAY(SettingsCategory.REPLAY, Icons.Rounded.Videocam, R.string.settings_cat_replay_desc),
     KEYBOARD(SettingsCategory.KEYBOARD, Icons.Rounded.Keyboard, R.string.settings_cat_keyboard_desc),
+    CLUSTERTUNE(SettingsCategory.CLUSTERTUNE, Icons.Rounded.Speed, R.string.settings_cat_clustertune_desc),
     DIAGNOSTICS(SettingsCategory.DIAGNOSTICS, Icons.Rounded.MonitorHeart, R.string.settings_cat_diagnostics_desc),
     EXPERIMENTAL(SettingsCategory.EXPERIMENTAL, Icons.Rounded.Science, R.string.settings_cat_experimental_desc),
 }
@@ -396,6 +398,7 @@ internal fun SettingsContent(
                     ThorKbmCard(state, vm)
                     ThorKbmPanelToggles(state, vm)
                 }
+                SettingsCategory.CLUSTERTUNE -> ClusterTuneSection(state, vm)
                 SettingsCategory.DIAGNOSTICS -> Diagnostics(state, vm)
                 SettingsCategory.EXPERIMENTAL -> Experimental(state, vm)
             }
