@@ -1210,8 +1210,8 @@
     <string name="tour_thorkbm_body">Install ThorKBM here once and it keeps itself up to date. After that, the card shows which version you have, and Open starts it.</string>
     <string name="tour_clustertune_body">Use ClusterTune from the panel, if you have it: a tile to switch profiles, a page to tune limits, and settings for each game.</string>
     <string name="tour_clustertune_section_body">Turn on the ClusterTune tile and allow Command Panel in ClusterTune, then pick the profiles each tap cycles through. Swipe to ClusterTune adds a panel page for the live profile and limits, and Per-app gives a game its own settings.</string>
-    <string name="tour_system_shade_body">Swipe right from the panel\'s main page to see your notifications and what\'s playing.</string>
-    <string name="tour_system_shade_section_body">Turn on System Shade, allow notification access, then pick whether the page shows notifications, media or both.</string>
+    <string name="tour_system_shade_body">Your notifications and what\'s playing, right on the panel. Swipe right from the panel\'s main page to see them.</string>
+    <string name="tour_system_shade_section_body">Turn on System Shade and allow notification access, then pick whether the page shows notifications, media or both. On the panel, tap a notification to open it on the top screen, or tap X to dismiss it.</string>
     <string name="tour_diagnostics_body">Check that the privileged access Command Panel relies on is working.</string>
     <string name="tour_privileged_body">Checks hidden-API access, the root shell and the root helper. If a feature isn\'t working, start here.</string>
     <string name="tour_experimental_body">Features still being tested, like In-game FPS. They may change, or not work perfectly yet.</string>

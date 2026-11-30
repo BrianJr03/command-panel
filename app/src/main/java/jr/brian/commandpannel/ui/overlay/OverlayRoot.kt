@@ -204,6 +204,8 @@ fun OverlayRoot(
                 ctSeen = state.ctSwipeHintSeen,
                 dockOn = dockOn,
                 dockSeen = state.dockSwipeHintSeen,
+                shadeOn = PanelPage.SHADE in pages,
+                shadeSeen = state.shadeSwipeHintSeen,
             ),
         )
         // Body hints peek toward their own page, left or right of main (#116); the dock's runs in the nav bar.

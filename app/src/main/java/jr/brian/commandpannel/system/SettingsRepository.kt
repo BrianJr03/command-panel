@@ -358,6 +358,7 @@ class SettingsRepository(
                 dockApps = dockApps(),
                 ctSwipeHintSeen = prefs.getBoolean(PanelHints.Hint.CLUSTER_TUNE.key, false),
                 dockSwipeHintSeen = prefs.getBoolean(PanelHints.Hint.DOCK.key, false),
+                shadeSwipeHintSeen = prefs.getBoolean(PanelHints.Hint.SHADE.key, false),
                 bottomVolume = bottomVolumeFor(it.bottomVolume),
                 dualBrightness = settings.getInt(Keys.DUAL_BRIGHTNESS, 50) / 100f,
                 topBrightness = settings.getInt(Keys.SCREEN_BRIGHTNESS, 128) / 255f,
@@ -913,6 +914,7 @@ class SettingsRepository(
             when (hint) {
                 PanelHints.Hint.CLUSTER_TUNE -> it.copy(ctSwipeHintSeen = true)
                 PanelHints.Hint.DOCK -> it.copy(dockSwipeHintSeen = true)
+                PanelHints.Hint.SHADE -> it.copy(shadeSwipeHintSeen = true)
             }
         }
     }

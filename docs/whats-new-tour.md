@@ -6,6 +6,14 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **System Shade** (#116, #117, #118, #119, #120, #121)
+  - Where: Extras > System Shade, main card
+  - Spot: SYSTEM_SHADE_SECTION
+  - Callout: Turn on System Shade and allow notification access to get a panel page with your notifications and what's playing. Pick whether it shows notifications, media or both.
+- **Notifications and media on the panel** (#116, #119, #120, #121)
+  - Where: panel: swipe right from the main page (System Shade on)
+  - Spot: none
+  - Callout: Swipe right on the panel to see your notifications and what's playing. Tap one to open it on the top screen, tap X to dismiss it, or Clear all. Play, pause and skip from the media card.
 - **Bigger nav bar and app dock icons**
   - Where: panel: nav bar and app dock
   - Spot: none
@@ -26,10 +34,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Appearance, System colors from Ambient LED (under Accent from Ambient LED)
   - Spot: RGB_ACCENT
   - Callout: Turn on System colors from Ambient LED and Android's own colors, like quick settings and the Settings app, follow your Ambient LED color too.
-- **Swipe hints on the panel** (#114)
-  - Where: panel: the body and the nav bar, the first time Swipe to ClusterTune or Swipe to app dock is on
+- **Swipe hints on the panel** (#114, #121)
+  - Where: panel: the body and the nav bar, the first time Swipe to ClusterTune, System Shade or Swipe to app dock is on
   - Spot: none
-  - Callout: The first time a panel swipe is on, the panel nudges sideways once to show there's more. Swipe the panel for the ClusterTune page, or the nav bar for your app dock. Take the tour again to see the hints again.
+  - Callout: The first time a panel swipe is on, the panel nudges sideways once to show there's more. Swipe the panel for System Shade or the ClusterTune page, or the nav bar for your app dock. Take the tour again to see the hints again.
 - **App dock in the nav bar** (#103, #104)
   - Where: Panel > Nav Bar, App dock card (then panel: swipe the nav bar sideways)
   - Spot: APP_DOCK_CARD (added in #109)

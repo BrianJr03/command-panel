@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
  * short slide toward the hint's page and back. Body hints name their page ([Hint.page]), so each peeks in its own
  * direction (#116): ClusterTune's toward the page on main's right, a System Shade hint toward the one on its left. Each
  * has a one-shot pref ([Hint.key]), saved once its peek has run or once the user swiped to that page themselves. At
- * most one peeks per panel open, ClusterTune first, so the dock's comes on a later open. Pure, so it is unit-tested; [runHintPeek] does the sliding.
+ * most one peeks per panel open, in order ClusterTune, System Shade (#121), dock, so each later one waits for a later
+ * open. Someone updating has mostly seen ClusterTune's already, so System Shade's comes on their first open. Pure, so it is unit-tested; [runHintPeek] does the sliding.
  *
  * The seen flags aren't in `SettingsBackup`: they're this device's UI state, and a restore on a new device should
  * still show the swipes there. General → Updates → "Take the tour" clears them along with the onboarding's.
@@ -25,6 +26,7 @@ object PanelHints {
     /** [page] is the body page the hint peeks toward, or null for the nav bar's dock, which has its own pager. */
     enum class Hint(val key: String, val page: PanelPage?) {
         CLUSTER_TUNE("hint_ct_swipe_seen", PanelPage.CLUSTERTUNE),
+        SHADE("hint_shade_swipe_seen", PanelPage.SHADE),
         DOCK("hint_dock_swipe_seen", null),
     }
 
@@ -52,6 +54,9 @@ object PanelHints {
         val ctSeen: Boolean,
         val dockOn: Boolean,
         val dockSeen: Boolean,
+        /** The System Shade page is in the body pager (#121). */
+        val shadeOn: Boolean = false,
+        val shadeSeen: Boolean = true,
     )
 
     /** The hint to peek now, or null for none. */
@@ -62,6 +67,7 @@ object PanelHints {
         // All peek from the main page: the side pages start there, and the nav bar is hidden on them (#108).
         if (!c.onMain) return null
         if (c.ctPagerOn && !c.ctSeen) return Hint.CLUSTER_TUNE
+        if (c.shadeOn && !c.shadeSeen) return Hint.SHADE
         if (c.dockOn && !c.dockSeen) return Hint.DOCK
         return null
     }

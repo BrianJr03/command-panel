@@ -160,9 +160,11 @@ class NewBadgesTest {
         assertTrue(s.sectionNew(replay))
         s = s.copy(seen = s.seen + s.keysAt(autoDelete))
         assertFalse(s.sectionNew(replay))
-        // Extras still holds the later ClusterTune section until it is seen.
+        // Extras still holds the later ClusterTune and System Shade sections until they are seen.
         assertTrue(s.groupNew(RailGroup.EXTRAS))
         s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(SettingsCategory.CLUSTERTUNE)))
+        assertTrue(s.groupNew(RailGroup.EXTRAS))
+        s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(SettingsCategory.SYSTEM_SHADE)))
         assertFalse(s.groupNew(RailGroup.EXTRAS))
         // A fresh install of the Replay Studio release shows nothing from it.
         val upToStudio = NewItems.ALL.filter { it.since <= 17 }
@@ -188,6 +190,13 @@ class NewBadgesTest {
         assertTrue(s.groupNew(RailGroup.PANEL))
         s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(clusterTune)))
         assertFalse(s.sectionNew(clusterTune))
+        // System Shade (#121) is new in the same release, so Extras clears once both are seen.
+        val shade = SettingsCategory.SYSTEM_SHADE
+        assertEquals(24, NewItems.ALL.single { it.place == NewPlace.Section(shade) }.since)
+        assertTrue(s.sectionNew(shade))
+        assertTrue(s.groupNew(RailGroup.EXTRAS))
+        s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(shade)))
+        assertFalse(s.sectionNew(shade))
         assertFalse(s.groupNew(RailGroup.EXTRAS))
         // Focusing Nav Bar on the rail doesn't clear the card inside it.
         s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(navBar)))
@@ -199,6 +208,7 @@ class NewBadgesTest {
         assertEquals(24, NewBadgeState.firstBaseline(versionCode = 23, upgraded = false))
         assertFalse(NewBadgeState(baseline = 24).sectionNew(clusterTune))
         assertFalse(NewBadgeState(baseline = 24).sectionNew(navBar))
+        assertFalse(NewBadgeState(baseline = 24).sectionNew(SettingsCategory.SYSTEM_SHADE))
     }
 
     @Test

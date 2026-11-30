@@ -44,7 +44,10 @@ object NewItems {
     /** versionCode of the release after 0.10.1: Replay Studio (#44 to #51). */
     internal const val V_REPLAY_STUDIO = 17
 
-    /** versionCode of the release after 0.15.1: the ClusterTune section (#95) and the app dock (#103, #104). */
+    /**
+     * versionCode of the release after 0.15.1: the ClusterTune section (#95), the app dock (#103, #104) and the System
+     * Shade section (#118, #121).
+     */
     internal const val V_CLUSTERTUNE_DOCK = 24
 
     val ALL: List<NewItem> = buildList {
@@ -60,6 +63,7 @@ object NewItems {
         add(NewItem("card:replay_auto_delete", V_REPLAY_STUDIO, NewPlace.Card(SettingsCategory.REPLAY, CARD_REPLAY_AUTO_DELETE)))
         add(NewItem("section:clustertune", V_CLUSTERTUNE_DOCK, NewPlace.Section(SettingsCategory.CLUSTERTUNE)))
         add(NewItem("card:app_dock", V_CLUSTERTUNE_DOCK, NewPlace.Card(SettingsCategory.NAV_BAR, CARD_APP_DOCK)))
+        add(NewItem("section:system_shade", V_CLUSTERTUNE_DOCK, NewPlace.Section(SettingsCategory.SYSTEM_SHADE)))
     }
 }
 

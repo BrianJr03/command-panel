@@ -20,6 +20,8 @@
 #   - with the ClusterTune tile on: swipe left from main is ClusterTune, nav bar hidden, and swipe right is main again
 #     (SKIP without the tile: its page needs it);
 #   - left on System Shade, hide and show: the panel opens on System Shade;
+#   - the System Shade swipe hint (#121): one peek on the next open, back on main, pref saved, no second peek; and a
+#     swipe by hand saves the pref (SKIP without the ClusterTune tile);
 #   - the notification list (#119, SKIP without notification access): 3 posted test notifications list, X on the
 #     newest (a test one) drops one. Clear all is NOT tapped: it clears every clearable notification on the device,
 #     the user's real ones too. The test notifications are cleaned up by force-stopping com.android.shell, which
@@ -208,6 +210,64 @@ expect "reopen" SHADE hidden
 swipe left
 expect "after reopen, swipe left" MAIN shown
 hide_panel
+
+# --- the System Shade swipe hint (#121) ------------------------------------------------------------------------------
+# With hint_shade_swipe_seen cleared (ClusterTune's and the dock's still seen, so nothing peeks first), the panel peeks
+# once toward System Shade on the next open (OverlayDebug "hint peek hint_shade_swipe_seen start|done"), lands back on
+# main, and saves the pref; the open after that doesn't peek. Then, with the pref cleared again and ClusterTune's hint
+# unseen (it goes first, so the shade's waits), a swipe to System Shade by hand saves the pref without a peek (SKIP
+# without the ClusterTune tile). The peek's direction (left, showing the shade's edge) is unit-tested; a mid-peek
+# screenshot is kept for a look.
+
+SHADE_HINT=hint_shade_swipe_seen
+# Sets boolean prefs ("key=value" ...) with the app stopped, then restarts its service. A stop resets the page to main.
+set_bools() {
+  local e="" a="" kv
+  sh_dev am force-stop "$PKG"; sleep 1
+  for kv in "$@"; do
+    e="$e -e '/name=\"${kv%%=*}\"/d'"
+    a="$a    <boolean name=\"${kv%%=*}\" value=\"${kv#*=}\" />\n"
+  done
+  sh_dev "run-as $PKG sed -i $e -e 's|</map>|$a</map>|' $PREFS"
+  guard_focus
+  start_service
+  hide_panel
+}
+peek_log() { adb logcat -d -v brief -s OverlayDebug:D 2>/dev/null | tr -d '\r' | grep -c "hint peek $SHADE_HINT $1"; }
+
+step "System Shade swipe hint"
+set_bools "$SHADE_HINT=false" hint_ct_swipe_seen=true hint_dock_swipe_seen=true
+check "hint pref cleared" test "$(pref $SHADE_HINT)" = false
+open_panel
+if wait_for 8 '[ "$(peek_log start)" -ge 1 ]'; then
+  pass "the panel peeks toward System Shade"
+  sleep 0.3; shot hint_mid_peek
+  check "the peek finishes" wait_for 4 '[ "$(peek_log done)" -ge 1 ]'
+  check "back on main after the peek" wait_for 4 "page_is MAIN"
+  check "hint pref saved" wait_for 4 '[ "$(pref $SHADE_HINT)" = true ]'
+  hide_panel
+  open_panel
+  sleep 3
+  check "no second peek" test "$(peek_log start)" -eq 0
+else
+  fail "no System Shade peek"
+fi
+hide_panel
+
+if $ct_tile_on; then
+  set_bools "$SHADE_HINT=false" hint_ct_swipe_seen=false hint_dock_swipe_seen=true
+  open_panel
+  # ClusterTune's hint goes first and takes this open's one peek; then a swipe to the shade by hand.
+  wait_for 8 '[ "$(adb logcat -d -s OverlayDebug:D 2>/dev/null | grep -c "hint peek hint_ct_swipe_seen done")" -ge 1 ]'
+  check "the shade doesn't peek in the same open" test "$(peek_log start)" -eq 0
+  swipe right
+  expect "swipe to System Shade by hand" SHADE hidden
+  check "hint pref saved by the swipe" wait_for 4 '[ "$(pref $SHADE_HINT)" = true ]'
+  swipe left
+  hide_panel
+else
+  skip "hint saved by a swipe by hand (needs the ClusterTune tile, whose hint goes first)"
+fi
 
 # --- the notification list (#119) -----------------------------------------------------------------------------------
 # Posts 3 test notifications (from the shell, so clearable and with nothing to open), opens the System Shade page, taps X

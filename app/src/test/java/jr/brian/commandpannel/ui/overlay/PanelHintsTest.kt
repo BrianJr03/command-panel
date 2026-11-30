@@ -101,5 +101,34 @@ class PanelHintsTest {
     fun `the prefs keys stay put`() {
         assertEquals("hint_ct_swipe_seen", Hint.CLUSTER_TUNE.key)
         assertEquals("hint_dock_swipe_seen", Hint.DOCK.key)
+        assertEquals("hint_shade_swipe_seen", Hint.SHADE.key)
+    }
+
+    // ---- System Shade (#121) ----
+
+    private val shadeReady = ready.copy(shadeOn = true, shadeSeen = false)
+
+    @Test
+    fun `System Shade peeks after ClusterTune and before the dock, one per open`() {
+        assertEquals(Hint.CLUSTER_TUNE, PanelHints.next(shadeReady))
+        assertEquals(Hint.SHADE, PanelHints.next(shadeReady.copy(ctSeen = true)))
+        assertEquals(Hint.SHADE, PanelHints.next(shadeReady.copy(ctPagerOn = false)))
+        assertNull(PanelHints.next(shadeReady.copy(ctSeen = true, peekedThisOpen = true)))
+        assertEquals(Hint.DOCK, PanelHints.next(shadeReady.copy(ctSeen = true, shadeSeen = true)))
+    }
+
+    @Test
+    fun `System Shade doesn't peek while its page is off, or away from main`() {
+        assertEquals(Hint.DOCK, PanelHints.next(shadeReady.copy(ctSeen = true, shadeOn = false)))
+        assertNull(PanelHints.next(shadeReady.copy(ctSeen = true, onMain = false)))
+        assertNull(PanelHints.next(shadeReady.copy(ctSeen = true, onboardingThisOpen = true)))
+    }
+
+    @Test
+    fun `System Shade peeks left toward its page, and settling there counts as a swipe`() {
+        assertEquals(PanelPage.SHADE, Hint.SHADE.page)
+        assertTrue(PanelHints.swipeCounts(Hint.SHADE, PanelPage.SHADE, requestedPage = null))
+        assertFalse(PanelHints.swipeCounts(Hint.SHADE, PanelPage.MAIN, requestedPage = null))
+        assertFalse(PanelHints.swipeCounts(Hint.SHADE, PanelPage.CLUSTERTUNE, requestedPage = null))
     }
 }

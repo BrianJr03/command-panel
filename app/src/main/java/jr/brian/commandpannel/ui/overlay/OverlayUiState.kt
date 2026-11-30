@@ -71,6 +71,7 @@ data class OverlayUiState(
      */
     val ctSwipeHintSeen: Boolean = true,
     val dockSwipeHintSeen: Boolean = true,
+    val shadeSwipeHintSeen: Boolean = true,
     /** The app dock's apps in order (#103, `app_dock_apps`); missing apps keep their slot with a null label. */
     val dockApps: List<jr.brian.commandpannel.system.DockApp> = emptyList(),
     /** Installed Panel plugins, one nav button each (empty hides them). Filled by the service, not the repository. */
