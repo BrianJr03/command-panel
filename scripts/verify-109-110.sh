@@ -62,7 +62,11 @@ key() {
   sh_dev input -d 0 keyevent "$1" >/dev/null
   sleep 0.9
 }
-shot() { adb exec-out screencap -d 0 -p > "$OUT_DIR/$1.png" 2>/dev/null || adb exec-out screencap -p > "$OUT_DIR/$1.png"; }
+# screencap -d takes the physical display id on the Thor; "-d 0" writes an empty file and still exits 0.
+top_physical() {
+  adb shell dumpsys display | grep -oE "type=INTERNAL[^}]*uniqueId='local:[0-9]+'" | head -1 | sed -E "s/.*local:([0-9]+)'/\1/"
+}
+shot() { adb exec-out screencap -d "$(top_physical)" -p > "$OUT_DIR/$1.png"; }
 
 dump_ui() { sh_dev uiautomator dump /sdcard/verify-109-110.xml >/dev/null; adb pull /sdcard/verify-109-110.xml "$OUT_DIR/ui.xml" >/dev/null 2>&1; }
 # Some node's text or content description contains $1 (uiautomator reads display 0; the guard keeps us on the debug app).

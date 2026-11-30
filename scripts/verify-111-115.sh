@@ -55,7 +55,11 @@ key() {
   sh_dev input -d 0 keyevent "$1" >/dev/null
   sleep 0.8
 }
-shot() { adb exec-out screencap -d 0 -p > "$OUT_DIR/$1.png" 2>/dev/null || adb exec-out screencap -p > "$OUT_DIR/$1.png"; echo "  screenshot: $OUT_DIR/$1.png"; }
+# screencap -d takes the physical display id on the Thor; "-d 0" writes an empty file and still exits 0.
+top_physical() {
+  adb shell dumpsys display | grep -oE "type=INTERNAL[^}]*uniqueId='local:[0-9]+'" | head -1 | sed -E "s/.*local:([0-9]+)'/\1/"
+}
+shot() { adb exec-out screencap -d "$(top_physical)" -p > "$OUT_DIR/$1.png"; echo "  screenshot: $OUT_DIR/$1.png"; }
 
 dump_ui() { sh_dev uiautomator dump /sdcard/verify-111-115.xml >/dev/null; adb pull /sdcard/verify-111-115.xml "$OUT_DIR/ui.xml" >/dev/null 2>&1; }
 ui_has() { dump_ui; grep -q "\(text\|content-desc\)=\"[^\"]*$1" "$OUT_DIR/ui.xml"; }
