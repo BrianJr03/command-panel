@@ -56,8 +56,10 @@ class WhatsNewTourTest {
     @Test
     fun `the pinned tour covers its notes`() {
         val steps = whatsNewTourFor(WHATS_NEW_TOUR_VERSION)!!
-        // Intro, ClusterTune setup, page, limits, per-app, app dock, system colors, fixes, done.
-        assertEquals(9, steps.size)
+        // Intro, System Shade section and panel page, ClusterTune setup, page, limits, per-app, app dock, system colors,
+        // fixes, done.
+        assertEquals(11, steps.size)
+        assertEquals(SettingsCategory.SYSTEM_SHADE, steps.single { it.spot == TourSpot.SYSTEM_SHADE_SECTION }.section)
         val clusterTune = steps.filter { it.spot == TourSpot.CLUSTERTUNE_SECTION }
         assertEquals(2, clusterTune.size)
         assertTrue(clusterTune.all { it.section == SettingsCategory.CLUSTERTUNE })
@@ -65,6 +67,7 @@ class WhatsNewTourTest {
         assertEquals(SettingsCategory.APPEARANCE, steps.single { it.spot == TourSpot.SYSTEM_COLORS }.section)
         // The panel page, its limits and the fixes happen on the panel (or in the background): text steps.
         for (title in listOf(
+            R.string.tour_new_system_shade_panel_title,
             R.string.tour_new_clustertune_page_title,
             R.string.tour_new_clustertune_limits_title,
             R.string.tour_new_fixes_v016_title,

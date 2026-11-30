@@ -6,6 +6,8 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+## v0.16.0
+
 - **System Shade** (#116, #117, #118, #119, #120, #121)
   - Where: Extras > System Shade, main card
   - Spot: SYSTEM_SHADE_SECTION

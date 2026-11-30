@@ -251,11 +251,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
 
 /**
  * The version the newest what's-new tour belongs to, pinned at "ship it" to the release that brought those changes.
- * The next release's tour goes under its own key.
- *
- * Working key: "0.16.0" is the expected next minor, not a shipped version yet. At "ship it", set this to the version
- * actually shipped. Until then a build still on 0.15.1 gets the 0.15.1 tour, and debug builds can start this one with
- * `--es debug_tour 0.16.0` (MainActivity.EXTRA_DEBUG_TOUR).
+ * The next release's tour goes under its own key. Pinned to the shipped v0.16.0.
  */
 internal const val WHATS_NEW_TOUR_VERSION = "0.16.0"
 
@@ -274,6 +270,9 @@ private val whatsNewDone = TourStep(null, null, R.string.tour_whats_new_done_tit
 internal val WHATS_NEW_TOURS: Map<String, List<TourStep>> = mapOf(
     WHATS_NEW_TOUR_VERSION to listOf(
         whatsNewIntro(WHATS_NEW_TOUR_VERSION),
+        // System Shade (#116 to #125): the section, then its panel page as a text step.
+        TourStep(SettingsCategory.SYSTEM_SHADE, TourSpot.SYSTEM_SHADE_SECTION, R.string.settings_system_shade_title, R.string.tour_new_system_shade_body),
+        TourStep(null, null, R.string.tour_new_system_shade_panel_title, R.string.tour_new_system_shade_panel_body),
         TourStep(SettingsCategory.CLUSTERTUNE, TourSpot.CLUSTERTUNE_SECTION, R.string.settings_clustertune_title, R.string.tour_new_clustertune_body),
         // The panel's ClusterTune page (#97, #108) and its guard rails (#98, #107) are panel only: text steps.
         TourStep(null, null, R.string.tour_new_clustertune_page_title, R.string.tour_new_clustertune_page_body),
