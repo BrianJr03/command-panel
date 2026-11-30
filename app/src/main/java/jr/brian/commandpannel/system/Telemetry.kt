@@ -65,6 +65,8 @@ class TelemetryMonitor(
         private const val CPU_MAX = "/sys/devices/system/cpu/cpu7/cpufreq/cpuinfo_max_freq"
         private const val GPU_CUR = "/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq"
         private const val GPU_MAX = "/sys/class/kgsl/kgsl-3d0/devfreq/max_freq"
+        /** World-readable on firmware where [GPU_MAX] is root-only (#105). Also Hz. */
+        private const val GPU_MAX_CLK = "/sys/class/kgsl/kgsl-3d0/max_gpuclk"
         private const val CURRENT_NOW = "/sys/class/power_supply/battery/current_now"
         private const val VOLTAGE_NOW = "/sys/class/power_supply/battery/voltage_now"
 
@@ -110,8 +112,10 @@ class TelemetryMonitor(
         val cpuCur = TelemetryReader.firstReading(read(CPU_CUR), read(CPU_SCALING_CUR))
         val cpuGhz = TelemetryReader.kHzToGhz(cpuCur) ?: 0f
         val cpuFrac = TelemetryReader.fraction(cpuCur, read(CPU_MAX)) ?: 0f
-        val gpuMhz = TelemetryReader.hzToMhz(read(GPU_CUR)) ?: 0
-        val gpuFrac = TelemetryReader.fraction(read(GPU_CUR), read(GPU_MAX)) ?: 0f
+        val gpuCur = read(GPU_CUR)
+        val gpuMhz = TelemetryReader.hzToMhz(gpuCur) ?: 0
+        val gpuMax = TelemetryReader.firstReading(read(GPU_MAX), read(GPU_MAX_CLK))
+        val gpuFrac = TelemetryReader.fraction(gpuCur, gpuMax) ?: 0f
         val watts = TelemetryReader.powerWatts(read(CURRENT_NOW), read(VOLTAGE_NOW)) ?: 0f
 
         val mem = ActivityManager.MemoryInfo()

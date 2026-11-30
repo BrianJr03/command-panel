@@ -29,6 +29,13 @@ class TelemetryReaderTest {
     }
 
     @Test
+    fun gpuRingFallsBackToMaxGpuclkWhenMaxFreqIsUnreadable() {
+        val max = TelemetryReader.firstReading("", "680000000\n")                     // devfreq max_freq root-only (#105)
+        assertEquals(0.59f, TelemetryReader.fraction("401000000", max)!!, 0.01f)
+        assertNull(TelemetryReader.fraction("401000000", TelemetryReader.firstReading("", "")))
+    }
+
+    @Test
     fun powerWattsAndFraction() {
         // -1.485 A * 3.9 V ≈ -5.79 W
         val w = TelemetryReader.powerWatts("-1485022", "3900000")!!
