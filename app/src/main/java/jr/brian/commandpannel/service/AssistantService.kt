@@ -224,6 +224,8 @@ class AssistantService : Service() {
                 showPanel(auto = false)
                 jr.brian.commandpannel.ui.overlay.OverlayDebug.openDialog.value = intent.getStringExtra(EXTRA_TILE)
             }
+            // The ClusterTune tile's tap (#96): cycles to the next checked profile, for scripts (#100).
+            ACTION_DEBUG_CLUSTERTUNE_CYCLE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.CLUSTER_TUNE.key)
             // Seeds (or removes) a look with a background image, or presses the Background image tile, for scripts (#57, #58).
             ACTION_DEBUG_BACKGROUND -> if (BuildConfig.DEBUG) {
                 if (intent.getBooleanExtra(jr.brian.commandpannel.system.BackgroundImageDebug.EXTRA_PRESS_TILE, false)) {
@@ -785,6 +787,7 @@ class AssistantService : Service() {
             addAction(ACTION_DEBUG_OPEN_DIALOG)
             addAction(ACTION_DEBUG_BACKGROUND)
             addAction(ACTION_SHOW_CLUSTERTUNE)
+            addAction(ACTION_DEBUG_CLUSTERTUNE_CYCLE)
         }
     }
 
@@ -873,6 +876,8 @@ class AssistantService : Service() {
         const val EXTRA_TILE = "tile"
         /** Debug builds only: seed or remove a background-image test look ([jr.brian.commandpannel.system.BackgroundImageDebug]). */
         const val ACTION_DEBUG_BACKGROUND = "jr.brian.commandpannel.action.DEBUG_BACKGROUND"
+        /** Debug builds only: press the ClusterTune tile, cycling to the next checked profile (#100). */
+        const val ACTION_DEBUG_CLUSTERTUNE_CYCLE = "jr.brian.commandpannel.action.DEBUG_CLUSTERTUNE_CYCLE"
         /** From Replay Studio's player: it's in front (sent again every minute as a check-in); pauses the buffer. */
         const val ACTION_REPLAY_PLAYER_OPEN = "jr.brian.commandpannel.action.REPLAY_PLAYER_OPEN"
         /** From Replay Studio's player: it left the front; the buffer re-arms if the user has it on. */
