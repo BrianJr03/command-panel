@@ -1,6 +1,7 @@
 package jr.brian.commandpannel.ui
 
 import jr.brian.commandpannel.R
+import jr.brian.commandpannel.system.update.UpdateChecker
 import jr.brian.commandpannel.ui.settings.SettingsCategory
 import jr.brian.commandpannel.ui.settings.TOUR_STEPS
 import jr.brian.commandpannel.ui.settings.TourSpot
@@ -45,9 +46,36 @@ class WhatsNewTourTest {
     }
 
     @Test
-    fun `the 0_15_1 tour covers its notes`() {
+    fun `the pinned version is the newest tour`() {
+        // "Ship it" pins the newest list to the shipped version; older releases keep their own keys.
+        for (version in WHATS_NEW_TOURS.keys - WHATS_NEW_TOUR_VERSION) {
+            assertTrue("$WHATS_NEW_TOUR_VERSION after $version", UpdateChecker.isNewer(WHATS_NEW_TOUR_VERSION, version))
+        }
+    }
+
+    @Test
+    fun `the pinned tour covers its notes`() {
         val steps = whatsNewTourFor(WHATS_NEW_TOUR_VERSION)!!
-        assertEquals("0.15.1", WHATS_NEW_TOUR_VERSION)
+        // Intro, ClusterTune setup, page, limits, per-app, app dock, system colors, fixes, done.
+        assertEquals(9, steps.size)
+        val clusterTune = steps.filter { it.spot == TourSpot.CLUSTERTUNE_SECTION }
+        assertEquals(2, clusterTune.size)
+        assertTrue(clusterTune.all { it.section == SettingsCategory.CLUSTERTUNE })
+        assertEquals(SettingsCategory.NAV_BAR, steps.single { it.spot == TourSpot.APP_DOCK_CARD }.section)
+        assertEquals(SettingsCategory.APPEARANCE, steps.single { it.spot == TourSpot.RGB_ACCENT }.section)
+        // The panel page, its limits and the fixes happen on the panel (or in the background): text steps.
+        for (title in listOf(
+            R.string.tour_new_clustertune_page_title,
+            R.string.tour_new_clustertune_limits_title,
+            R.string.tour_new_fixes_v016_title,
+        )) {
+            assertNull(steps.single { it.titleRes == title }.spot)
+        }
+    }
+
+    @Test
+    fun `the 0_15_1 tour still covers its notes`() {
+        val steps = whatsNewTourFor("0.15.1")!!
         // Both sleep fixes are automatic, with nothing to spotlight, so they're text steps.
         assertTrue(steps.any { it.titleRes == R.string.tour_new_replay_sleep_title && it.spot == null })
         assertTrue(steps.any { it.titleRes == R.string.tour_new_panel_sleep_title && it.spot == null })

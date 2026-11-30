@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui
 
+import jr.brian.commandpannel.R
 import jr.brian.commandpannel.ui.components.GamepadButton
 import jr.brian.commandpannel.ui.settings.RailGroup
 import jr.brian.commandpannel.ui.settings.SettingsCategory
@@ -82,9 +83,27 @@ class CompanionTourStepsTest {
             TourSpot.SHOW_NEW_DOTS to SettingsCategory.GENERAL,
             TourSpot.REPLAY_STUDIO to SettingsCategory.REPLAY,
             TourSpot.THORKBM to SettingsCategory.KEYBOARD,
+            TourSpot.APP_DOCK_CARD to SettingsCategory.NAV_BAR,
         )
         for ((spot, section) in expected) {
             assertEquals(section, TOUR_STEPS.single { it.spot == spot }.section)
         }
+    }
+
+    @Test
+    fun `the app dock step follows Quick Launch`() {
+        // #109: the dock is the nav bar's second page, set up under Quick Launch in the same section.
+        val quickLaunch = TOUR_STEPS.indexOfFirst { it.spot == TourSpot.QUICK_LAUNCH }
+        val dock = TOUR_STEPS[quickLaunch + 1]
+        assertEquals(TourSpot.APP_DOCK_CARD, dock.spot)
+        assertEquals(R.string.settings_dock_header, dock.titleRes)
+        assertEquals(R.string.tour_app_dock_body, dock.bodyRes)
+    }
+
+    @Test
+    fun `ClusterTune steps use the main card, which shows before ClusterTune connects`() {
+        // The per-app card only shows once ClusterTune connects, so no step points at it.
+        val clusterTune = TOUR_STEPS.filter { it.section == SettingsCategory.CLUSTERTUNE && it.spot?.inPane == true }
+        assertEquals(listOf(TourSpot.CLUSTERTUNE_SECTION), clusterTune.map { it.spot })
     }
 }

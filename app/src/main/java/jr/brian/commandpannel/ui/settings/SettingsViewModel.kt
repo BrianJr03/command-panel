@@ -1383,6 +1383,17 @@ class SettingsViewModel @Inject constructor(
                 showWhatsNew()
             }
         }
+        if (jr.brian.commandpannel.BuildConfig.DEBUG) viewModelScope.launch {
+            jr.brian.commandpannel.CompanionPresence.requestedTour.collect { requested ->
+                requested ?: return@collect
+                jr.brian.commandpannel.CompanionPresence.requestedTour.value = null
+                // A what's-new tour started here doesn't mark What's new as seen, unlike the dialog's Tour button.
+                when {
+                    requested == "full" -> startTour()
+                    whatsNewTourFor(requested) != null -> beginTour(whatsNew = requested)
+                }
+            }
+        }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { jr.brian.commandpannel.system.update.UpdateInstaller.cleanup(app) }
             showWhatsNewIfUpdated()
@@ -1722,7 +1733,10 @@ class SettingsViewModel @Inject constructor(
     private fun beginTour(whatsNew: String?) {
         // Waits (paused at its first step) while the overlay's onboarding is on screen.
         if (overlayOnboardingOnScreen) { pausedTourStep = 0; pausedTourWhatsNew = whatsNew; return }
-        // The Nav Bar section's cards are hidden while its app picker is open.
+        // A section's cards are hidden while one of its pickers or editors is open, so a spot would vanish: close
+        // Quick Launch's and the app dock's pickers (Nav Bar) and ClusterTune's per-app picker and editor.
+        appDock.closePicker()
+        clusterTuneApps.closeSubViews()
         _state.value = _state.value.copy(tourStep = 0, tourWhatsNew = whatsNew, appPickerOpen = false)
     }
 

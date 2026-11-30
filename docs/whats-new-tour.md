@@ -10,14 +10,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Appearance, System colors from Ambient LED (under Accent from Ambient LED)
   - Spot: RGB_ACCENT
   - Callout: Turn on System colors from Ambient LED and Android's own colors, like quick settings and the Settings app, follow your Ambient LED color too.
-- **App dock in the nav bar** (#103)
-  - Where: panel: swipe the nav bar sideways (turn on Swipe to app dock in Panel, Nav Bar)
-  - Spot: none
-  - Callout: Turn on Swipe to app dock in Panel, Nav Bar and pick up to 5 apps. Then swipe the panel's nav bar sideways and tap an app to open it, just like Quick Launch.
-- **App dock setup** (#104)
-  - Where: Panel > Nav Bar, App dock card
-  - Spot: new: APP_DOCK_CARD
-  - Callout: Turn on Swipe to app dock and pick up to 5 apps. Swipe the panel's nav bar sideways to open them, just like Quick Launch.
+- **App dock in the nav bar** (#103, #104)
+  - Where: Panel > Nav Bar, App dock card (then panel: swipe the nav bar sideways)
+  - Spot: APP_DOCK_CARD (added in #109)
+  - Callout: Turn on Swipe to app dock and pick up to 5 apps. Swipe the panel's nav bar sideways and tap one to open it, just like Quick Launch.
 - **Launch settings for the app dock** (#115)
   - Where: Panel > Nav Bar, Quick Launch card (the App dock card now sits above it)
   - Spot: QUICK_LAUNCH
@@ -33,7 +29,7 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 - **ClusterTune reconnects on its own** (#106)
   - Where: Extras > ClusterTune
   - Spot: none
-  - Callout: If ClusterTune ever stops answering, the ClusterTune section now says so and offers Reconnect. The panel page's Advanced settings now open from a collapsed list.
+  - Callout: If ClusterTune ever stops answering, the ClusterTune section now says so and offers Reconnect.
 - **Lock on the ClusterTune page** (#107)
   - Where: panel: the ClusterTune page, padlock in the top right
   - Spot: none
@@ -43,21 +39,29 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Spot: none
   - Callout: On the panel's ClusterTune page, slide the CPU and GPU max limits and tap Apply. You get 10 seconds to keep them, or they go back on their own.
 - **Per-app ClusterTune settings** (#99)
-  - Where: Extras > ClusterTune, Per-app card
-  - Spot: new: CLUSTERTUNE_APPS
+  - Where: Extras > ClusterTune, Per-app card (shows once ClusterTune connects)
+  - Spot: CLUSTERTUNE_SECTION (the Per-app card is hidden until ClusterTune connects, so no spot of its own)
   - Callout: Give a game its own ClusterTune profile, custom max limits or an Auto Tune target. ClusterTune switches to it while that game is open.
 - **ClusterTune page in the panel** (#97)
   - Where: panel: swipe the panel sideways (turn on Swipe to ClusterTune in Extras, ClusterTune)
   - Spot: none
-  - Callout: Turn on Swipe to ClusterTune in Extras, ClusterTune, then swipe the panel sideways to see the live profile and switch profiles with a tap. The dots next to the clock show which page you're on.
+  - Callout: Turn on Swipe to ClusterTune in Extras, ClusterTune, then swipe the panel sideways to see the live profile and limits. The dots next to the clock show which page you're on.
 - **ClusterTune profile tile** (#96)
-  - Where: panel: ClusterTune tile (turn it on in the companion's Tiles section, under Tools)
+  - Where: panel: ClusterTune tile (turn it on in Extras > ClusterTune, or in Tiles under Tools)
   - Spot: none
   - Callout: With ClusterTune installed, turn on the ClusterTune tile in Extras, ClusterTune. Tap it in the panel to switch to the next profile. Its icon and name follow the profile that's live.
 - **ClusterTune in Extras** (#95)
   - Where: Extras > ClusterTune
-  - Spot: new: CLUSTERTUNE_SECTION
+  - Spot: CLUSTERTUNE_SECTION
   - Callout: Use ClusterTune? Turn on its tile here and allow Command Panel in ClusterTune, then pick the profiles each tap cycles through.
+- **Keyboard screen pin holds** (#102)
+  - Where: panel: the keyboard screen pin (automatic, no setting)
+  - Spot: none
+  - Callout: If you pin the keyboard to a screen, it now stays pinned through lock, unlock and restarts.
+- **GPU ring fills again** (#105)
+  - Where: panel: the GPU gauge
+  - Spot: none
+  - Callout: The panel's GPU ring fills with the GPU's load again instead of staying empty.
 
 ## v0.15.1
 
