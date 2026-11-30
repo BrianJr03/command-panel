@@ -34,6 +34,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: panel: the ClusterTune page, padlock in the top right
   - Spot: none
   - Callout: The panel's ClusterTune page opens locked, so swiping between pages never changes a limit. Tap the padlock in its top right corner to unlock it and make changes.
+- **ClusterTune lock hint** (#112)
+  - Where: panel: the ClusterTune page, any control while it's locked
+  - Spot: none
+  - Callout: Tap a profile or slider on the panel's ClusterTune page while it's locked and it tells you to tap the padlock, which gives a little bounce.
 - **ClusterTune limits on the panel page** (#98)
   - Where: panel: the ClusterTune page, under the profiles
   - Spot: none

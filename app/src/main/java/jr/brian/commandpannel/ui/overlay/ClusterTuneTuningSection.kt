@@ -272,6 +272,7 @@ private fun AdvancedHeader(open: Boolean, enabled: Boolean, onToggle: () -> Unit
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "ctAdvancedChevron")
     Row(
         Modifier.fillMaxWidth().debugBounds("ct_advanced")
+            .lockHintTaps(enabled)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(RoundedCornerShape(12.dp))
             .then(if (enabled) Modifier.noRippleClickable(onClick = onToggle) else Modifier)
@@ -440,10 +441,11 @@ private fun StepSlider(count: Int, index: Int, stockIndex: Int?, debugName: Stri
     val fraction = M.fractionOf(index, count)
     BoxWithConstraints(
         // requiredHeight: a slider never measures to 0, even if its parent runs out of room.
-        // Disabled (the card is locked, #107): no pointer input at all, so a sideways drag turns the pager instead.
+        // Disabled (the card is locked, #107): nothing that consumes a touch, so a sideways drag turns the pager
+        // instead; a tap only shows the lock's hint (#112).
         Modifier.fillMaxWidth().requiredHeight(36.dp).debugBounds(debugName)
             .then(
-                if (!enabled) Modifier
+                if (!enabled) Modifier.lockHintTaps(controlActive = false)
                 else Modifier
                     .pointerInput(count) {
                         detectTapGestures { o ->

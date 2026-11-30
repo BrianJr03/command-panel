@@ -63,6 +63,7 @@
     <string name="overlay_clustertune_advanced_hide">Hide advanced</string>
     <string name="overlay_clustertune_lock">Lock ClusterTune controls</string>
     <string name="overlay_clustertune_unlock">Unlock ClusterTune controls</string>
+    <string name="overlay_clustertune_lock_hint">Tap the padlock to make changes</string>
     <string name="overlay_clustertune_allow_lower">Allow lower limits</string>
     <string name="overlay_clustertune_allow_lower_desc">Lets the max sliders go below about half of stock. Very low limits can make games stutter or freeze.</string>
     <string name="overlay_clustertune_apply">Apply</string>
@@ -358,7 +359,7 @@
     <string name="settings_clustertune_source_user">Yours</string>
     <string name="settings_clustertune_panel_header">In the panel</string>
     <string name="settings_clustertune_swipe_title">Swipe to ClusterTune</string>
-    <string name="settings_clustertune_swipe_desc">Swipe the panel sideways to a ClusterTune page.</string>
+    <string name="settings_clustertune_swipe_desc">Swipe the panel sideways to a ClusterTune page. It opens locked, so a swipe never changes a limit: tap the padlock to make changes. To leave, lock it again and swipe back (the nav bar is hidden there).</string>
     <string name="settings_clustertune_open_screen">Open ClusterTune screen</string>
     <string name="settings_clustertune_performance_note">AYN\'s Performance mode also limits the CPU. Whichever you set last wins.</string>
     <!-- Extras > ClusterTune > Per-app (#99) -->

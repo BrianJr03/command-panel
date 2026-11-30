@@ -1,7 +1,28 @@
 package jr.brian.commandpannel.ui.overlay
 
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +79,37 @@ object ClusterTunePanelRequest {
     val requestedAt = MutableStateFlow<Long?>(null)
 }
 
+/** Where the page's locked controls report a tap (#112): [locked] while the card's lock is on. */
+internal class CtLockHintSink(val locked: Boolean, val onTap: () -> Unit)
+
+internal val LocalCtLockHint = compositionLocalOf<CtLockHintSink?> { null }
+
+/**
+ * A control turned off by the card's lock shows the lock's hint on a tap ([ClusterTuneLockHint]). It only watches: it
+ * consumes nothing, so a swipe that starts on the control still turns the pager or scrolls the page.
+ */
+internal fun Modifier.lockHintTaps(controlActive: Boolean): Modifier = composed {
+    val sink = LocalCtLockHint.current
+    if (sink == null || !ClusterTuneLockHint.triggers(sink.locked, controlActive)) return@composed this
+    val onTap by rememberUpdatedState(sink.onTap)
+    pointerInput(Unit) {
+        val slop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var moved = 0f
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                    ?: return@awaitEachGesture
+                moved = maxOf(moved, (change.position - down.position).getDistance())
+                if (!change.pressed) {
+                    if (ClusterTuneLockHint.isTap(moved, change.uptimeMillis - down.uptimeMillis, slop)) onTap()
+                    return@awaitEachGesture
+                }
+            }
+        }
+    }
+}
+
 /**
  * The panel's ClusterTune page (#97): the live profile and who set it, a strip of profiles to apply, and Stock. Touch
  * only, like the rest of the panel (its window never takes focus). [onBack] adds a Back chip, for the page shown on its
@@ -79,18 +131,39 @@ internal fun ClusterTunePage(
     val colors = LocalTccColors.current
     val ready = ui.status == ClusterTuneStatus.Ready
     val controls = ClusterTuneLock.controls(locked, keep)
+    // The lock's hint (#112): a tap on a locked control shows it in place of the title and pulses the padlock.
+    var hintAt by remember { mutableStateOf<Long?>(null) }
+    var pulse by remember { mutableIntStateOf(0) }
+    LaunchedEffect(hintAt, locked) {
+        val at = hintAt ?: return@LaunchedEffect
+        if (locked) delay(ClusterTuneLockHint.remainingMs(at, SystemClock.uptimeMillis()))
+        hintAt = null
+    }
+    val hintShown = ClusterTuneLockHint.visible(hintAt, SystemClock.uptimeMillis(), locked)
+    val hintSink = remember(locked, onLockedChange != null) {
+        CtLockHintSink(locked && onLockedChange != null) { hintAt = SystemClock.uptimeMillis(); pulse++ }
+    }
     TccCard(modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.overlay_clustertune_title),
-                    color = colors.tertiary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
+                if (hintShown) {
+                    Text(
+                        stringResource(R.string.overlay_clustertune_lock_hint),
+                        color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).debugBounds("ct_lock_hint"),
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.overlay_clustertune_title),
+                        color = colors.tertiary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 if (onBack != null) PageChip(stringResource(R.string.overlay_clustertune_back), lit = false, onClick = onBack)
                 if (ready && onLockedChange != null) {
                     if (onBack != null) Spacer(Modifier.width(10.dp))
-                    LockButton(locked) { onLockedChange(!locked) }
+                    LockButton(locked, pulse) { onLockedChange(!locked) }
                 }
             }
             if (ready) {
@@ -106,7 +179,9 @@ internal fun ClusterTunePage(
                         .verticalScroll(androidx.compose.foundation.rememberScrollState())
                         .debugBounds("ct_page"),
                 ) {
-                    ReadyContent(ui, busy, keep, allowLower, actions, controls)
+                    CompositionLocalProvider(LocalCtLockHint provides hintSink) {
+                        ReadyContent(ui, busy, keep, allowLower, actions, controls)
+                    }
                 }
             } else {
                 NotReadyContent(ui, actions)
@@ -194,10 +269,19 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(
  * scroll, so scripts can always tap `ct_lock`.
  */
 @Composable
-private fun LockButton(locked: Boolean, onToggle: () -> Unit) {
+private fun LockButton(locked: Boolean, pulse: Int, onToggle: () -> Unit) {
     val colors = LocalTccColors.current
+    // Each new [pulse] (a tap on a locked control, #112) grows the padlock and settles it back, once.
+    val motion = LocalTccLookSpec.current.traits.animate
+    val scale = remember { Animatable(1f) }
+    LaunchedEffect(pulse) {
+        if (pulse == 0 || !motion) return@LaunchedEffect
+        scale.animateTo(1.3f, tween(140))
+        scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+    }
     Box(
         Modifier.debugBounds("ct_lock")
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
             .pressScale()
             .size(40.dp)
             .clip(CircleShape)
@@ -234,13 +318,17 @@ internal fun PageChip(
     lit: Boolean,
     dimmed: Boolean = false,
     modifier: Modifier = Modifier,
-    /** False (the card is locked, #107): dimmed, and touches pass through to the page and pager. */
+    /**
+     * False (the card is locked, #107): dimmed, and touches pass through to the page and pager. A tap shows the lock's
+     * hint (#112).
+     */
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = LocalTccColors.current
     Box(
         modifier
+            .lockHintTaps(enabled)
             .then(if (enabled) Modifier.pressScale() else Modifier)
             .alpha(if (dimmed || !enabled) 0.5f else 1f)
             .clip(RoundedCornerShape(50))

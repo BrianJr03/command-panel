@@ -146,7 +146,41 @@ object ClusterTuneLock {
 
     /**
      * Whether the panel's pager takes swipes: only while the card is locked (unlocked, a slider drag must never turn
-     * the page; the nav tabs still leave it) and not in Arrange mode.
+     * the page) and not in Arrange mode. The nav bar is hidden on the page (#108), so locking it and swiping back is
+     * the way out.
      */
     fun pagerSwipe(locked: Boolean, arranging: Boolean): Boolean = locked && !arranging
+}
+
+/**
+ * The lock's hint (#112): a tap on a control the lock turned off shows "Tap the padlock to make changes" for a moment
+ * and pulses the padlock once. Pure, so it is unit-tested.
+ */
+object ClusterTuneLockHint {
+    /** How long the hint shows after the last such tap. */
+    const val SHOW_MS = 2_500L
+
+    /** A press held longer than this isn't a tap (no hint). */
+    const val MAX_TAP_MS = 500L
+
+    /**
+     * Whether a tap on a control shows the hint: only while the card is locked and only on a control the lock turned
+     * off. The keep-or-revert bar works while locked, so a tap there never shows it.
+     */
+    fun triggers(locked: Boolean, controlActive: Boolean): Boolean = locked && !controlActive
+
+    /**
+     * Whether a press was a tap rather than a swipe or a scroll: it never moved [slopPx] or more from where it went
+     * down, and it was let go within [MAX_TAP_MS]. Swipes turn the pager or scroll the page and never show the hint.
+     */
+    fun isTap(maxDistancePx: Float, durationMs: Long, slopPx: Float): Boolean =
+        maxDistancePx < slopPx && durationMs in 0..MAX_TAP_MS
+
+    /** Whether the hint shows: shown at [shownAtMs] (null: never), not timed out, and the card still locked. */
+    fun visible(shownAtMs: Long?, nowMs: Long, locked: Boolean): Boolean =
+        locked && shownAtMs != null && nowMs >= shownAtMs && nowMs - shownAtMs < SHOW_MS
+
+    /** How long the hint has left (0 once it's gone), to time its removal. */
+    fun remainingMs(shownAtMs: Long?, nowMs: Long): Long =
+        if (shownAtMs == null || nowMs < shownAtMs) 0L else (SHOW_MS - (nowMs - shownAtMs)).coerceAtLeast(0L)
 }
