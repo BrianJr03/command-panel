@@ -84,7 +84,7 @@ fun DebugDialogRequests(onOpen: (OverlayDialogKind) -> Unit) {
 }
 
 /** Logs a node's bounds on screen (debug builds), once per change. */
-private fun Modifier.debugBounds(name: String): Modifier = if (!BuildConfig.DEBUG) this else composed {
+internal fun Modifier.debugBounds(name: String): Modifier = if (!BuildConfig.DEBUG) this else composed {
     var last by remember { mutableStateOf("") }
     onGloballyPositioned { c ->
         val b = c.boundsInWindow()

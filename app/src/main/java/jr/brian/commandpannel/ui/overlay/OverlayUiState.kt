@@ -90,6 +90,10 @@ data class OverlayUiState(
     val clusterTune: jr.brian.commandpannel.system.ClusterTuneUi = jr.brian.commandpannel.system.ClusterTuneUi(),
     /** A profile change (page or tile) is in flight; further taps are ignored until it's done. */
     val clusterTuneBusy: Boolean = false,
+    /** The ClusterTune page's keep-or-revert guard (#98). */
+    val clusterTuneKeep: jr.brian.commandpannel.system.CtKeepState = jr.brian.commandpannel.system.CtKeepState.Idle,
+    /** "Allow lower limits" (#98): the max sliders go below about half of stock. */
+    val clusterTuneAllowLower: Boolean = false,
 )
 
 /** A quick-settings tile: its icon (stock drawable or Material vector) and the title for its current value. */

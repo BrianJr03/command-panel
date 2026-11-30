@@ -114,6 +114,12 @@ class ClusterTuneRepository private constructor(
     /** True while a tap's profile change is in flight (the panel page dims its chips). */
     val busy: StateFlow<Boolean> = tapInFlight.asStateFlow()
 
+    /** The panel page's keep-or-revert guard (#98, [ClusterTuneKeep]). Main thread only. */
+    private val _keep = MutableStateFlow<CtKeepState>(CtKeepState.Idle)
+    val keep: StateFlow<CtKeepState> = _keep.asStateFlow()
+    private var keepTimer: Job? = null
+    private var keepRetry: Job? = null
+
     private val observer = object : ContentObserver(null) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             val reads = CtRead.forPath(uri?.path, appsWatched)
@@ -137,6 +143,7 @@ class ClusterTuneRepository private constructor(
         serviceStarted = true
         syncActive()
         retryRestore()
+        resumeKeep()
     }
 
     fun stop() {
@@ -149,6 +156,7 @@ class ClusterTuneRepository private constructor(
         holders++
         syncActive()
         retryRestore()
+        resumeKeep()
     }
 
     fun release() {
@@ -161,6 +169,8 @@ class ClusterTuneRepository private constructor(
     fun setScreenInteractive(on: Boolean) {
         if (screenInteractive == on) return
         screenInteractive = on
+        // Nobody can press Keep with the screen off, and the countdown's timer stops in deep sleep (#98).
+        if (!on) dispatchKeep(CtKeepEvent.ScreenOff)
         if (!active) return
         if (on) {
             synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING) }
@@ -179,6 +189,8 @@ class ClusterTuneRepository private constructor(
         inUse = now
         // Queued on [calls] before syncActive's reset, so the restore still sees what was read.
         if (wasInUse && !now) scope.launch { restoreSnapshot(notify = true) }
+        // The restore above goes back further than an unconfirmed Apply (#98), so the countdown just ends.
+        if (wasInUse && !now) dispatchKeep(CtKeepEvent.FeatureOff)
         syncActive()
     }
 
@@ -211,6 +223,13 @@ class ClusterTuneRepository private constructor(
             synchronized(pending) { pending += CtRead.APPS }
             scheduleFlush(immediate = true)
         }
+    }
+
+    /** Main thread. Reads `app.list` again right away while it's watched, for example after `app.set` (#99). */
+    fun refreshApps() {
+        if (!active || !appsWatched) return
+        synchronized(pending) { pending += CtRead.APPS }
+        scheduleFlush(immediate = true)
     }
 
     /** Reads everything again, for example after the user answered the access question. */
@@ -250,6 +269,7 @@ class ClusterTuneRepository private constructor(
                     saveSnapshotIfMissing()
                     client.applyProfile(it)
                 }
+                if (outcome is CtWriteOutcome.Done) postKeep(CtKeepEvent.Superseded)
                 onResult(outcome)
             } catch (e: Exception) {
                 Log.w(TAG, "cycle failed", e)
@@ -269,7 +289,9 @@ class ClusterTuneRepository private constructor(
         scope.launch {
             try {
                 saveSnapshotIfMissing()
-                onResult(client.applyProfile(id))
+                val outcome = client.applyProfile(id)
+                if (outcome is CtWriteOutcome.Done) postKeep(CtKeepEvent.Superseded)
+                onResult(outcome)
             } catch (e: Exception) {
                 Log.w(TAG, "apply failed", e)
             } finally {
@@ -277,6 +299,143 @@ class ClusterTuneRepository private constructor(
             }
         }
         return true
+    }
+
+    // ---- the panel page's own limits (#98): Apply, then keep or revert ----
+
+    /**
+     * Main thread. The panel page's Apply: sends [json] (`tuning.set`, with `if_revision`) on [calls], after saving
+     * the tuning as it is now for the keep-or-revert guard. [onResult] gets the outcome on a background thread.
+     * Returns false, doing nothing, while another write (a tap, an Apply, a revert) is under way.
+     */
+    fun applyTuningFromPanel(json: String, onResult: (CtWriteOutcome) -> Unit): Boolean {
+        if (!inUse || tapInFlight.value) return false
+        val step = ClusterTuneKeep.reduce(_keep.value, CtKeepEvent.Apply(prefs.contains(PREF_KEEP_SNAPSHOT)))
+        if (!step.accepted || !tapInFlight.compareAndSet(false, true)) return false
+        _keep.value = step.state
+        runKeepEffects(step.effects - CtKeepEffect.SAVE_SNAPSHOT - CtKeepEffect.WRITE)
+        val save = CtKeepEffect.SAVE_SNAPSHOT in step.effects
+        scope.launch {
+            var outcome: CtWriteOutcome = CtWriteOutcome.Error(ClusterTuneStatus.Failed(Ct.CODE_OPERATION_FAILED), null)
+            try {
+                // No snapshot, no write: without it a crash mid-countdown couldn't put the old limits back.
+                if (save && !saveKeepSnapshot()) return@launch
+                saveSnapshotIfMissing()
+                outcome = client.setTuning(json)
+            } catch (e: Exception) {
+                Log.w(TAG, "apply failed", e)
+            } finally {
+                tapInFlight.value = false
+                val wrote = outcome is CtWriteOutcome.Done
+                scope.launch(Dispatchers.Main.immediate) {
+                    dispatchKeep(CtKeepEvent.Applied(wrote, android.os.SystemClock.elapsedRealtime(), screenOn = screenInteractive))
+                }
+                onResult(outcome)
+            }
+        }
+        return true
+    }
+
+    /** Main thread. "Keep" on the panel's banner. */
+    fun keepTuning() = dispatchKeep(CtKeepEvent.Keep)
+
+    /** Main thread. "Revert now" on the panel's banner. */
+    fun revertTuningNow() = dispatchKeep(CtKeepEvent.RevertNow)
+
+    /** Main thread. Retry on the page's "Limits weren't restored" line. */
+    fun retryRevert() = dispatchKeep(CtKeepEvent.Retry)
+
+    /** Main thread. The panel was shown: an unconfirmed Apply left over from a process that died is reverted now. */
+    fun onPanelShown() = resumeKeep()
+
+    /** Main thread. */
+    private fun resumeKeep() {
+        if (inUse) dispatchKeep(CtKeepEvent.Resume(prefs.contains(PREF_KEEP_SNAPSHOT)))
+    }
+
+    /** From any thread: [dispatchKeep] on the main thread. */
+    private fun postKeep(event: CtKeepEvent) {
+        scope.launch(Dispatchers.Main.immediate) { dispatchKeep(event) }
+    }
+
+    /** Main thread. Moves the guard and carries out what it says. */
+    private fun dispatchKeep(event: CtKeepEvent) {
+        val step = ClusterTuneKeep.reduce(_keep.value, event)
+        if (!step.accepted) return
+        _keep.value = step.state
+        runKeepEffects(step.effects)
+    }
+
+    /** Main thread. [CtKeepEffect.SAVE_SNAPSHOT] and [CtKeepEffect.WRITE] belong to [applyTuningFromPanel]. */
+    private fun runKeepEffects(effects: List<CtKeepEffect>) {
+        effects.forEach { effect ->
+            when (effect) {
+                CtKeepEffect.SAVE_SNAPSHOT, CtKeepEffect.WRITE -> Unit
+                CtKeepEffect.START_TIMER -> {
+                    keepTimer?.cancel()
+                    val deadline = (_keep.value as? CtKeepState.Counting)?.deadlineMs ?: return@forEach
+                    keepTimer = scope.launch(Dispatchers.Main.immediate) {
+                        delay((deadline - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+                        dispatchKeep(CtKeepEvent.Timeout(android.os.SystemClock.elapsedRealtime()))
+                    }
+                }
+                CtKeepEffect.CANCEL_TIMER -> { keepTimer?.cancel(); keepTimer = null }
+                // Right here, with apply(): the in-memory prefs change at once, so a Resume straight after a Keep can't
+                // still see the snapshot and revert it. [saveKeepSnapshot] checks the guard after its own write.
+                CtKeepEffect.CLEAR_SNAPSHOT -> prefs.edit().remove(PREF_KEEP_SNAPSHOT).apply()
+                CtKeepEffect.REVERT -> scope.launch {
+                    val result = runCatching { revertKeepSnapshot() }
+                        .onFailure { Log.w(TAG, "revert failed", it) }
+                        .getOrDefault(CtRevertResult.FAILED)
+                    postKeep(CtKeepEvent.Reverted(result))
+                }
+                CtKeepEffect.SCHEDULE_RETRY -> {
+                    keepRetry?.cancel()
+                    val wait = (_keep.value as? CtKeepState.RetryWait)?.delayMs ?: return@forEach
+                    keepRetry = scope.launch(Dispatchers.Main.immediate) {
+                        delay(wait)
+                        dispatchKeep(CtKeepEvent.RetryDue)
+                    }
+                }
+                CtKeepEffect.CANCEL_RETRY -> { keepRetry?.cancel(); keepRetry = null }
+                CtKeepEffect.NOTICE_REVERTED -> _notices.tryEmit(jr.brian.commandpannel.R.string.msg_clustertune_reverted)
+                CtKeepEffect.NOTICE_REVERT_FAILED -> _notices.tryEmit(jr.brian.commandpannel.R.string.msg_clustertune_revert_failed)
+            }
+        }
+    }
+
+    /** On [calls]. Saves the tuning as it is now for the keep-or-revert guard; false if it can't be read. */
+    private fun saveKeepSnapshot(): Boolean {
+        val tuning = client.ui.value.tuning ?: run {
+            client.refresh(setOf(CtRead.TUNING))
+            client.ui.value.tuning
+        } ?: return false
+        if (!prefs.edit().putString(PREF_KEEP_SNAPSHOT, ClusterTuneSnapshot.encode(ClusterTuneSnapshot.of(tuning))).commit()) return false
+        // The feature went off while this waited its turn: its clear already ran, so don't leave a snapshot behind.
+        if (_keep.value !is CtKeepState.Applying) {
+            prefs.edit().remove(PREF_KEEP_SNAPSHOT).apply()
+            return false
+        }
+        return true
+    }
+
+    /** On [calls]. Writes the keep snapshot back, without `if_revision` ([ClusterTuneKeep.revertResult] says how it went). */
+    private fun revertKeepSnapshot(): CtRevertResult {
+        val snapshot = ClusterTuneSnapshot.decode(prefs.getString(PREF_KEEP_SNAPSHOT, null)) ?: return CtRevertResult.DONE
+        client.refresh(setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES))
+        val ui = client.ui.value
+        if (ui.status != ClusterTuneStatus.Ready) return ClusterTuneKeep.revertResult(ui.status, null)
+        val ids = ui.profiles?.profiles?.map { it.id }?.toSet()
+        val outcome = when (val w = ClusterTuneKeep.revertWrite(snapshot, ids)) {
+            is CtRevertWrite.Profile -> client.applyProfile(w.id, conditional = false).let { out ->
+                // Deleted since we last read the list: put the saved values back instead.
+                val gone = out is CtWriteOutcome.Error && out.status == ClusterTuneStatus.Failed(Ct.CODE_PROFILE_NOT_FOUND)
+                if (gone && w.fallbackJson != null) client.setTuning(w.fallbackJson, conditional = false) else out
+            }
+            is CtRevertWrite.Values -> client.setTuning(w.json, conditional = false)
+            CtRevertWrite.Nothing -> return CtRevertResult.DONE
+        }
+        return ClusterTuneKeep.revertResult(ui.status, outcome)
     }
 
     /** In use while the tile is in the roster; the companion's switch adds and removes it. */
@@ -368,6 +527,8 @@ class ClusterTuneRepository private constructor(
     private suspend fun flush(attempt: Int) {
         val reads = synchronized(pending) { pending.toSet().also { pending.clear() } }
         if (reads.isEmpty()) return
+        // Scripts count these to check nothing polls ClusterTune while the screen is off (#100).
+        Log.d(TAG, "read ${reads.joinToString(",")}")
         runCatching { client.refresh(reads) }.onFailure { Log.w(TAG, "refresh failed", it) }
         val status = client.ui.value.status
         withContext(Dispatchers.Main.immediate) {
@@ -429,6 +590,12 @@ class ClusterTuneRepository private constructor(
 
         /** The tuning before Command Panel's first write ([ClusterTuneSnapshot]), restored when the feature is off. */
         const val PREF_SNAPSHOT = "clustertune_restore_snapshot"
+
+        /** The tuning before the panel page's unconfirmed Apply (#98), put back unless the user presses Keep. */
+        const val PREF_KEEP_SNAPSHOT = "clustertune_keep_snapshot"
+
+        /** "Allow lower limits" on the panel page (#98): lifts the max floor ([ClusterTuneFloor]). Off by default. */
+        const val PREF_ALLOW_LOWER = "clustertune_allow_lower"
 
         const val DEBOUNCE_MS = 150L
         const val HOST_RETRIES = 3

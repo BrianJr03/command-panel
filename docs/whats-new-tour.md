@@ -6,6 +6,14 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **ClusterTune limits on the panel page** (#98)
+  - Where: panel: the ClusterTune page, under the profiles
+  - Spot: none
+  - Callout: On the panel's ClusterTune page, slide the CPU and GPU max limits and tap Apply. You get 10 seconds to keep them, or they go back on their own.
+- **Per-app ClusterTune settings** (#99)
+  - Where: Extras > ClusterTune, Per-app card
+  - Spot: new: CLUSTERTUNE_APPS
+  - Callout: Give a game its own ClusterTune profile, custom max limits or an Auto Tune target. ClusterTune switches to it while that game is open.
 - **ClusterTune page in the panel** (#97)
   - Where: panel: swipe the panel sideways (turn on Swipe to ClusterTune in Extras, ClusterTune)
   - Spot: none

@@ -60,6 +60,21 @@ interface OverlayActions {
     /** The ClusterTune page's Check again: reads ClusterTune again. A no-op elsewhere. */
     fun refreshClusterTune() {}
 
+    /** The ClusterTune page's Apply (#98): sends [json] (`tuning.set`) and starts the keep-or-revert countdown. */
+    fun applyClusterTuneTuning(json: String) {}
+
+    /** "Keep" on the ClusterTune page's countdown banner (#98). */
+    fun keepClusterTuneLimits() {}
+
+    /** "Revert now" on the ClusterTune page's countdown banner (#98). */
+    fun revertClusterTuneLimits() {}
+
+    /** Retry on the ClusterTune page's "Limits weren't restored" line (#98). */
+    fun retryClusterTuneRevert() {}
+
+    /** The ClusterTune page's "Allow lower limits" switch (#98). */
+    fun setClusterTuneAllowLower(allow: Boolean) {}
+
     object None : OverlayActions {
         override fun selectMode(mode: Int) {}
         override fun setTopBrightness(fraction: Float, committed: Boolean) {}

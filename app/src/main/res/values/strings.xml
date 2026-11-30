@@ -42,6 +42,47 @@
     <string name="overlay_clustertune_no_profiles">No profiles yet. Add some in ClusterTune.</string>
     <string name="overlay_clustertune_stock">Stock</string>
 
+    <!-- Overlay: ClusterTune page tuning (#98) -->
+    <string name="overlay_clustertune_limits">Limits</string>
+    <string name="overlay_clustertune_loading_limits">Loading this device\'s limits…</string>
+    <!-- A CPU cluster by its cores, e.g. "CPU 0-2". -->
+    <string name="overlay_clustertune_cpu">CPU %1$s</string>
+    <string name="overlay_clustertune_gpu">GPU</string>
+    <!-- A slider's value, e.g. "2.42 GHz" or "Stock · 3.19 GHz". -->
+    <string name="overlay_clustertune_value">%1$s %2$s</string>
+    <string name="overlay_clustertune_value_stock">Stock · %1$s %2$s</string>
+    <string name="overlay_clustertune_stock_marker">Stock %1$s %2$s</string>
+    <string name="overlay_clustertune_live">Live: %1$s %2$s</string>
+    <string name="overlay_clustertune_live_note">Live limits come from %1$s right now. These sliders change your saved limits.</string>
+    <string name="overlay_clustertune_max">Max</string>
+    <string name="overlay_clustertune_min">Min</string>
+    <string name="overlay_clustertune_governor">Governor</string>
+    <string name="overlay_clustertune_governor_default">Default</string>
+    <string name="overlay_clustertune_advanced">Advanced</string>
+    <string name="overlay_clustertune_advanced_show">Show advanced</string>
+    <string name="overlay_clustertune_advanced_hide">Hide advanced</string>
+    <string name="overlay_clustertune_allow_lower">Allow lower limits</string>
+    <string name="overlay_clustertune_allow_lower_desc">Lets the max sliders go below about half of stock. Very low limits can make games stutter or freeze.</string>
+    <string name="overlay_clustertune_apply">Apply</string>
+    <string name="overlay_clustertune_reset">Reset</string>
+    <string name="overlay_clustertune_warning">Changing CPU or GPU limits can affect stability, performance, heat and battery life. Start with values you trust, and pick Stock to go back to normal limits.</string>
+    <string name="overlay_clustertune_autotune_confirm">This stops Auto Tune for the current game. Apply anyway?</string>
+    <string name="overlay_clustertune_cancel">Cancel</string>
+    <string name="overlay_clustertune_keep_title">Keep these limits?</string>
+    <string name="overlay_clustertune_keep_countdown">Going back in %1$d s</string>
+    <string name="overlay_clustertune_keep">Keep</string>
+    <string name="overlay_clustertune_revert_now">Revert</string>
+    <string name="overlay_clustertune_applying">Applying…</string>
+    <string name="overlay_clustertune_reverting">Going back to your earlier limits…</string>
+    <string name="msg_clustertune_adjusted">ClusterTune snapped some values to supported steps: %1$s</string>
+    <string name="msg_clustertune_changed_elsewhere">Changed elsewhere. The limits were reloaded, so check them and apply again.</string>
+    <string name="msg_clustertune_apply_failed">ClusterTune couldn\'t apply those limits. Try again.</string>
+    <string name="msg_clustertune_reverted">ClusterTune limits went back to what they were.</string>
+    <string name="overlay_clustertune_revert_stuck">Limits weren\'t restored.</string>
+    <string name="overlay_clustertune_retry">Retry</string>
+    <string name="overlay_clustertune_high_min">A high minimum keeps this cluster fast and warm.</string>
+    <string name="msg_clustertune_revert_failed">Couldn\'t put your earlier ClusterTune limits back. Tap Retry on the ClusterTune page.</string>
+
     <!-- Overlay: nav bar -->
     <string name="nav_launch">Launch</string>
     <string name="nav_app">App</string>
@@ -310,6 +351,51 @@
     <string name="settings_clustertune_swipe_desc">Swipe the panel sideways to a ClusterTune page.</string>
     <string name="settings_clustertune_open_screen">Open ClusterTune screen</string>
     <string name="settings_clustertune_performance_note">AYN\'s Performance mode also limits the CPU. Whichever you set last wins.</string>
+    <!-- Extras > ClusterTune > Per-app (#99) -->
+    <string name="settings_clustertune_app_header">Per-app</string>
+    <string name="settings_clustertune_app_desc">Give an app its own profile, custom max limits or an Auto Tune target. ClusterTune switches to it while that app is open.</string>
+    <string name="settings_clustertune_app_detection_off">ClusterTune\'s app detection is off, so these only work once you turn it back on in ClusterTune.</string>
+    <string name="settings_clustertune_app_loading">Loading apps…</string>
+    <string name="settings_clustertune_app_empty">No apps have their own settings yet.</string>
+    <string name="settings_clustertune_app_add">Add an app</string>
+    <string name="settings_clustertune_app_remove">Remove</string>
+    <string name="settings_clustertune_app_type_custom">Custom</string>
+    <string name="settings_clustertune_app_type_autotune">Auto Tune: %1$d FPS</string>
+    <string name="settings_clustertune_app_type_other">Set in ClusterTune</string>
+    <string name="settings_clustertune_app_inactive_autotune">Paused: Auto Tune is off in ClusterTune\'s settings</string>
+    <string name="settings_clustertune_app_inactive">Not in use right now</string>
+    <string name="settings_clustertune_app_picker_title">Pick an app</string>
+    <string name="settings_clustertune_app_search">Search apps</string>
+    <string name="settings_clustertune_app_picker_empty">No apps to show.</string>
+    <string name="settings_clustertune_app_editor_desc">ClusterTune uses this while the app is open.</string>
+    <string name="settings_clustertune_app_choice_profile">Profile</string>
+    <string name="settings_clustertune_app_choice_custom">Custom</string>
+    <string name="settings_clustertune_app_choice_autotune">Auto Tune</string>
+    <string name="settings_clustertune_app_autotune_off">Turn on Auto Tune in ClusterTune\'s settings</string>
+    <string name="settings_clustertune_app_profiles_empty">No profiles yet. Add some in ClusterTune.</string>
+    <string name="settings_clustertune_app_custom_note">Max limits only for now. Minimums and governors keep ClusterTune\'s saved tuning. Limits stop at half of stock.</string>
+    <string name="settings_clustertune_app_custom_unavailable">ClusterTune hasn\'t shared this device\'s steps yet. Try again in a moment.</string>
+    <string name="settings_clustertune_app_cpu">CPU %1$s</string>
+    <string name="settings_clustertune_app_cpu_policy">CPU policy %1$d</string>
+    <string name="settings_clustertune_app_gpu">GPU</string>
+    <string name="settings_clustertune_app_mhz">%1$d MHz</string>
+    <string name="settings_clustertune_app_slider_hint">Left and right move one step.</string>
+    <string name="settings_clustertune_app_fps">Target</string>
+    <string name="settings_clustertune_app_fps_value">%1$d FPS</string>
+    <string name="settings_clustertune_app_fps_desc">From 1 to %1$d FPS, this screen\'s refresh rate.</string>
+    <string name="settings_clustertune_app_save">Save</string>
+    <string name="msg_clustertune_app_saved">Saved for %1$s.</string>
+    <plurals name="msg_clustertune_app_adjusted">
+        <item quantity="one">Saved for %1$s. ClusterTune moved %2$d value to a step it supports: %3$s.</item>
+        <item quantity="other">Saved for %1$s. ClusterTune moved %2$d values to steps it supports: %3$s.</item>
+    </plurals>
+    <string name="msg_clustertune_app_adjusted_item">%1$s to %2$d MHz</string>
+    <string name="msg_clustertune_app_removed">Removed %1$s.</string>
+    <string name="msg_clustertune_app_profile_missing">That profile is gone from ClusterTune. Pick another.</string>
+    <string name="msg_clustertune_app_autotune_off">Turn on Auto Tune in ClusterTune\'s settings first.</string>
+    <string name="msg_clustertune_app_gpu_unsupported">ClusterTune can\'t change the GPU on this device.</string>
+    <string name="msg_clustertune_app_invalid">ClusterTune didn\'t accept those settings.</string>
+    <string name="msg_clustertune_app_failed">ClusterTune couldn\'t save that (%1$s). Try again.</string>
     <string name="settings_replay_location">Save location</string>
     <string name="settings_replay_location_default">TCP Clips</string>
     <string name="settings_replay_location_custom">Choose folder…</string>

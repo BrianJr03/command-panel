@@ -185,6 +185,8 @@ class SettingsRepository(
             launch { clusterTune.ui.collect { main.post { refreshFromSettings() } } }
             // The panel page dims its chips while a profile change is in flight (#97).
             launch { clusterTune.busy.collect { busy -> _uiState.update { it.copy(clusterTuneBusy = busy) } } }
+            // The page's "Keep these limits?" countdown (#98).
+            launch { clusterTune.keep.collect { keep -> _uiState.update { it.copy(clusterTuneKeep = keep) } } }
             // Why a restore on disable didn't happen (#95).
             launch { clusterTune.notices.collect { onToast(str(it)) } }
         }
@@ -249,6 +251,8 @@ class SettingsRepository(
     /** Called by the service on the main thread when the overlay is shown or hidden. */
     fun onOverlayVisibilityChanged(visible: Boolean) {
         if (visible) {
+            // An unconfirmed ClusterTune Apply left over from a process that died is reverted now (#98).
+            clusterTune.onPanelShown()
             registerVolumeReceiver()
             refreshTopVolume()
             refreshBottomVolume()
@@ -354,6 +358,7 @@ class SettingsRepository(
                 clusterTuneSwipe = prefs.getBoolean(jr.brian.commandpannel.ui.settings.ClusterTunePrefs.SWIPE_PAGE, false),
                 clusterTuneInUse = ClusterTuneRepository.TILE_KEY in enabledTileKeys(),
                 clusterTune = clusterTune.ui.value,
+                clusterTuneAllowLower = prefs.getBoolean(ClusterTuneRepository.PREF_ALLOW_LOWER, false),
             )
         }
     }
@@ -722,6 +727,41 @@ class SettingsRepository(
     }
 
     override fun refreshClusterTune() = clusterTune.refresh()
+
+    /** The ClusterTune page's Apply (#98): writes on ClusterTune's own thread, then toasts what needs saying. */
+    override fun applyClusterTuneTuning(json: String) {
+        val status = clusterTune.ui.value.status
+        if (status != ClusterTuneStatus.Ready) {
+            onToast(str(ClusterTuneTile.messageFor(status)))
+            clusterTune.refresh()
+            return
+        }
+        clusterTune.applyTuningFromPanel(json) { outcome ->
+            val text = when (val f = jr.brian.commandpannel.ui.overlay.ClusterTuneTuningModel.feedback(outcome)) {
+                is jr.brian.commandpannel.ui.overlay.CtApplyFeedback.Applied -> f.adjusted.takeIf { it.isNotEmpty() }?.let {
+                    val summary = jr.brian.commandpannel.ui.overlay.ClusterTuneTuningModel.adjustedSummary(
+                        it, str(R.string.unit_ghz), str(R.string.unit_mhz),
+                    )
+                    context.getString(R.string.msg_clustertune_adjusted, summary)
+                }
+                jr.brian.commandpannel.ui.overlay.CtApplyFeedback.Conflict -> str(R.string.msg_clustertune_changed_elsewhere)
+                is jr.brian.commandpannel.ui.overlay.CtApplyFeedback.Failed ->
+                    if (f.status is ClusterTuneStatus.Failed) str(R.string.msg_clustertune_apply_failed)
+                    else str(ClusterTuneTile.messageFor(f.status))
+            }
+            text?.let(onToast)
+        }
+    }
+
+    override fun keepClusterTuneLimits() = clusterTune.keepTuning()
+
+    override fun revertClusterTuneLimits() = clusterTune.revertTuningNow()
+
+    override fun retryClusterTuneRevert() = clusterTune.retryRevert()
+
+    override fun setClusterTuneAllowLower(allow: Boolean) = offMain {
+        prefs.edit().putBoolean(ClusterTuneRepository.PREF_ALLOW_LOWER, allow).apply()
+    }
 
     override fun setTriggerMode(value: Int) = offMain { settings.putInt("trigger_input_mode", value) }
 

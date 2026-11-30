@@ -213,6 +213,7 @@ fun OverlayRoot(
                     ClusterTunePage(
                         state.clusterTune, state.clusterTuneBusy, actions,
                         m.padding(horizontal = 15.dp, vertical = 5.dp), onBack = onBack,
+                        keep = state.clusterTuneKeep, allowLower = state.clusterTuneAllowLower,
                     )
                 }
                 when {

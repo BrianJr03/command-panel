@@ -1,6 +1,7 @@
 package jr.brian.commandpannel.ui.overlay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -33,6 +35,7 @@ import jr.brian.commandpannel.R
 import jr.brian.commandpannel.system.ClusterTuneContract as Ct
 import jr.brian.commandpannel.system.ClusterTuneStatus
 import jr.brian.commandpannel.system.ClusterTuneUi
+import jr.brian.commandpannel.system.CtKeepState
 import jr.brian.commandpannel.ui.components.TccCard
 import jr.brian.commandpannel.ui.components.noRippleClickable
 import jr.brian.commandpannel.ui.components.pressScale
@@ -62,6 +65,8 @@ internal fun ClusterTunePage(
     actions: OverlayActions,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    keep: CtKeepState = CtKeepState.Idle,
+    allowLower: Boolean = false,
 ) {
     val colors = LocalTccColors.current
     TccCard(modifier) {
@@ -75,7 +80,20 @@ internal fun ClusterTunePage(
                 if (onBack != null) PageChip(stringResource(R.string.overlay_clustertune_back), lit = false, onClick = onBack)
             }
             if (ui.status == ClusterTuneStatus.Ready) {
-                ReadyContent(ui, busy, actions)
+                // Everything below the title scrolls (#98): with the nav bar at the bottom the page is shorter than its
+                // content. Vertical drags only, so the outer pager still takes horizontal swipes and the sliders theirs.
+                // `ct_page` logs the scroll area's bounds so scripts know where to swipe to bring a slider into view.
+                // Pinned outside the scroll, so Keep is always in view (#98).
+                ClusterTuneKeepBar(keep, actions)
+                Column(
+                    Modifier.weight(1f).fillMaxWidth()
+                        // Scrolled content stays inside its area instead of drawing over the title.
+                        .clipToBounds()
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                        .debugBounds("ct_page"),
+                ) {
+                    ReadyContent(ui, busy, keep, allowLower, actions)
+                }
             } else {
                 NotReadyContent(ui, actions)
             }
@@ -84,7 +102,13 @@ internal fun ClusterTunePage(
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(ui: ClusterTuneUi, busy: Boolean, actions: OverlayActions) {
+private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(
+    ui: ClusterTuneUi,
+    busy: Boolean,
+    keep: CtKeepState,
+    allowLower: Boolean,
+    actions: OverlayActions,
+) {
     val colors = LocalTccColors.current
     val context = LocalContext.current
     val apps = ui.apps?.assignments
@@ -145,6 +169,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(ui: Clus
             if (ClusterTunePageModel.shouldApply(ui, Ct.PROFILE_STOCK, busy)) actions.applyClusterTuneProfile(Ct.PROFILE_STOCK)
         }
     }
+    // The page's own limits (#98): sliders, Advanced, keep or revert, Apply.
+    Spacer(Modifier.height(8.dp))
+    ClusterTuneTuning(ui, busy, keep, allowLower, sourceText, actions)
 }
 
 @Composable
@@ -162,10 +189,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.NotReadyContent(ui: C
 
 /** A pill-shaped button: accent fill while [lit] (the live profile), the tiles' flat fill otherwise. */
 @Composable
-private fun PageChip(label: String, lit: Boolean, dimmed: Boolean = false, onClick: () -> Unit) {
+internal fun PageChip(
+    label: String,
+    lit: Boolean,
+    dimmed: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val colors = LocalTccColors.current
     Box(
-        Modifier
+        modifier
             .pressScale()
             .alpha(if (dimmed) 0.5f else 1f)
             .clip(RoundedCornerShape(50))
