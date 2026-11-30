@@ -49,6 +49,12 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun appDockIsBackedUp() {
+        val prefs = mapOf(AppDock.PREF_ENABLED to true, AppDock.PREF_APPS to "com.a/.Main,com.b/com.b.Home")
+        assertEquals(prefs, SettingsBackup.decode(SettingsBackup.encode(prefs, "1.0")))
+    }
+
+    @Test
     fun onlyNamesExportWritesAreBackups() {
         assertTrue(SettingsBackup.isBackupName("command-panel-backup-20261121-134500.json"))
         // Planted files in the shared folder: shell metacharacters, spaces, other names, paths.

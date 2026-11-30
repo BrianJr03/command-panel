@@ -34,7 +34,6 @@ import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.system.BdsaDetector
 import jr.brian.commandpannel.system.Prefs
 import jr.brian.commandpannel.system.QuickLaunch
-import jr.brian.commandpannel.system.QuickLaunchAfter
 import jr.brian.commandpannel.system.ScreenModeController
 import jr.brian.commandpannel.system.SettingsRepository
 import jr.brian.commandpannel.system.StockCoexistence
@@ -677,22 +676,15 @@ class AssistantService : Service() {
     private fun stockReplaced(): Boolean = !standby && coexistence.enabled.value
 
     /**
-     * Quick Launch just opened the app: close the panel, keep it, or close it and watch for the app to close (#9).
-     * A new launch always replaces an earlier watch.
+     * Quick Launch (or the app dock, #103) just opened [app]: close the panel, keep it, or close it and watch for the
+     * app to close (#9). A new launch always replaces an earlier watch.
      */
-    private fun onQuickLaunched() {
+    private fun onQuickLaunched(app: android.content.ComponentName) {
         quickLaunchReturn.cancel()
         val display = QuickLaunch.savedDisplay(applicationContext)
-        when (QuickLaunch.savedAfter(applicationContext).effectiveFor(display)) {
-            QuickLaunchAfter.CLOSE -> overlay.hide()
-            QuickLaunchAfter.KEEP_OPEN -> Unit
-            QuickLaunchAfter.REOPEN -> {
-                overlay.hide()
-                QuickLaunch.savedComponent(applicationContext)?.let {
-                    quickLaunchReturn.watch(it.packageName, display.displayId)
-                }
-            }
-        }
+        val plan = QuickLaunch.savedAfter(applicationContext).planFor(display)
+        if (plan.hidePanel) overlay.hide()
+        if (plan.watchReturn) quickLaunchReturn.watch(app.packageName, display.displayId)
     }
 
     /** Re-checks for Better Dual Screen Assistant ([force] skips the detector's short cache) and applies the result. */

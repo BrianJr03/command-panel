@@ -37,6 +37,16 @@ enum class QuickLaunchAfter(val key: String, @StringRes val labelRes: Int) {
     fun effectiveFor(display: QuickLaunchDisplay): QuickLaunchAfter =
         if (this == KEEP_OPEN && display.displayId == PANEL_DISPLAY_ID) CLOSE else this
 
+    /**
+     * What the panel does once an app opened on [display] (Quick Launch or the app dock, #103): hide it, and whether to
+     * watch for that app to close so the panel comes back.
+     */
+    fun planFor(display: QuickLaunchDisplay): AfterLaunchPlan = when (effectiveFor(display)) {
+        CLOSE -> AfterLaunchPlan(hidePanel = true, watchReturn = false)
+        KEEP_OPEN -> AfterLaunchPlan(hidePanel = false, watchReturn = false)
+        REOPEN -> AfterLaunchPlan(hidePanel = true, watchReturn = true)
+    }
+
     companion object {
         /** The Thor display the panel is shown on (the lower screen). */
         const val PANEL_DISPLAY_ID = 4
@@ -44,6 +54,9 @@ enum class QuickLaunchAfter(val key: String, @StringRes val labelRes: Int) {
         fun fromKey(key: String?): QuickLaunchAfter = entries.firstOrNull { it.key == key } ?: CLOSE
     }
 }
+
+/** See [QuickLaunchAfter.planFor]. */
+data class AfterLaunchPlan(val hidePanel: Boolean, val watchReturn: Boolean)
 
 /**
  * Quick Launch (fork feature): persists a chosen launcher app + target display and launches it on that display via
@@ -75,12 +88,12 @@ object QuickLaunch {
         QuickLaunchDisplay.fromId(prefs(context).getInt(KEY_DISPLAY, 0))
 
     /** Current label if the saved app still resolves, else null (uninstalled / disabled). */
-    fun savedLabel(context: Context): String? {
-        val cn = savedComponent(context) ?: return null
-        return runCatching {
-            context.packageManager.getActivityInfo(cn, 0).loadLabel(context.packageManager).toString()
-        }.getOrNull()
-    }
+    fun savedLabel(context: Context): String? = savedComponent(context)?.let { label(context, it) }
+
+    /** [component]'s current label if it still resolves, else null (uninstalled / disabled). Package-manager I/O. */
+    fun label(context: Context, component: ComponentName): String? = runCatching {
+        context.packageManager.getActivityInfo(component, 0).loadLabel(context.packageManager).toString()
+    }.getOrNull()
 
     fun save(context: Context, component: ComponentName, display: QuickLaunchDisplay) {
         prefs(context).edit()
@@ -99,9 +112,17 @@ object QuickLaunch {
         prefs(context).edit().remove(KEY_COMPONENT).apply()
     }
 
+    /** Opens the saved Quick Launch app on its saved screen. */
     fun launch(context: Context): Boolean {
         val cn = savedComponent(context) ?: return false
-        val display = savedDisplay(context)
+        return launch(context, cn)
+    }
+
+    /**
+     * Opens [cn] the way Quick Launch does, on Quick Launch's screen ([display], the saved one by default). The app
+     * dock (#103) uses this too. False when it couldn't start (uninstalled, disabled).
+     */
+    fun launch(context: Context, cn: ComponentName, display: QuickLaunchDisplay = savedDisplay(context)): Boolean {
         return runCatching {
             val intent = Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)

@@ -88,6 +88,11 @@
     <string name="nav_app">App</string>
     <string name="nav_plugin_open">Open %1$s on the bottom screen</string>
 
+    <!-- Overlay: app dock, the nav bar's second page (#103) -->
+    <string name="overlay_dock_missing">Not installed</string>
+    <string name="overlay_dock_open">Open %1$s</string>
+    <string name="msg_dock_app_missing">Couldn\'t open that app. It may have been uninstalled. Pick it again in Panel, Nav Bar.</string>
+
     <!-- Overlay: Mode tab -->
     <string name="mode_dual_screen_display">Dual-screen\ndisplay</string>
     <string name="mode_only_top_screen">Only top\nscreen</string>
@@ -543,6 +548,17 @@
     <string name="settings_nav_note_app">Opens this companion</string>
     <string name="settings_show_app_on_launch">Show app on the Launch button</string>
     <string name="settings_show_app_on_launch_desc">Use the chosen app\'s icon and name on the nav bar instead of the Launch glyph and label.</string>
+    <!-- App dock (#104) -->
+    <string name="settings_dock_header">App dock</string>
+    <string name="settings_dock_switch">Swipe to app dock</string>
+    <string name="settings_dock_switch_desc">Swipe the panel\'s nav bar sideways to open these apps. They open like Quick Launch, on the same screen and with the same after-launch setting.</string>
+    <string name="settings_dock_hint_empty">Add at least one app to see the dock.</string>
+    <string name="settings_dock_empty_slot">Empty slot</string>
+    <string name="settings_dock_not_installed">App not installed</string>
+    <string name="settings_dock_order_desc">Drag an app by its handle, or long-press it, to set its place in the dock. Tap an app to replace it. With a controller: A on the handle to pick up, D-pad to move, A to drop.</string>
+    <string name="settings_dock_picker_title">Pick an app for slot %1$d</string>
+    <string name="settings_dock_search">Search apps</string>
+    <string name="settings_dock_picker_empty">No apps to show.</string>
 
     <!-- Companion: Tiles -->
     <string name="settings_order">Order</string>

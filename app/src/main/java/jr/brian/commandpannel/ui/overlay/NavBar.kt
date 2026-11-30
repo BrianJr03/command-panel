@@ -20,7 +20,19 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.OpenInNew
+import jr.brian.commandpannel.system.AppDock
+import jr.brian.commandpannel.system.DockApp
 import jr.brian.commandpannel.system.NavBarButton
+import jr.brian.commandpannel.ui.theme.LocalTccColors
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
 import jr.brian.commandpannel.ui.components.TccCard
 import jr.brian.commandpannel.ui.components.TccIconButton
 import jr.brian.commandpannel.ui.components.TileIcon
@@ -36,6 +48,9 @@ import jr.brian.commandpannel.ui.components.TileIcon
  * While the buttons fit they're spaced evenly, like stock. When they don't (several plugins, say) the row scrolls
  * sideways by touch instead of squeezing them, with [EDGE_PADDING] at both ends so the first and last aren't cut off.
  * [scrollEnabled] is off in Arrange mode, so dragging the bar always wins over scrolling it.
+ *
+ * With [dockApps] set (the app dock is on, #103) the bar pages sideways to them ([DockPager]); picking one calls
+ * [onDockApp]. With none, the bar is the plain row.
  */
 @Composable
 fun NavBar(
@@ -54,60 +69,145 @@ fun NavBar(
     plugins: List<PanelPluginButton> = emptyList(),
     onPlugin: (key: String) -> Unit = {},
     scrollEnabled: Boolean = true,
+    dockApps: List<DockApp> = emptyList(),
+    onDockApp: (ComponentName) -> Unit = {},
 ) {
-    TccCard(modifier) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val scroll = rememberScrollState()
-            Row(
-                // Padding after the scroll is content padding: it scrolls with the row and keeps the end buttons clear of
-                // the card's edge at rest. The minimum width fills the bar, so buttons that fit spread out as before.
-                modifier = Modifier.fillMaxHeight()
-                    .horizontalScroll(scroll, enabled = scrollEnabled)
-                    .padding(horizontal = EDGE_PADDING, vertical = 5.dp)
-                    .then(
-                        if (constraints.hasBoundedWidth) Modifier.widthIn(min = (maxWidth - EDGE_PADDING * 2).coerceAtLeast(0.dp))
-                        else Modifier
-                    ),
-                horizontalArrangement = NavBarArrangement(minGap = MIN_GAP),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val nav = jr.brian.commandpannel.ui.components.TccTileVariant.NAV_BAR
-                val shown = order.filter { it != NavBarButton.LAUNCH || quickLaunchLabel != null || forceLaunch }
-                val launchModifier = Modifier.onGloballyPositioned { onLaunchPositioned(it.boundsInRoot()) }
-                shown.forEachIndexed { index, button ->
-                    when (button) {
-                        NavBarButton.MODE -> TccIconButton(
-                            "ic_screen_control", stringResource(R.string.navigation_screen_control_text), circleSize = 44.dp, active = activeTab == OverlayTab.MODE,
-                            variant = nav, index = index, onClick = onMode,
+    val row: @Composable () -> Unit = {
+        NavButtonsRow(
+            activeTab, quickLaunchLabel, quickLaunchApp, forceLaunch, onLaunchPositioned, order,
+            onMode, onTask, onLaunch, onSettings, onApp, plugins, onPlugin, scrollEnabled,
+        )
+    }
+    TccCard(modifier.debugBounds("nav_bar")) {
+        // No dock apps (the dock is off, or onboarding): the plain row, exactly as before, with no pager or dots.
+        if (dockApps.isEmpty()) row() else DockPager(dockApps, scrollEnabled, onDockApp, row)
+    }
+}
+
+/**
+ * The app dock (#103): page 0 is the nav row, page 1 the dock. The row's own overflow scroll runs first; once it hits
+ * its edge, the rest of the drag (and the fling) goes to the pager through nested scrolling. Locked while
+ * [scrollEnabled] is off (Arrange mode), which also brings it back to the nav row. Each panel show builds a new
+ * panel, so it always opens on page 0, and turning the dock off drops the pager altogether.
+ */
+@Composable
+private fun DockPager(apps: List<DockApp>, scrollEnabled: Boolean, onDockApp: (ComponentName) -> Unit, row: @Composable () -> Unit) {
+    val colors = LocalTccColors.current
+    val pagerState = rememberPagerState { 2 }
+    LaunchedEffect(scrollEnabled) { if (!scrollEnabled && pagerState.currentPage != 0) pagerState.scrollToPage(0) }
+    Box(Modifier.fillMaxSize()) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            userScrollEnabled = scrollEnabled,
+            verticalAlignment = Alignment.CenterVertically,
+        ) { page ->
+            if (page == 0) row() else DockRow(apps, onDockApp, Modifier.debugBounds("dock_page"))
+        }
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            repeat(2) { i ->
+                Box(
+                    Modifier.padding(horizontal = 3.dp).size(5.dp).clip(CircleShape)
+                        .background(if (i == pagerState.currentPage) colors.accent else colors.secondary)
+                )
+            }
+        }
+    }
+}
+
+/** The dock's apps, spaced like the nav buttons. A missing app shows the stock glyph and a "Not installed" label. */
+@Composable
+private fun DockRow(apps: List<DockApp>, onDockApp: (ComponentName) -> Unit, modifier: Modifier) {
+    val nav = jr.brian.commandpannel.ui.components.TccTileVariant.NAV_BAR
+    val missing = stringResource(R.string.overlay_dock_missing)
+    Row(
+        modifier = modifier.fillMaxSize().padding(horizontal = EDGE_PADDING, vertical = 5.dp),
+        horizontalArrangement = NavBarArrangement(minGap = MIN_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        apps.take(AppDock.MAX).forEachIndexed { index, app ->
+            TccIconButton(
+                icon = TileIcon.App(app.component), label = app.label ?: missing, circleSize = 44.dp,
+                contentDescription = stringResource(R.string.overlay_dock_open, app.label ?: missing),
+                modifier = Modifier.debugBounds("dock_app_$index"),
+                variant = nav, index = index, onClick = { onDockApp(app.component) },
+            )
+        }
+    }
+}
+
+/** The nav buttons in a row that scrolls sideways when they don't fit (see [NavBar]). */
+@Composable
+private fun NavButtonsRow(
+    activeTab: OverlayTab,
+    quickLaunchLabel: String?,
+    quickLaunchApp: ComponentName?,
+    forceLaunch: Boolean,
+    onLaunchPositioned: (Rect) -> Unit,
+    order: List<NavBarButton>,
+    onMode: () -> Unit,
+    onTask: () -> Unit,
+    onLaunch: () -> Unit,
+    onSettings: () -> Unit,
+    onApp: () -> Unit,
+    plugins: List<PanelPluginButton>,
+    onPlugin: (key: String) -> Unit,
+    scrollEnabled: Boolean,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val scroll = rememberScrollState()
+        Row(
+            // Padding after the scroll is content padding: it scrolls with the row and keeps the end buttons clear of
+            // the card's edge at rest. The minimum width fills the bar, so buttons that fit spread out as before.
+            modifier = Modifier.fillMaxHeight()
+                .horizontalScroll(scroll, enabled = scrollEnabled)
+                .padding(horizontal = EDGE_PADDING, vertical = 5.dp)
+                .then(
+                    if (constraints.hasBoundedWidth) Modifier.widthIn(min = (maxWidth - EDGE_PADDING * 2).coerceAtLeast(0.dp))
+                    else Modifier
+                ),
+            horizontalArrangement = NavBarArrangement(minGap = MIN_GAP),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val nav = jr.brian.commandpannel.ui.components.TccTileVariant.NAV_BAR
+            val shown = order.filter { it != NavBarButton.LAUNCH || quickLaunchLabel != null || forceLaunch }
+            val launchModifier = Modifier.onGloballyPositioned { onLaunchPositioned(it.boundsInRoot()) }
+            shown.forEachIndexed { index, button ->
+                when (button) {
+                    NavBarButton.MODE -> TccIconButton(
+                        "ic_screen_control", stringResource(R.string.navigation_screen_control_text), circleSize = 44.dp, active = activeTab == OverlayTab.MODE,
+                        variant = nav, index = index, onClick = onMode,
+                    )
+                    NavBarButton.TASK -> TccIconButton("ic_task_manage", stringResource(R.string.navigation_task_manage_text), circleSize = 44.dp, variant = nav, index = index, onClick = onTask)
+                    NavBarButton.LAUNCH -> if (quickLaunchApp != null) {
+                        TccIconButton(
+                            // Default inset, like the other buttons: the app icon gets the same box, so it matches their size
+                            // and its label lines up with theirs.
+                            icon = TileIcon.App(quickLaunchApp), label = quickLaunchLabel ?: stringResource(R.string.nav_launch), circleSize = 44.dp,
+                            modifier = launchModifier, variant = nav, index = index, onClick = onLaunch,
                         )
-                        NavBarButton.TASK -> TccIconButton("ic_task_manage", stringResource(R.string.navigation_task_manage_text), circleSize = 44.dp, variant = nav, index = index, onClick = onTask)
-                        NavBarButton.LAUNCH -> if (quickLaunchApp != null) {
-                            TccIconButton(
-                                // Default inset, like the other buttons: the app icon gets the same box, so it matches their size
-                                // and its label lines up with theirs.
-                                icon = TileIcon.App(quickLaunchApp), label = quickLaunchLabel ?: stringResource(R.string.nav_launch), circleSize = 44.dp,
-                                modifier = launchModifier, variant = nav, index = index, onClick = onLaunch,
-                            )
-                        } else {
-                            TccIconButton("ic_app_manage", stringResource(R.string.nav_launch), circleSize = 44.dp, modifier = launchModifier, variant = nav, index = index, onClick = onLaunch)
-                        }
-                        NavBarButton.SETTINGS -> TccIconButton(
-                            "ic_system_set", stringResource(R.string.navigation_system_set_text), circleSize = 44.dp, active = activeTab == OverlayTab.SETTINGS,
-                            variant = nav, index = index, onClick = onSettings,
-                        )
-                        NavBarButton.APP -> TccIconButton(
-                            icon = TileIcon.Vector(Icons.Filled.OpenInNew),
-                            label = stringResource(R.string.nav_app), circleSize = 44.dp, variant = nav, index = index, onClick = onApp,
-                        )
+                    } else {
+                        TccIconButton("ic_app_manage", stringResource(R.string.nav_launch), circleSize = 44.dp, modifier = launchModifier, variant = nav, index = index, onClick = onLaunch)
                     }
-                }
-                plugins.forEachIndexed { i, plugin ->
-                    TccIconButton(
-                        icon = TileIcon.Plugin(plugin.service), label = plugin.label, circleSize = 44.dp,
-                        contentDescription = stringResource(R.string.nav_plugin_open, plugin.label),
-                        variant = nav, index = shown.size + i, onClick = { onPlugin(plugin.key) },
+                    NavBarButton.SETTINGS -> TccIconButton(
+                        "ic_system_set", stringResource(R.string.navigation_system_set_text), circleSize = 44.dp, active = activeTab == OverlayTab.SETTINGS,
+                        variant = nav, index = index, onClick = onSettings,
+                    )
+                    NavBarButton.APP -> TccIconButton(
+                        icon = TileIcon.Vector(Icons.Filled.OpenInNew),
+                        label = stringResource(R.string.nav_app), circleSize = 44.dp, variant = nav, index = index, onClick = onApp,
                     )
                 }
+            }
+            plugins.forEachIndexed { i, plugin ->
+                TccIconButton(
+                    icon = TileIcon.Plugin(plugin.service), label = plugin.label, circleSize = 44.dp,
+                    contentDescription = stringResource(R.string.nav_plugin_open, plugin.label),
+                    variant = nav, index = shown.size + i, onClick = { onPlugin(plugin.key) },
+                )
             }
         }
     }

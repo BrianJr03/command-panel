@@ -6,6 +6,7 @@ import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.Intent
@@ -339,6 +340,8 @@ class SettingsRepository(
                 quickLaunchLabel = QuickLaunch.savedLabel(context),
                 quickLaunchApp = if (prefs.getBoolean("quick_launch_show_app", true)) QuickLaunch.savedComponent(context) else null,
                 navOrder = NavBarButton.ordered(prefs.getString("nav_bar_order", null)),
+                dockEnabled = prefs.getBoolean(AppDock.PREF_ENABLED, false),
+                dockApps = dockApps(),
                 bottomVolume = bottomVolumeFor(it.bottomVolume),
                 dualBrightness = settings.getInt(Keys.DUAL_BRIGHTNESS, 50) / 100f,
                 topBrightness = settings.getInt(Keys.SCREEN_BRIGHTNESS, 128) / 255f,
@@ -886,11 +889,22 @@ class SettingsRepository(
      * Set by the service: what the panel does once Quick Launch opened the app (close, stay, or close and reopen
      * when the app closes; #9). Closes it by default, like Task and the stock panel's own launches.
      */
-    var onQuickLaunched: () -> Unit = { onHideOverlay() }
+    var onQuickLaunched: (ComponentName) -> Unit = { onHideOverlay() }
 
     override fun quickLaunch() {
-        if (QuickLaunch.launch(context)) onQuickLaunched()
+        val app = QuickLaunch.savedComponent(context) ?: return
+        if (QuickLaunch.launch(context, app)) onQuickLaunched(app)
     }
+
+    /** A dock app (#103): opens like Quick Launch, or toasts when the app is gone. */
+    override fun launchDockApp(component: ComponentName) {
+        if (QuickLaunch.launch(context, component)) onQuickLaunched(component)
+        else onToast(str(R.string.msg_dock_app_missing))
+    }
+
+    /** The dock's apps with their current labels (null for one that no longer resolves); cheap, at most [AppDock.MAX]. */
+    private fun dockApps(): List<DockApp> =
+        AppDock.parse(prefs.getString(AppDock.PREF_APPS, null)).map { DockApp(it, QuickLaunch.label(context, it)) }
 
     /** Until this uptime, the status-bar play/pause icon keeps the state it was flipped to on a press. */
     @Volatile private var musicHoldUntil = 0L

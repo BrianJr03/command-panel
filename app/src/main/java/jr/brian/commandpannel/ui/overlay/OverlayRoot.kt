@@ -141,6 +141,7 @@ fun OverlayRoot(
             if (mode == 1 && !state.suppressBottomTip) showBottomTip = true else actions.selectMode(mode)
         }
 
+        val dockOn = jr.brian.commandpannel.system.AppDock.pagerOn(state.dockEnabled, state.dockApps.size, onboarding)
         val navBar: @Composable () -> Unit = {
             ArrangeableCard(OverlayCardId.NAV_BAR, arrange, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 15.dp)) {
                 NavBar(
@@ -160,6 +161,10 @@ fun OverlayRoot(
                     onPlugin = { actions.openPanelPlugin(it) },
                     // In Arrange mode the bar is dragged, never scrolled.
                     scrollEnabled = !arrange.isArranging,
+                    // The app dock (#103): with it off (or no apps, or onboarding) the bar is the plain row. It follows
+                    // the prefs live, so turning it off on the dock page drops back to the nav row.
+                    dockApps = if (dockOn) state.dockApps else emptyList(),
+                    onDockApp = { actions.launchDockApp(it) },
                 )
             }
         }

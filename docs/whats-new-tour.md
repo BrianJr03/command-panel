@@ -10,6 +10,14 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Appearance, System colors from Ambient LED (under Accent from Ambient LED)
   - Spot: RGB_ACCENT
   - Callout: Turn on System colors from Ambient LED and Android's own colors, like quick settings and the Settings app, follow your Ambient LED color too.
+- **App dock in the nav bar** (#103)
+  - Where: panel: swipe the nav bar sideways (turn on Swipe to app dock in Panel, Nav Bar)
+  - Spot: none
+  - Callout: Turn on Swipe to app dock in Panel, Nav Bar and pick up to 5 apps. Then swipe the panel's nav bar sideways and tap an app to open it, just like Quick Launch.
+- **App dock setup** (#104)
+  - Where: Panel > Nav Bar, App dock card
+  - Spot: new: APP_DOCK_CARD
+  - Callout: Turn on Swipe to app dock and pick up to 5 apps. Swipe the panel's nav bar sideways to open them, just like Quick Launch.
 - **ClusterTune limits on the panel page** (#98)
   - Where: panel: the ClusterTune page, under the profiles
   - Spot: none
