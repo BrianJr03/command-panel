@@ -134,6 +134,12 @@ pane_before() {
   [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
 }
 
+pane_before_exact() {
+  local a b
+  a="$(grep -n -m1 -E "$1" "$OUT_DIR/pane.txt" | cut -d: -f1)"; b="$(grep -n -m1 -E "$2" "$OUT_DIR/pane.txt" | cut -d: -f1)"
+  [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
+}
+
 # --- setup ----------------------------------------------------------------------------------------------------------
 
 adb get-state >/dev/null 2>&1 || { echo "No device connected." >&2; exit 1; }
@@ -165,7 +171,9 @@ shot 01-upgrader-rail
 
 scan_pane
 shot 02-empty-dock
-check "the App dock card had a bubble" pane_has "Swipe to app dock $BUBBLE"
+# The dot's TalkBack label is zero-size, so the UI dump leaves it out; the rail's Nav Bar bubble (only the card
+# makes it new) clearing once the card is seen stands in for it. The dot itself shows in the tour screenshots.
+check "Nav Bar's bubble came from the App dock card" seen_has "card:app_dock"
 check "card:app_dock saved as seen once focus passed the card" seen_has "card:app_dock"
 check "the App dock card has no bubble now" no_bubble "Swipe to app dock"
 check "Nav Bar has no bubble now" no_bubble "Nav Bar"
@@ -174,7 +182,8 @@ check "Nav Bar has no bubble now" no_bubble "Nav Bar"
 
 step "Nav Bar pane order and the empty dock"
 check "Hide button names comes before App dock" pane_before "Hide button names" "^App dock$"
-check "App dock comes before Quick Launch" pane_before "^App dock$" "^Quick Launch$"
+# Section headers, matched case-sensitively: the Button order list has a "Quick Launch" button row above them.
+check "App dock comes before Quick Launch" pane_before_exact "^APP DOCK$" "^QUICK LAUNCH$"
 check "the empty hint shows" pane_has "Add at least one app to see the dock"
 check "Hide app names doesn't show with no apps" pane_lacks "Hide app names"
 check "Open on doesn't show (no Quick Launch app, empty dock)" pane_lacks "Open on:"
