@@ -11,7 +11,7 @@
   <p>The bottom-screen control panel, rebuilt as a normal app you can install yourself. It handles the essentials (screen modes, brightness, volume, quick-setting tiles, and live hardware telemetry), then goes well past the original with themes, custom and animated backgrounds, a <b>Theme Studio</b> for building your own, a companion app, and more.</p>
 </div>
 
-https://github.com/user-attachments/assets/fe6379b3-bcc7-4a41-be42-1eb2219ed595
+https://github.com/user-attachments/assets/fb2091b7-dc92-4c67-8b5d-bffaa5088878
 
 <p align="center"><sub>Music: “Careless Way” by Pecan Pie on <a href="https://uppbeat.io/c/pecan-pie">Uppbeat</a></sub></p>
 
