@@ -38,6 +38,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: panel: the ClusterTune page, any control while it's locked
   - Spot: none
   - Callout: Tap a profile or slider on the panel's ClusterTune page while it's locked and it tells you to tap the padlock, which gives a little bounce.
+- **Get ClusterTune first** (#113)
+  - Where: Extras > ClusterTune, top card (and panel: the ClusterTune page when it isn't ready)
+  - Spot: CLUSTERTUNE_SECTION
+  - Callout: Don't have ClusterTune yet? Extras, ClusterTune now says so and offers Get ClusterTune before you turn on its tile. If the panel's ClusterTune page isn't ready, tap Open companion to set it up.
 - **ClusterTune limits on the panel page** (#98)
   - Where: panel: the ClusterTune page, under the profiles
   - Spot: none

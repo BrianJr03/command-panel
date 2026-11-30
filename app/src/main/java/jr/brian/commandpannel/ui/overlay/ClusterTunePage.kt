@@ -66,6 +66,7 @@ import jr.brian.commandpannel.ui.components.TccCard
 import jr.brian.commandpannel.ui.components.noRippleClickable
 import jr.brian.commandpannel.ui.components.pressScale
 import jr.brian.commandpannel.ui.settings.ClusterTuneSourceState
+import jr.brian.commandpannel.ui.settings.SettingsCategory
 import jr.brian.commandpannel.ui.settings.clusterTuneStatusText
 import jr.brian.commandpannel.ui.theme.LocalTccColors
 import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
@@ -304,9 +305,21 @@ private fun androidx.compose.foundation.layout.ColumnScope.NotReadyContent(ui: C
     val status = ClusterTuneSourceState.from(ui).status
     Spacer(Modifier.weight(1f))
     Text(clusterTuneStatusText(status), color = colors.primary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-    if (ui.status != ClusterTuneStatus.Unknown) {
+    if (ClusterTunePageModel.showSetup(ui.status)) {
+        // The companion's ClusterTune section has the way out of each state (#113): Get ClusterTune, allow access,
+        // Reconnect. The panel window is touch only, so it points there.
+        Text(
+            stringResource(R.string.overlay_clustertune_setup_hint),
+            color = colors.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+        )
         Spacer(Modifier.height(10.dp))
-        PageChip(stringResource(R.string.settings_clustertune_retry), lit = false) { actions.refreshClusterTune() }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PageChip(
+                stringResource(R.string.overlay_clustertune_open_companion), lit = false,
+                modifier = Modifier.debugBounds("ct_open_companion"),
+            ) { actions.launchCompanion(SettingsCategory.CLUSTERTUNE.key) }
+            PageChip(stringResource(R.string.settings_clustertune_retry), lit = false) { actions.refreshClusterTune() }
+        }
     }
     Spacer(Modifier.weight(1f))
 }

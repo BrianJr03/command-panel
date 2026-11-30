@@ -164,7 +164,26 @@ data class ClusterTuneSectionUi(
     val swipePage: Boolean = false,
     /** The last action's outcome (an app that wouldn't open, the last cycle profile), or null. */
     val message: String? = null,
+    /** Whether ClusterTune's API provider is on the device, from the package manager (no call to ClusterTune, #113). */
+    val installed: Boolean = true,
 )
+
+/**
+ * The status the section's line shows (#113), or null for none. Pure, so it is unit-tested.
+ *
+ * With the tile on, whatever ClusterTune says, except that while it's still being asked (or not answering) and isn't
+ * on the device at all, "isn't installed" shows at once. With the tile off the repository stays idle, so no access
+ * prompt comes up before the switch: only "isn't installed", from the package manager, so people learn how to get
+ * ClusterTune before turning on a tile for it.
+ */
+object ClusterTuneSetupStatus {
+    fun shown(tileOn: Boolean, status: ClusterTuneSectionStatus, installed: Boolean): ClusterTuneSectionStatus? = when {
+        !installed && (!tileOn || status == ClusterTuneSectionStatus.Checking || status == ClusterTuneSectionStatus.NotAnswering) ->
+            ClusterTuneSectionStatus.NotInstalled
+        tileOn -> status
+        else -> null
+    }
+}
 
 /**
  * The section's state and actions, owned by [SettingsViewModel]. The main switch itself goes through
@@ -180,13 +199,19 @@ class ClusterTuneSectionModel(
 ) {
     private val local = MutableStateFlow(readLocal())
 
-    private data class Local(val cycleCsv: String?, val swipePage: Boolean, val message: String?)
+    private data class Local(val cycleCsv: String?, val swipePage: Boolean, val message: String?, val installed: Boolean)
 
     private fun readLocal() = Local(
         prefs.getString(ClusterTunePrefs.CYCLE, null),
         prefs.getBoolean(ClusterTunePrefs.SWIPE_PAGE, false),
         null,
+        isInstalled(),
     )
+
+    init {
+        // Installing ClusterTune happens outside the companion: look again whenever it comes back to the front.
+        scope.launch { CompanionPresence.resumed.filter { it }.collect { checkInstalled() } }
+    }
 
     val state: StateFlow<ClusterTuneSectionUi> = combine(source.state, local) { s, l ->
         ClusterTuneSectionUi(
@@ -195,8 +220,22 @@ class ClusterTuneSectionModel(
             cycle = ClusterTuneCycle.read(l.cycleCsv, s.profiles),
             swipePage = l.swipePage,
             message = l.message,
+            installed = l.installed,
         )
     }.stateIn(scope, SharingStarted.Eagerly, ClusterTuneSectionUi())
+
+    /**
+     * Looks for ClusterTune's API provider on the device (#113). Only the package manager: unlike [refresh], it never
+     * calls ClusterTune, so no access prompt comes up while the tile is off.
+     */
+    fun checkInstalled() {
+        val now = isInstalled()
+        if (now != local.value.installed) local.value = local.value.copy(installed = now)
+    }
+
+    private fun isInstalled(): Boolean = runCatching {
+        context.packageManager.resolveContentProvider(ClusterTuneContract.AUTHORITY, 0) != null
+    }.getOrDefault(true)
 
     /** Asks ClusterTune again (the switch turning on, the section opening, Check again). */
     fun refresh() = source.refresh()

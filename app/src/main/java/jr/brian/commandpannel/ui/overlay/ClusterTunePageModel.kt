@@ -84,6 +84,13 @@ object ClusterTunePageModel {
         }
     }
 
+    /**
+     * Whether the not-ready page points to the companion (#113), with Open companion and Check again: once ClusterTune
+     * has answered with something other than ready. Not while it's still being asked.
+     */
+    fun showSetup(status: ClusterTuneStatus): Boolean =
+        status != ClusterTuneStatus.Unknown && status != ClusterTuneStatus.Ready
+
     /** The live profile's name, or null for custom values (no profile; shown as Custom, like the tile). */
     fun liveProfileName(ui: ClusterTuneUi): String? = ui.state?.profile?.name
 

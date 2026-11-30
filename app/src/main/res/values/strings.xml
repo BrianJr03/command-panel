@@ -64,6 +64,8 @@
     <string name="overlay_clustertune_lock">Lock ClusterTune controls</string>
     <string name="overlay_clustertune_unlock">Unlock ClusterTune controls</string>
     <string name="overlay_clustertune_lock_hint">Tap the padlock to make changes</string>
+    <string name="overlay_clustertune_setup_hint">Set it up in the companion: Extras > ClusterTune</string>
+    <string name="overlay_clustertune_open_companion">Open companion</string>
     <string name="overlay_clustertune_allow_lower">Allow lower limits</string>
     <string name="overlay_clustertune_allow_lower_desc">Lets the max sliders go below about half of stock. Very low limits can make games stutter or freeze.</string>
     <string name="overlay_clustertune_apply">Apply</string>
