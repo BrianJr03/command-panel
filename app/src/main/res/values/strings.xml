@@ -27,6 +27,20 @@
     <!-- Page dots by the clock while "Swipe to ClusterTune" is on (#97). -->
     <string name="overlay_page_dots">Page %1$d of %2$d</string>
 
+    <!-- Overlay: System Shade page, notification list (#119) -->
+    <string name="overlay_shade_notifications">Notifications</string>
+    <string name="overlay_shade_clear_all">Clear all</string>
+    <string name="overlay_shade_dismiss">Dismiss</string>
+    <string name="overlay_shade_contents_hidden">Contents hidden</string>
+    <string name="overlay_shade_empty">No notifications</string>
+    <string name="overlay_shade_access">Command Panel can\'t read notifications yet</string>
+    <string name="overlay_shade_access_hint">Allow notification access in Command Panel: Extras > System Shade</string>
+    <string name="overlay_shade_both_off">Notifications and media are both off. Turn one on in Command Panel: Extras > System Shade</string>
+    <string name="overlay_shade_time_now">now</string>
+    <string name="overlay_shade_time_minutes">%1$dm</string>
+    <string name="overlay_shade_time_hours">%1$dh</string>
+    <string name="overlay_shade_time_days">%1$dd</string>
+
     <!-- Overlay: ClusterTune page (#97) -->
     <string name="overlay_clustertune_title">ClusterTune</string>
     <string name="overlay_clustertune_back">‹ Back</string>

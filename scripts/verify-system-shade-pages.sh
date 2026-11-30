@@ -12,15 +12,16 @@
 # stopped, and puts the whole prefs file back at the end.
 #
 # The page and the nav bar are read from the debug log (OverlayDebug "panel page <PAGE>" and "panel nav shown|hidden").
-# A build without #116 never logs them, and then every check SKIPs. The shade page's content isn't checked here: until
-# it lands the page is an empty placeholder.
+# A build without #116 never logs them, and then every check SKIPs.
 # Checks:
 #   - the panel opens on main with the nav bar shown;
 #   - swipe right: System Shade, nav bar hidden; swipe right again: still System Shade (nothing further left);
 #   - swipe left: main, nav bar shown;
 #   - with the ClusterTune tile on: swipe left from main is ClusterTune, nav bar hidden, and swipe right is main again
 #     (SKIP without the tile: its page needs it);
-#   - left on System Shade, hide and show: the panel opens on System Shade.
+#   - left on System Shade, hide and show: the panel opens on System Shade;
+#   - the notification list (#119, SKIP without notification access): 3 posted test notifications list, X drops one,
+#     Clear all removes the rest. Clear all clears every clearable notification on the device, not only the tests.
 # Needs a person: turning System Shade off in the companion while its page shows (back to main; the unit tests cover the
 # page logic), and how the swipe and the nav bar's slide feel.
 set -uo pipefail
@@ -191,3 +192,75 @@ expect "reopen" SHADE hidden
 swipe left
 expect "after reopen, swipe left" MAIN shown
 hide_panel
+
+# --- the notification list (#119) -----------------------------------------------------------------------------------
+# Posts 3 test notifications (from the shell, so clearable and with nothing to open), opens the System Shade page, taps X
+# on the first row and checks the list drops by one (the count comes from #117's DEBUG_SHADE dump), then taps Clear all
+# and checks the test notifications are gone. Clear all clears every clearable notification on the device, not only the
+# test ones. Rows and buttons are found by their OverlayDebug bounds (shade_row_<i>, shade_dismiss_<i>,
+# shade_clear_all, shade_empty). Needs a person: how the rows look in each look, an app's real icon and color, opening
+# a notification onto the top screen, and private notifications while locked (the unit tests cover the redaction).
+
+step "Notification list"
+TAG_PREFIX="cpshadepage$$"
+shade_op() { broadcast DEBUG_SHADE --es op "$1"; sleep 0.8; }
+# A value from a fresh SystemShade dump line: n (listed notifications) or access.
+shade_dump() {
+  shade_op dump
+  adb logcat -d -s SystemShade:I 2>/dev/null | tr -d '\r' | grep 'dump ' | tail -1 | grep -oE "$1=[A-Za-z0-9_]+" | cut -d= -f2
+}
+test_posted() { sh_dev dumpsys notification --noredact | grep -c "$TAG_PREFIX"; }
+# Bounds "l t r b" of debug node $1 since the last logcat clear (the page logs them each time it's composed).
+node_bounds() {
+  adb logcat -d -v brief -s OverlayDebug:D 2>/dev/null | tr -d '\r' | grep -oE "bounds $1=[0-9-]+,[0-9-]+,[0-9-]+,[0-9-]+" |
+    tail -1 | sed -E 's/.*=//; s/,/ /g'
+}
+# Taps the center of bounds "l t r b" on the bottom display.
+tap_at() {
+  local l t r b
+  read -r l t r b <<< "$1"
+  [ -n "${b:-}" ] || return 1
+  panel_guard
+  sh_dev input -d "$BOTTOM_ID" tap $(( (l + r) / 2 )) $(( (t + b) / 2 )) >/dev/null
+  sleep 1.5
+}
+
+access="$(shade_dump access)"
+if [ "$access" != GRANTED ]; then
+  skip "notification access is ${access:-unknown} for TCP Debug: list not checked (allow it in its System Shade section)"
+else
+  for i in 1 2 3; do
+    sh_dev cmd notification post -t "Shade page test $i" "$TAG_PREFIX-$i" "Posted by verify-system-shade-pages" >/dev/null
+  done
+  check "3 test notifications posted" wait_for 5 '[ "$(test_posted)" -ge 3 ]'
+  open_panel
+  swipe right
+  expect "shade with notifications" SHADE hidden
+  check "first row shown" wait_for 5 '[ -n "$(node_bounds shade_row_0)" ]'
+  check "Clear all shown" wait_for 3 '[ -n "$(node_bounds shade_clear_all)" ]'
+  shot shade_list
+  x0="$(node_bounds shade_dismiss_0)"; clear_all="$(node_bounds shade_clear_all)"
+  before="$(shade_dump n)"
+  echo "  info  listed before dismiss: ${before:-?}"
+  if tap_at "$x0"; then
+    after="$(shade_dump n)"
+    check "X on the first row: ${before:-?} -> ${after:-?}" test "${after:-x}" = "$(( ${before:-0} - 1 ))"
+    shot shade_after_dismiss
+  else
+    fail "no X on the first row"
+  fi
+  # Clear all sits in the header, so it hasn't moved since the first read.
+  if tap_at "$clear_all"; then
+    check "Clear all removed the test notifications" wait_for 5 '[ "$(test_posted)" -eq 0 ]'
+    # The empty state, unless something on the device can't be cleared (ongoing rows stay).
+    left="$(shade_dump n)"
+    if [ "${left:-1}" = 0 ]; then check "the empty state shows" wait_for 5 '[ -n "$(node_bounds shade_empty)" ]'
+    else echo "  info  $left ongoing notification(s) stay listed: no empty state to check"; fi
+    shot shade_after_clear_all
+  else
+    fail "no Clear all button"
+  fi
+  hide_panel
+  # Anything a failed step left behind (DEBUG_SHADE clear cancels every clearable one, like Clear all).
+  [ "$(test_posted)" -eq 0 ] || shade_op clear
+fi

@@ -324,9 +324,9 @@ fun OverlayRoot(
                         locked = ctLocked, onLockedChange = { ctLocked = it },
                     )
                 }
-                // The System Shade page (#116); its content replaces the placeholder.
+                // The System Shade page (#116, #119).
                 val shadePage: @Composable (Modifier) -> Unit = { m ->
-                    SystemShadePagePlaceholder(m.padding(horizontal = 15.dp, vertical = 5.dp))
+                    SystemShadePage(state.shade, actions, m.padding(horizontal = 15.dp, vertical = 5.dp))
                 }
                 when {
                     ctStandalone -> clusterTunePage(Modifier.fillMaxWidth().weight(1f)) { ctStandalone = false }
