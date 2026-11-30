@@ -271,6 +271,7 @@ class AssistantService : Service() {
             onBrightnessRestored = { repository.refresh() },
         )
         repository.onHideOverlay = { overlay.hide() }
+        repository.onToast = { toast.show(it) }
         coexistence = StockCoexistence(applicationContext, privileged, scope)
         tapWaker = ExternalDisplayTapWaker(applicationContext, privileged, scope)
         replay = jr.brian.commandpannel.system.ReplayBufferController(applicationContext, privileged)

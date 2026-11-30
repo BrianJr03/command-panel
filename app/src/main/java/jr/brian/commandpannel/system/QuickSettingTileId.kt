@@ -67,7 +67,9 @@ enum class QuickSettingTileId(
     /** Opens ThorKBM: a plugin swap, its app, or the companion's Keyboard section ([KeyboardTile]). */
     KEYBOARD("keyboard", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.Keyboard), TileInteraction.ACTION),
     /** Shows or hides the look's background image ([BackgroundImageTile], #58); grayed out when the look has none. */
-    BACKGROUND_IMAGE("background_image", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.Wallpaper), TileInteraction.TOGGLE);
+    BACKGROUND_IMAGE("background_image", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.Wallpaper), TileInteraction.TOGGLE),
+    /** Cycles ClusterTune profiles (#96); the panel shows the live profile's icon and name ([ClusterTuneTile]). */
+    CLUSTER_TUNE("cluster_tune", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.Tune), TileInteraction.TOGGLE);
 
     /** Display name for the companion app's enable/disable list. */
     @get:StringRes
@@ -98,6 +100,7 @@ enum class QuickSettingTileId(
         STICK_LED -> R.string.text_joystick_lights
         KEYBOARD -> R.string.virtual_keyboard_text
         BACKGROUND_IMAGE -> R.string.tile_name_background_image
+        CLUSTER_TUNE -> R.string.tile_clustertune_name
     }
 
     companion object {

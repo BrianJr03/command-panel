@@ -54,6 +54,13 @@ class SettingsRepository(
     private val prefs = Prefs.of(context)
     private val screenshotter = Screenshotter(context, privileged)
 
+    /** ClusterTune's API (#94), on its own thread: never on [rootWrites], since a call can wait on an access prompt. */
+    val clusterTune = ClusterTuneRepository.get(context)
+    private var clusterTuneJob: Job? = null
+
+    /** Set by the service: shows a toast on the top screen (the ClusterTune tile's errors). */
+    var onToast: (String) -> Unit = {}
+
     /** Set by the service so screenshot/launch actions can dismiss the overlay first. */
     var onHideOverlay: () -> Unit = {}
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -172,12 +179,21 @@ class SettingsRepository(
                 }
             }
         }
+        clusterTune.start()
+        // The ClusterTune tile's label and icon follow the live profile.
+        clusterTuneJob = scope.launch {
+            launch { clusterTune.ui.collect { main.post { refreshFromSettings() } } }
+            // Why a restore on disable didn't happen (#95).
+            launch { clusterTune.notices.collect { onToast(str(it)) } }
+        }
         syncPollers()
     }
 
     fun stop() {
         context.contentResolver.unregisterContentObserver(observer)
         prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+        clusterTuneJob?.cancel(); clusterTuneJob = null
+        clusterTune.stop()
         this.scope = null
         syncPollers()
         main.removeCallbacks(bottomFlush)
@@ -190,6 +206,7 @@ class SettingsRepository(
     fun setScreenInteractive(on: Boolean) {
         if (screenInteractive == on) return
         screenInteractive = on
+        clusterTune.setScreenInteractive(on)
         syncPollers()
     }
 
@@ -390,6 +407,7 @@ class SettingsRepository(
         val style = settings.getInt(Keys.CONTROLLER_STYLE, 1)
         val theme = settings.getInt(Keys.THEME_MODE, 4)
         val light = SystemSettings.StickLight.isOn(settings.getString(Keys.JOYSTICK_LIGHT))
+        val clusterTuneUi = clusterTune.ui.value
         return enabledTileKeys().mapNotNull { key ->
             val id = QuickSettingTileId.fromKey(key) ?: return@mapNotNull null
             // Focus Lock is hidden outside dual mode, like stock.
@@ -422,6 +440,21 @@ class SettingsRepository(
                 QuickSettingTileId.KEYBOARD -> str(R.string.virtual_keyboard_text) to false
                 QuickSettingTileId.BACKGROUND_IMAGE ->
                     str(R.string.tile_background_image) to BackgroundImageTile.active(background, prefs.getBoolean(BackgroundImageTile.PREF, true))
+                QuickSettingTileId.CLUSTER_TUNE -> {
+                    val title = when (val t = ClusterTuneTile.title(clusterTuneUi)) {
+                        is CtTileTitle.Name -> t.name
+                        is CtTileTitle.Res -> str(t.id)
+                    }
+                    title to ClusterTuneTile.active(clusterTuneUi)
+                }
+            }
+            if (id == QuickSettingTileId.CLUSTER_TUNE) {
+                // Grayed out until ClusterTune is ready, but still pressable so a tap can say why.
+                val ready = clusterTuneUi.status == ClusterTuneStatus.Ready
+                return@mapNotNull QuickTile(
+                    key, ClusterTuneTile.icon(ClusterTuneTile.kindFor(clusterTuneUi)), title, active,
+                    unavailable = !ready, pressWhenUnavailable = true,
+                )
             }
             val unavailable = id == QuickSettingTileId.BACKGROUND_IMAGE && !BackgroundImageTile.available(background)
             QuickTile(key, id.icon, title, active, unavailable)
@@ -627,6 +660,7 @@ class SettingsRepository(
             "background_image" -> if (BackgroundImageTile.available(BackgroundSetting.read(prefs))) {
                 prefs.edit().putBoolean(BackgroundImageTile.PREF, !prefs.getBoolean(BackgroundImageTile.PREF, true)).apply()
             }
+            "cluster_tune" -> clusterTuneTap()
             "replay_buffer" -> {
                 val enable = !prefs.getBoolean("replay_enabled", false)
                 prefs.edit().putBoolean("replay_enabled", enable).apply()
@@ -640,6 +674,28 @@ class SettingsRepository(
             // replay_studio → AssistantService (opens the companion)
         }
         refreshFromSettings()
+    }
+
+    /**
+     * ClusterTune tile (#96): applies the next profile in the cycle, on ClusterTune's own thread. Not ready: says why
+     * and reads again (the user may have just allowed access). A tap while the last one is in flight is ignored.
+     */
+    private fun clusterTuneTap() {
+        val status = clusterTune.ui.value.status
+        if (status != ClusterTuneStatus.Ready) {
+            onToast(str(ClusterTuneTile.messageFor(status)))
+            clusterTune.refresh()
+            return
+        }
+        clusterTune.cycleNext { outcome ->
+            val message = when (outcome) {
+                null -> R.string.msg_clustertune_nothing_to_cycle
+                is CtWriteOutcome.Done -> return@cycleNext
+                CtWriteOutcome.Conflict -> R.string.msg_clustertune_conflict
+                is CtWriteOutcome.Error -> ClusterTuneTile.messageFor(outcome.status)
+            }
+            onToast(str(message))
+        }
     }
 
     override fun setTriggerMode(value: Int) = offMain { settings.putInt("trigger_input_mode", value) }

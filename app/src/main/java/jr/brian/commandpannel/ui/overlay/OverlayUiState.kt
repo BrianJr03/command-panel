@@ -92,6 +92,8 @@ data class QuickTile(
     val active: Boolean = false,
     /** Grayed out and does nothing when pressed (the Background image tile on a look without an image). */
     val unavailable: Boolean = false,
+    /** Grayed out but still pressable, so the press can explain why (the ClusterTune tile, #96). */
+    val pressWhenUnavailable: Boolean = false,
 ) {
     companion object {
         private fun stock(name: String) = jr.brian.commandpannel.ui.components.TileIcon.Stock(name)

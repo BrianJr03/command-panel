@@ -142,13 +142,13 @@ internal fun QuickTilesPanel(state: OverlayUiState, onTile: (String) -> Unit, mo
                                 icon = tile.icon,
                                 label = tile.title,
                                 circleSize = circleSize,
-                                // An unavailable tile is grayed out and ignores presses.
+                                // An unavailable tile is grayed out and ignores presses, unless it explains itself.
                                 modifier = if (tile.unavailable) Modifier.alpha(UNAVAILABLE_ALPHA) else Modifier,
                                 active = tile.active,
                                 labelSize = labelSize,
                                 showLabel = !state.hideTileLabels,
                                 pressAnimation = true,
-                                onClick = if (tile.unavailable) null else { { onTile(tile.id) } },
+                                onClick = if (tile.unavailable && !tile.pressWhenUnavailable) null else { { onTile(tile.id) } },
                             )
                         }
                     }
