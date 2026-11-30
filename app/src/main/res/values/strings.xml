@@ -243,6 +243,8 @@
     <string name="settings_cat_keyboard_desc">Get ThorKBM, the keyboard and mouse app for the Thor</string>
     <string name="settings_cat_clustertune">ClusterTune</string>
     <string name="settings_cat_clustertune_desc">Switch ClusterTune\'s CPU and GPU profiles from the panel</string>
+    <string name="settings_cat_system_shade">System Shade</string>
+    <string name="settings_cat_system_shade_desc">Notifications and media on a panel page</string>
     <string name="settings_rail_move">Move %1$s</string>
     <string name="settings_group_panel">Panel</string>
     <string name="settings_group_look">Look</string>
@@ -404,6 +406,25 @@
     <string name="settings_clustertune_app_fps_value">%1$d FPS</string>
     <string name="settings_clustertune_app_fps_desc">From 1 to %1$d FPS, this screen\'s refresh rate.</string>
     <string name="settings_clustertune_app_save">Save</string>
+
+    <!-- Companion: System Shade (#118) -->
+    <string name="settings_system_shade_title">System Shade</string>
+    <string name="settings_system_shade_desc">A page in the panel with your notifications and what\'s playing. Swipe right from the main page to open it.</string>
+    <string name="settings_system_shade_switch_title">System Shade</string>
+    <string name="settings_system_shade_switch_desc">Adds the page to the panel. Off removes it, and Command Panel stops reading notifications and media.</string>
+    <string name="settings_system_shade_notifications_title">Notifications</string>
+    <string name="settings_system_shade_notifications_desc">Show your notifications on the page.</string>
+    <string name="settings_system_shade_media_title">Media</string>
+    <string name="settings_system_shade_media_desc">Show a card for what\'s playing, with play, pause and skip.</string>
+    <string name="settings_system_shade_off_note">Turn on System Shade to pick what the page shows.</string>
+    <string name="settings_system_shade_access_header">Notification access</string>
+    <string name="settings_system_shade_access_desc">Command Panel needs notification access to show notifications and media. It only reads them to show them in the panel.</string>
+    <string name="settings_system_shade_access_checking">Checking access…</string>
+    <string name="settings_system_shade_access_granted">Access allowed</string>
+    <string name="settings_system_shade_access_missing">Access not allowed yet</string>
+    <string name="settings_system_shade_grant_root">Allow with root</string>
+    <string name="settings_system_shade_granting">Allowing…</string>
+    <string name="settings_system_shade_open_access">Open notification access</string>
     <string name="msg_clustertune_app_saved">Saved for %1$s.</string>
     <plurals name="msg_clustertune_app_adjusted">
         <item quantity="one">Saved for %1$s. ClusterTune moved %2$d value to a step it supports: %3$s.</item>
@@ -1175,6 +1196,8 @@
     <string name="tour_thorkbm_body">Install ThorKBM here once and it keeps itself up to date. After that, the card shows which version you have, and Open starts it.</string>
     <string name="tour_clustertune_body">Use ClusterTune from the panel, if you have it: a tile to switch profiles, a page to tune limits, and settings for each game.</string>
     <string name="tour_clustertune_section_body">Turn on the ClusterTune tile and allow Command Panel in ClusterTune, then pick the profiles each tap cycles through. Swipe to ClusterTune adds a panel page for the live profile and limits, and Per-app gives a game its own settings.</string>
+    <string name="tour_system_shade_body">Swipe right from the panel\'s main page to see your notifications and what\'s playing.</string>
+    <string name="tour_system_shade_section_body">Turn on System Shade, allow notification access, then pick whether the page shows notifications, media or both.</string>
     <string name="tour_diagnostics_body">Check that the privileged access Command Panel relies on is working.</string>
     <string name="tour_privileged_body">Checks hidden-API access, the root shell and the root helper. If a feature isn\'t working, start here.</string>
     <string name="tour_experimental_body">Features still being tested, like In-game FPS. They may change, or not work perfectly yet.</string>
@@ -1233,6 +1256,8 @@
     <string name="tile_clustertune_setup">ClusterTune\nNot Set Up</string>
     <string name="tile_clustertune_unavailable">ClusterTune\nUnavailable</string>
     <string name="msg_clustertune_loading">ClusterTune is still loading. Try again in a moment.</string>
+    <string name="msg_system_shade_grant_failed">Couldn\'t allow access with root. Use Open notification access instead.</string>
+    <string name="msg_system_shade_open_failed">Couldn\'t open the notification access screen</string>
     <string name="msg_clustertune_not_installed">ClusterTune isn\'t installed</string>
     <string name="msg_clustertune_access_pending">Allow Command Panel in ClusterTune\'s notification, then tap again</string>
     <string name="msg_clustertune_access_denied">ClusterTune blocked Command Panel. Allow it under Settings, App access in ClusterTune.</string>

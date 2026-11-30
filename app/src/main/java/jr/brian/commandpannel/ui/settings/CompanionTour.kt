@@ -101,13 +101,15 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     RAIL(false),
     /** The header of the group holding the selected section. */
     RAIL_GROUP(false),
-    RAIL_GENERAL(false), RAIL_NAV_BAR(false), RAIL_TILES(false), RAIL_APPEARANCE(false), RAIL_THEMES(false), RAIL_REPLAY(false), RAIL_KEYBOARD(false), RAIL_CLUSTERTUNE(false), RAIL_DIAGNOSTICS(false), RAIL_EXPERIMENTAL(false),
+    RAIL_GENERAL(false), RAIL_NAV_BAR(false), RAIL_TILES(false), RAIL_APPEARANCE(false), RAIL_THEMES(false), RAIL_REPLAY(false), RAIL_KEYBOARD(false), RAIL_CLUSTERTUNE(false), RAIL_SYSTEM_SHADE(false), RAIL_DIAGNOSTICS(false), RAIL_EXPERIMENTAL(false),
     REPLACE_STOCK, OVERLAY_EXTRAS, SHOW_NEW_DOTS, BACKUP, UPDATES, PREVIEW,
     /** The Replay Studio card that leads Replay, with the "Play on the recorded screen" card under it. */
     REPLAY_STUDIO, REPLAY, SAVE_CLIP,
     THORKBM,
     /** The ClusterTune section's main card (#95). */
     CLUSTERTUNE_SECTION,
+    /** The System Shade section's main card (#118). */
+    SYSTEM_SHADE_SECTION,
     BUTTON_ORDER, QUICK_LAUNCH,
     /** Nav Bar's App dock header and card (#104, #109). */
     APP_DOCK_CARD,
@@ -137,6 +139,7 @@ internal enum class TourSpot(val inPane: Boolean = true) {
             SettingsCategory.REPLAY -> RAIL_REPLAY
             SettingsCategory.KEYBOARD -> RAIL_KEYBOARD
             SettingsCategory.CLUSTERTUNE -> RAIL_CLUSTERTUNE
+            SettingsCategory.SYSTEM_SHADE -> RAIL_SYSTEM_SHADE
             SettingsCategory.DIAGNOSTICS -> RAIL_DIAGNOSTICS
             SettingsCategory.EXPERIMENTAL -> RAIL_EXPERIMENTAL
         }
@@ -172,6 +175,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
     val replay = SettingsCategory.REPLAY
     val keyboard = SettingsCategory.KEYBOARD
     val clusterTune = SettingsCategory.CLUSTERTUNE
+    val systemShade = SettingsCategory.SYSTEM_SHADE
     val diagnostics = SettingsCategory.DIAGNOSTICS
     val experimental = SettingsCategory.EXPERIMENTAL
     listOf(
@@ -230,6 +234,9 @@ internal val TOUR_STEPS: List<TourStep> = run {
 
         sectionIntro(clusterTune, R.string.tour_clustertune_body),
         TourStep(clusterTune, TourSpot.CLUSTERTUNE_SECTION, R.string.settings_clustertune_title, R.string.tour_clustertune_section_body),
+
+        sectionIntro(systemShade, R.string.tour_system_shade_body),
+        TourStep(systemShade, TourSpot.SYSTEM_SHADE_SECTION, R.string.settings_system_shade_title, R.string.tour_system_shade_section_body),
 
         sectionIntro(diagnostics, R.string.tour_diagnostics_body),
         TourStep(diagnostics, TourSpot.PRIVILEGED, R.string.settings_privileged_layer, R.string.tour_privileged_body),

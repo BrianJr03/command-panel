@@ -29,6 +29,7 @@ object SettingsBackup {
         "overlay_look", CustomLookStore.KEY, BackgroundImageTile.PREF, BackgroundImageSetting.KEY_FILE, BackgroundImageSetting.KEY_ANIMATED, BackgroundImageSetting.KEY_ANIMATIONS_ON, BackgroundSetting.KEY_SOURCE, GradientStore.KEY, ThemeSources.KEY, "companion_follow_look", "nav_bar_order", "quick_launch_show_app",
         AppDock.PREF_ENABLED, AppDock.PREF_APPS, AppDock.PREF_HIDE_LABELS, "nav_bar_hide_labels",
         RailLayout.KEY_LEGACY_ORDER, TelemetryMonitor.PREF_TASK_FPS, jr.brian.commandpannel.plugin.PluginNavPrefs.KEY,
+        SystemShadePrefs.ENABLED, SystemShadePrefs.NOTIFICATIONS, SystemShadePrefs.MEDIA,
     ) + RailLayout.KEYS
 
     /** Serializes the exported prefs to JSON. Pure, so it is unit-tested. */

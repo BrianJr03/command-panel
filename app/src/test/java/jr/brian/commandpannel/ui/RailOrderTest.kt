@@ -20,6 +20,7 @@ import jr.brian.commandpannel.ui.settings.SettingsCategory.KEYBOARD
 import jr.brian.commandpannel.ui.settings.SettingsCategory.NAV_BAR
 import jr.brian.commandpannel.ui.settings.SettingsCategory.QUICK_TOGGLES
 import jr.brian.commandpannel.ui.settings.SettingsCategory.REPLAY
+import jr.brian.commandpannel.ui.settings.SettingsCategory.SYSTEM_SHADE
 import jr.brian.commandpannel.ui.settings.SettingsCategory.THEMES
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,14 +33,14 @@ class RailOrderTest {
     fun `nothing saved is the default order, with Replay after Themes and Experimental last`() {
         assertEquals(SettingsCategory.entries, SettingsCategory.ordered(null))
         assertEquals(
-            listOf(GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, REPLAY, KEYBOARD, CLUSTERTUNE, DIAGNOSTICS, EXPERIMENTAL),
+            listOf(GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE, DIAGNOSTICS, EXPERIMENTAL),
             SettingsCategory.ordered(""),
         )
     }
 
     @Test
     fun `a full saved order round-trips`() {
-        val order = listOf(REPLAY, EXPERIMENTAL, KEYBOARD, CLUSTERTUNE, THEMES, GENERAL, DIAGNOSTICS, NAV_BAR, APPEARANCE, QUICK_TOGGLES)
+        val order = listOf(REPLAY, EXPERIMENTAL, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE, THEMES, GENERAL, DIAGNOSTICS, NAV_BAR, APPEARANCE, QUICK_TOGGLES)
         assertEquals(order, SettingsCategory.ordered(order.joinToString(",") { it.key }))
     }
 
@@ -47,7 +48,7 @@ class RailOrderTest {
     fun `a section missing from an older save goes after the one before it by default`() {
         // Saved before Replay existed, with Themes moved to the top.
         assertEquals(
-            listOf(THEMES, REPLAY, KEYBOARD, CLUSTERTUNE, GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, DIAGNOSTICS, EXPERIMENTAL),
+            listOf(THEMES, REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE, GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, DIAGNOSTICS, EXPERIMENTAL),
             SettingsCategory.ordered("themes,general,nav_bar,tiles,appearance,diagnostics"),
         )
     }
@@ -56,7 +57,7 @@ class RailOrderTest {
     fun `Experimental joins an order saved before it existed, right after Diagnostics`() {
         // A v0.8.0-style save with every other section, Diagnostics moved up.
         assertEquals(
-            listOf(GENERAL, DIAGNOSTICS, EXPERIMENTAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, REPLAY, KEYBOARD, CLUSTERTUNE),
+            listOf(GENERAL, DIAGNOSTICS, EXPERIMENTAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE),
             SettingsCategory.ordered("general,diagnostics,nav_bar,tiles,appearance,themes,replay"),
         )
     }
@@ -65,7 +66,7 @@ class RailOrderTest {
     fun `Keyboard joins an order saved before it existed, right after Replay`() {
         // A v0.9.1-style save with Replay moved to the top.
         assertEquals(
-            listOf(REPLAY, KEYBOARD, CLUSTERTUNE, GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, DIAGNOSTICS, EXPERIMENTAL),
+            listOf(REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE, GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, DIAGNOSTICS, EXPERIMENTAL),
             SettingsCategory.ordered("replay,general,nav_bar,tiles,appearance,themes,diagnostics,experimental"),
         )
     }
@@ -74,16 +75,17 @@ class RailOrderTest {
     fun `ClusterTune joins an order saved before it existed, right after Keyboard`() {
         // A v0.15.1-style save with Keyboard moved to the top.
         assertEquals(
-            listOf(KEYBOARD, CLUSTERTUNE, GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, REPLAY, DIAGNOSTICS, EXPERIMENTAL),
+            listOf(KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE, GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, REPLAY, DIAGNOSTICS, EXPERIMENTAL),
             SettingsCategory.ordered("keyboard,general,nav_bar,tiles,appearance,themes,replay,diagnostics,experimental"),
         )
         assertEquals(EXTRAS, RailGroup.of(CLUSTERTUNE))
+        assertEquals(EXTRAS, RailGroup.of(SYSTEM_SHADE))
     }
 
     @Test
     fun `unknown keys and repeats are dropped`() {
         assertEquals(
-            listOf(DIAGNOSTICS, EXPERIMENTAL, GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, REPLAY, KEYBOARD, CLUSTERTUNE),
+            listOf(DIAGNOSTICS, EXPERIMENTAL, GENERAL, NAV_BAR, QUICK_TOGGLES, APPEARANCE, THEMES, REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE),
             SettingsCategory.ordered("diagnostics, bogus,diagnostics,general"),
         )
     }
@@ -115,7 +117,7 @@ class RailOrderTest {
         assertEquals(listOf(ADVANCED, LOOK, PANEL, EXTRAS), l.groups)
         assertEquals(listOf(THEMES, APPEARANCE), l.sectionsOf(LOOK))
         assertEquals(listOf(NAV_BAR, QUICK_TOGGLES), l.sectionsOf(PANEL))
-        assertEquals(listOf(KEYBOARD, CLUSTERTUNE, REPLAY), l.sectionsOf(EXTRAS))
+        assertEquals(listOf(KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE, REPLAY), l.sectionsOf(EXTRAS))
         assertEquals(listOf(DIAGNOSTICS, EXPERIMENTAL), l.sectionsOf(ADVANCED))
         // General's custom spot is dropped: it is pinned on top.
         assertEquals(GENERAL, l.flat.first())
@@ -133,7 +135,7 @@ class RailOrderTest {
     fun `a legacy order saved before Keyboard existed puts it after Replay`() {
         val l = RailLayout.migrate("replay,general,nav_bar,tiles,appearance,themes,diagnostics,experimental")
         assertEquals(listOf(EXTRAS, PANEL, LOOK, ADVANCED), l.groups)
-        assertEquals(listOf(REPLAY, KEYBOARD, CLUSTERTUNE), l.sectionsOf(EXTRAS))
+        assertEquals(listOf(REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE), l.sectionsOf(EXTRAS))
     }
 
     @Test
@@ -152,7 +154,7 @@ class RailOrderTest {
         assertEquals(listOf(EXTRAS, ADVANCED, PANEL, LOOK), back.groups)
         // The flat legacy order is kept in step, so an older build sees the same rail.
         assertEquals(
-            "general,replay,keyboard,clustertune,diagnostics,experimental,nav_bar,tiles,themes,appearance",
+            "general,replay,keyboard,clustertune,system_shade,diagnostics,experimental,nav_bar,tiles,themes,appearance",
             saved.prefs()["rail_order"],
         )
         // A stale legacy order doesn't override a two-level save.
@@ -178,7 +180,7 @@ class RailOrderTest {
     fun `a section added to a group later joins after the one before it by default`() {
         // Saved when Extras held only Replay (before Keyboard).
         val l = layout("rail_group_order" to "advanced,extras,panel,look", "rail_sections_extras" to "replay")
-        assertEquals(listOf(REPLAY, KEYBOARD, CLUSTERTUNE), l.sectionsOf(EXTRAS))
+        assertEquals(listOf(REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE), l.sectionsOf(EXTRAS))
         assertEquals(listOf(ADVANCED, EXTRAS, PANEL, LOOK), l.groups)
     }
 
@@ -217,7 +219,7 @@ class RailOrderTest {
         // Row ids never collide (they key the composables).
         val all = RailLayout.DEFAULT.visibleRows(RailGroup.entries.toSet())
         assertEquals(all.size, all.map { it.id }.distinct().size)
-        assertEquals(14, all.size)
+        assertEquals(15, all.size)
     }
 
     @Test
@@ -272,7 +274,7 @@ class RailOrderTest {
         assertEquals(listOf(ADVANCED, LOOK, PANEL, EXTRAS), after.groups)
         assertEquals(before.sections, after.sections)
         assertEquals(
-            listOf(GENERAL, EXPERIMENTAL, DIAGNOSTICS, THEMES, APPEARANCE, NAV_BAR, QUICK_TOGGLES, REPLAY, KEYBOARD, CLUSTERTUNE),
+            listOf(GENERAL, EXPERIMENTAL, DIAGNOSTICS, THEMES, APPEARANCE, NAV_BAR, QUICK_TOGGLES, REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE),
             after.flat,
         )
     }

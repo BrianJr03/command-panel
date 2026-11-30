@@ -56,6 +56,7 @@ enum class SettingsCategory(val key: String, @StringRes val titleRes: Int) {
     REPLAY("replay", R.string.settings_cat_replay),
     KEYBOARD("keyboard", R.string.virtual_keyboard_text),
     CLUSTERTUNE("clustertune", R.string.settings_cat_clustertune),
+    SYSTEM_SHADE("system_shade", R.string.settings_cat_system_shade),
     DIAGNOSTICS("diagnostics", R.string.settings_cat_diagnostics),
     EXPERIMENTAL("experimental", R.string.settings_cat_experimental);
 
@@ -236,6 +237,15 @@ class SettingsViewModel @Inject constructor(
     /** Extras → ClusterTune (#95), over the ClusterTune repository (#94), held until [onCleared]. */
     private val clusterTuneSource = clusterTuneSource(app, viewModelScope)
     val clusterTune = ClusterTuneSectionModel(app, prefs, viewModelScope, clusterTuneSource, showPanelPage = ::showClusterTunePage)
+
+    /**
+     * Extras → System Shade (#118). Access comes from the system's own check; #117's listener can swap in its own
+     * [SystemShadeAccessSource] here.
+     */
+    val systemShade = SystemShadeSectionModel(
+        prefs, viewModelScope, systemShadeAccessSource(app, privileged),
+        openSystemScreen = { openNotificationAccessScreen(app) },
+    )
 
     /** Extras → ClusterTune → Per-app (#99). */
     val clusterTuneApps = ClusterTuneAppsModel(

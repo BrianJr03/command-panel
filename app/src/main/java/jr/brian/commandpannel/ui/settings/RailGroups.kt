@@ -10,6 +10,7 @@ import jr.brian.commandpannel.ui.settings.SettingsCategory.KEYBOARD
 import jr.brian.commandpannel.ui.settings.SettingsCategory.NAV_BAR
 import jr.brian.commandpannel.ui.settings.SettingsCategory.QUICK_TOGGLES
 import jr.brian.commandpannel.ui.settings.SettingsCategory.REPLAY
+import jr.brian.commandpannel.ui.settings.SettingsCategory.SYSTEM_SHADE
 import jr.brian.commandpannel.ui.settings.SettingsCategory.THEMES
 
 /**
@@ -19,7 +20,7 @@ import jr.brian.commandpannel.ui.settings.SettingsCategory.THEMES
 enum class RailGroup(val key: String, @StringRes val titleRes: Int, val sections: List<SettingsCategory>) {
     PANEL("panel", R.string.settings_group_panel, listOf(NAV_BAR, QUICK_TOGGLES)),
     LOOK("look", R.string.settings_group_look, listOf(APPEARANCE, THEMES)),
-    EXTRAS("extras", R.string.settings_group_extras, listOf(REPLAY, KEYBOARD, CLUSTERTUNE)),
+    EXTRAS("extras", R.string.settings_group_extras, listOf(REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE)),
     ADVANCED("advanced", R.string.settings_group_advanced, listOf(DIAGNOSTICS, EXPERIMENTAL));
 
     /** Pref holding this group's own section order (a CSV of section keys). */
