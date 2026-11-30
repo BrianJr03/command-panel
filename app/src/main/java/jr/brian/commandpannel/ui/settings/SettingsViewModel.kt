@@ -233,6 +233,11 @@ class SettingsViewModel @Inject constructor(
     private val clusterTuneSource = clusterTuneSource(app, viewModelScope)
     val clusterTune = ClusterTuneSectionModel(app, prefs, viewModelScope, clusterTuneSource, showPanelPage = ::showClusterTunePage)
 
+    /** Extras → ClusterTune → Per-app (#99). */
+    val clusterTuneApps = ClusterTuneAppsModel(
+        app, viewModelScope, jr.brian.commandpannel.system.ClusterTuneRepository.get(app),
+    )
+
     private val _state = MutableStateFlow(load())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
@@ -1164,6 +1169,7 @@ class SettingsViewModel @Inject constructor(
         runCatching { app.unregisterReceiver(bdsaPackageReceiver) }
         app.contentResolver.unregisterContentObserver(ledColorObserver)
         prefs.unregisterOnSharedPreferenceChangeListener(onboardingListener)
+        clusterTuneApps.close()
         clusterTuneSource.close()
         super.onCleared()
     }

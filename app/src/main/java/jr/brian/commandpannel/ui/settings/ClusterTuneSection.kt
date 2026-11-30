@@ -13,7 +13,14 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -37,6 +44,52 @@ internal fun ClusterTuneSection(state: SettingsState, vm: SettingsViewModel) {
     val enabled = QuickSettingTileId.CLUSTER_TUNE.key in state.enabledTiles
     // Opening the section with the tile on re-reads ClusterTune, so the status is current.
     LaunchedEffect(enabled) { if (enabled) vm.clusterTune.refresh() }
+
+    // Per-app (#99): app.list is kept fresh only while the section shows it.
+    val apps = vm.clusterTuneApps
+    val appsUi by apps.state.collectAsState()
+    val ready = enabled && ui.status is ClusterTuneSectionStatus.Ready
+    if (ready) {
+        DisposableEffect(Unit) {
+            apps.watch(true)
+            onDispose { apps.watch(false) }
+        }
+    }
+    // Leaving the section (or ClusterTune dropping out) closes the picker and editor.
+    DisposableEffect(Unit) { onDispose { apps.closeSubViews() } }
+    LaunchedEffect(ready) { if (!ready) apps.closeSubViews() }
+    val addFocus = remember { FocusRequester() }
+    val rowFocus = remember { mutableMapOf<String, FocusRequester>() }
+    // Where focus goes once the picker or editor closes: a row's package, or null for Add an app.
+    var returnTo by remember { mutableStateOf<String?>(null) }
+    // A new app's editor returns focus to its row once saved (Add an app until the row shows up).
+    LaunchedEffect(appsUi.editor?.packageName) { appsUi.editor?.let { returnTo = it.packageName } }
+    // A removed row takes its focus with it: move it to Add an app.
+    var removing by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(appsUi.rows, removing) {
+        val pkg = removing ?: return@LaunchedEffect
+        if (appsUi.rows.none { it.packageName == pkg }) {
+            repeat(2) { withFrameNanos { } }
+            runCatching { addFocus.requestFocus() }
+            removing = null
+        }
+    }
+    val subViewOpen = ready && (appsUi.pickerOpen || appsUi.editor != null)
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(subViewOpen) {
+        if (subViewOpen) { wasOpen = true; return@LaunchedEffect }
+        if (!wasOpen) return@LaunchedEffect
+        wasOpen = false
+        repeat(2) { withFrameNanos { } }
+        val row = returnTo?.takeIf { pkg -> appsUi.rows.any { it.packageName == pkg } }?.let { rowFocus[it] }
+        if (row == null || runCatching { row.requestFocus() }.isFailure) runCatching { addFocus.requestFocus() }
+    }
+    if (subViewOpen) {
+        // B / Back closes the picker or editor and stays in the companion (a text field being edited catches it first).
+        BackHandler { if (appsUi.editor != null) apps.closeEditor() else apps.closePicker() }
+        if (appsUi.editor != null) ClusterTuneAppEditor(appsUi, apps) { pkg -> returnTo = null; removing = pkg } else ClusterTuneAppPicker(appsUi, apps)
+        return
+    }
 
     Card(Modifier.tourTarget(TourSpot.CLUSTERTUNE_SECTION)) {
         CardTitle(stringResource(R.string.settings_clustertune_title))
@@ -87,6 +140,17 @@ internal fun ClusterTuneSection(state: SettingsState, vm: SettingsViewModel) {
             Box(Modifier.padding(horizontal = 12.dp)) {
                 AccentButton(stringResource(R.string.settings_clustertune_open_screen), onClick = vm.clusterTune::openScreen)
             }
+        }
+
+        if (ready) {
+            ClusterTuneAppsCard(
+                appsUi, addFocus,
+                rowFocus = { pkg -> rowFocus.getOrPut(pkg) { FocusRequester() } },
+                openClusterTune = vm.clusterTune::openClusterTune,
+                onAdd = { returnTo = null; apps.openPicker() },
+                onEdit = { row -> returnTo = row.packageName; apps.edit(row) },
+                onRemove = { row -> apps.remove(row.packageName, row.label) { removing = row.packageName } },
+            )
         }
     }
 
