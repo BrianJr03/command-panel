@@ -96,6 +96,11 @@ fun OverlayRoot(
                     ClusterTunePageModel.openTarget(ctPagerOn, state.clusterTuneInUse) == ClusterTunePageModel.OpenTarget.STANDALONE,
             )
         }
+        // The ClusterTune card's lock (#107): not saved, and locked again whenever the page is left (main page settled,
+        // or the stand-alone page opened or closed), so it's locked every time the page opens.
+        var ctLocked by remember { mutableStateOf(true) }
+        androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) { if (pagerState.settledPage == 0) ctLocked = true }
+        androidx.compose.runtime.LaunchedEffect(ctStandalone) { ctLocked = true }
         val uiScope = androidx.compose.runtime.rememberCoroutineScope()
         // Turning the pager off (or onboarding starting) drops back to the main page, so turning it on starts there.
         androidx.compose.runtime.LaunchedEffect(ctPagerOn) {
@@ -219,6 +224,7 @@ fun OverlayRoot(
                         state.clusterTune, state.clusterTuneBusy, actions,
                         m.padding(horizontal = 15.dp, vertical = 5.dp), onBack = onBack,
                         keep = state.clusterTuneKeep, allowLower = state.clusterTuneAllowLower,
+                        locked = ctLocked, onLockedChange = { ctLocked = it },
                     )
                 }
                 when {
@@ -228,8 +234,9 @@ fun OverlayRoot(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         // The ClusterTune page exists only while it's on screen.
                         beyondViewportPageCount = 0,
-                        // Arrange mode drags cards; the pager stays put meanwhile.
-                        userScrollEnabled = !arrange.isArranging,
+                        // Arrange mode drags cards; the pager stays put meanwhile. An unlocked ClusterTune card (#107)
+                        // stops swipes too, so a slider drag can never turn the page; the nav tabs still leave it.
+                        userScrollEnabled = ClusterTuneLock.pagerSwipe(ctLocked, arrange.isArranging),
                         verticalAlignment = Alignment.Top,
                     ) { page ->
                         if (page == 0) tabContent(Modifier.fillMaxSize()) else clusterTunePage(Modifier.fillMaxSize(), null)

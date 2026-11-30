@@ -86,11 +86,18 @@ fun DebugDialogRequests(onOpen: (OverlayDialogKind) -> Unit) {
 /** Logs a node's bounds on screen (debug builds), once per change. */
 internal fun Modifier.debugBounds(name: String): Modifier = if (!BuildConfig.DEBUG) this else composed {
     var last by remember { mutableStateOf("") }
-    onGloballyPositioned { c ->
+    val coords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    fun log() {
+        val c = coords[0]?.takeIf { it.isAttached } ?: return
         val b = c.boundsInWindow()
         val text = "${b.left.toInt()},${b.top.toInt()},${b.right.toInt()},${b.bottom.toInt()}"
         if (text != last) { last = text; android.util.Log.d(OverlayDebug.TAG, "bounds $name=$text") }
     }
+    // The panel slides in as a layer, which doesn't re-run onGloballyPositioned: log again once it has settled, or a
+    // node that never relayouts (the ClusterTune lock) keeps its mid-slide bounds.
+    val settled = jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current?.value
+    androidx.compose.runtime.LaunchedEffect(settled) { if (settled == true) log() }
+    onGloballyPositioned { c -> coords[0] = c; log() }
 }
 
 private data class DialogOption(@StringRes val labelRes: Int, val icon: String, val value: Int)

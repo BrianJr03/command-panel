@@ -61,6 +61,8 @@
     <string name="overlay_clustertune_advanced">Advanced</string>
     <string name="overlay_clustertune_advanced_show">Show advanced</string>
     <string name="overlay_clustertune_advanced_hide">Hide advanced</string>
+    <string name="overlay_clustertune_lock">Lock ClusterTune controls</string>
+    <string name="overlay_clustertune_unlock">Unlock ClusterTune controls</string>
     <string name="overlay_clustertune_allow_lower">Allow lower limits</string>
     <string name="overlay_clustertune_allow_lower_desc">Lets the max sliders go below about half of stock. Very low limits can make games stutter or freeze.</string>
     <string name="overlay_clustertune_apply">Apply</string>

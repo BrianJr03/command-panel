@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -67,8 +72,13 @@ internal fun ClusterTunePage(
     onBack: (() -> Unit)? = null,
     keep: CtKeepState = CtKeepState.Idle,
     allowLower: Boolean = false,
+    /** The card's lock (#107), held by the panel (its pager only swipes while locked). Locked on every open. */
+    locked: Boolean = false,
+    onLockedChange: ((Boolean) -> Unit)? = null,
 ) {
     val colors = LocalTccColors.current
+    val ready = ui.status == ClusterTuneStatus.Ready
+    val controls = ClusterTuneLock.controls(locked, keep)
     TccCard(modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -78,8 +88,12 @@ internal fun ClusterTunePage(
                     modifier = Modifier.weight(1f),
                 )
                 if (onBack != null) PageChip(stringResource(R.string.overlay_clustertune_back), lit = false, onClick = onBack)
+                if (ready && onLockedChange != null) {
+                    if (onBack != null) Spacer(Modifier.width(10.dp))
+                    LockButton(locked) { onLockedChange(!locked) }
+                }
             }
-            if (ui.status == ClusterTuneStatus.Ready) {
+            if (ready) {
                 // Everything below the title scrolls (#98): with the nav bar at the bottom the page is shorter than its
                 // content. Vertical drags only, so the outer pager still takes horizontal swipes and the sliders theirs.
                 // `ct_page` logs the scroll area's bounds so scripts know where to swipe to bring a slider into view.
@@ -92,7 +106,7 @@ internal fun ClusterTunePage(
                         .verticalScroll(androidx.compose.foundation.rememberScrollState())
                         .debugBounds("ct_page"),
                 ) {
-                    ReadyContent(ui, busy, keep, allowLower, actions)
+                    ReadyContent(ui, busy, keep, allowLower, actions, controls)
                 }
             } else {
                 NotReadyContent(ui, actions)
@@ -108,6 +122,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(
     keep: CtKeepState,
     allowLower: Boolean,
     actions: OverlayActions,
+    controls: CtPageControls,
 ) {
     val colors = LocalTccColors.current
     val context = LocalContext.current
@@ -161,17 +176,42 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(
     ) {
         strip.forEach { profile ->
             val live = ClusterTunePageModel.isLive(ui, profile.id)
-            PageChip(profile.name, lit = live, dimmed = busy && !live) {
+            PageChip(profile.name, lit = live, dimmed = busy && !live, enabled = controls.profiles) {
                 if (ClusterTunePageModel.shouldApply(ui, profile.id, busy)) actions.applyClusterTuneProfile(profile.id)
             }
         }
-        PageChip(stockLabel, lit = stockLive, dimmed = busy && !stockLive) {
+        PageChip(stockLabel, lit = stockLive, dimmed = busy && !stockLive, enabled = controls.profiles) {
             if (ClusterTunePageModel.shouldApply(ui, Ct.PROFILE_STOCK, busy)) actions.applyClusterTuneProfile(Ct.PROFILE_STOCK)
         }
     }
     // The page's own limits (#98): sliders, Advanced, keep or revert, Apply.
     Spacer(Modifier.height(8.dp))
-    ClusterTuneTuning(ui, busy, keep, allowLower, sourceText, actions)
+    ClusterTuneTuning(ui, busy, keep, allowLower, sourceText, actions, controls)
+}
+
+/**
+ * The card's padlock (#107), top right: Lock while locked, LockOpen while unlocked, in the look's colors. Not in the
+ * scroll, so scripts can always tap `ct_lock`.
+ */
+@Composable
+private fun LockButton(locked: Boolean, onToggle: () -> Unit) {
+    val colors = LocalTccColors.current
+    Box(
+        Modifier.debugBounds("ct_lock")
+            .pressScale()
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(if (locked) colors.fifth else colors.accent)
+            .noRippleClickable(onClick = onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+            contentDescription = stringResource(if (locked) R.string.overlay_clustertune_unlock else R.string.overlay_clustertune_lock),
+            tint = if (locked) colors.primary else Color.White,
+            modifier = Modifier.size(22.dp),
+        )
+    }
 }
 
 @Composable
@@ -194,16 +234,18 @@ internal fun PageChip(
     lit: Boolean,
     dimmed: Boolean = false,
     modifier: Modifier = Modifier,
+    /** False (the card is locked, #107): dimmed, and touches pass through to the page and pager. */
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = LocalTccColors.current
     Box(
         modifier
-            .pressScale()
-            .alpha(if (dimmed) 0.5f else 1f)
+            .then(if (enabled) Modifier.pressScale() else Modifier)
+            .alpha(if (dimmed || !enabled) 0.5f else 1f)
             .clip(RoundedCornerShape(50))
             .background(if (lit) colors.accent else colors.fifth)
-            .noRippleClickable(onClick = onClick)
+            .then(if (enabled) Modifier.noRippleClickable(onClick = onClick) else Modifier)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {

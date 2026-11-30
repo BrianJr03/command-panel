@@ -18,6 +18,14 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Panel > Nav Bar, App dock card
   - Spot: new: APP_DOCK_CARD
   - Callout: Turn on Swipe to app dock and pick up to 5 apps. Swipe the panel's nav bar sideways to open them, just like Quick Launch.
+- **ClusterTune reconnects on its own** (#106)
+  - Where: Extras > ClusterTune
+  - Spot: none
+  - Callout: If ClusterTune ever stops answering, the ClusterTune section now says so and offers Reconnect. The panel page's Advanced settings now open from a collapsed list.
+- **Lock on the ClusterTune page** (#107)
+  - Where: panel: the ClusterTune page, padlock in the top right
+  - Spot: none
+  - Callout: The panel's ClusterTune page opens locked, so swiping between pages never changes a limit. Tap the padlock in its top right corner to unlock it and make changes.
 - **ClusterTune limits on the panel page** (#98)
   - Where: panel: the ClusterTune page, under the profiles
   - Spot: none

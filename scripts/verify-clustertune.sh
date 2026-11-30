@@ -16,7 +16,7 @@
 #             screenshot of the bottom display. It never takes control: hand it over in TCP Debug's General section.
 #           - screen off for 20 s (KEYCODE_SLEEP), with a profile change made meanwhile: the debug app logs no
 #             ClusterTune reads; after KEYCODE_WAKEUP it reads again
-#           - slider and keep-or-revert (#98), debug owner only: starting from Stock, drags the policy 7 max slider
+#           - slider and keep-or-revert (#98), debug owner only: starting from Stock, unlocks the card (ct_lock, #107), drags the policy 7 max slider
 #             left by a third and taps Apply (tuning changes, scaling_max_freq drops, the keep snapshot pref is saved);
 #             without Keep it's back to the start after 12 s and the snapshot is gone; with Keep it stays; dragged fully
 #             left, the applied max is still at least half of stock (skipped while "Allow lower limits" is on). The
@@ -569,6 +569,15 @@ slider_and_revert_checks() {
   if ! wait_for 20 '[ -n "$(bounds_of "ct_cpu${SLIDER_POLICY}_max" "$t")" ]'; then
     fail "no bounds logged for ct_cpu${SLIDER_POLICY}_max (is the debug build from #98 or later?)"; return
   fi
+  # The card opens locked (#107): unlock it so the sliders and Apply take touches. It stays unlocked for the rest of
+  # this step, since the panel stays on the page.
+  if ! wait_for 10 '[ -n "$(bounds_of ct_lock "$t")" ]'; then
+    fail "no bounds logged for ct_lock (is the debug build from #107 or later?)"; return
+  fi
+  # Let the page finish opening first: it locks again as it opens, so an early tap is undone.
+  sleep 1.5; settled ct_lock "$t"
+  tap_node ct_lock "$t" || { fail "couldn't tap ct_lock to unlock the card"; return; }
+  sleep 1
 
   # 1. Apply without Keep: changes, then goes back by itself.
   if drag_and_apply "$t" "$f0" "$f1" "$base_max"; then

@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -75,6 +76,8 @@ internal fun ColumnScope.ClusterTuneTuning(
     allowLower: Boolean,
     sourceText: String?,
     actions: OverlayActions,
+    /** What takes touches (#107): everything but the keep bar is off while the card is locked. */
+    controls: CtPageControls = CtPageControls.ALL,
 ) {
     val colors = LocalTccColors.current
     val device = ui.device
@@ -119,7 +122,7 @@ internal fun ColumnScope.ClusterTuneTuning(
                 title = stringResource(R.string.overlay_clustertune_cpu, M.coresLabel(p)),
                 steps = p.maxKhzSteps, stock = p.stockMaxKhz, value = c.maxKhz, savedValue = savedMax,
                 live = M.liveCpuMax(ui, p.id).takeIf { M.liveOverridden(ui) },
-                allowLower = allowLower, gpu = false, debugName = "ct_cpu${p.id}_max",
+                allowLower = allowLower, gpu = false, debugName = "ct_cpu${p.id}_max", enabled = controls.sliders,
             ) { update(M.setCpuMax(ds, p, it)) }
         }
         device.gpu?.let { g ->
@@ -128,13 +131,13 @@ internal fun ColumnScope.ClusterTuneTuning(
                 title = stringResource(R.string.overlay_clustertune_gpu),
                 steps = g.maxHzSteps, stock = g.stockMaxHz, value = draftGpu.maxHz, savedValue = ds.saved.gpu?.maxHz,
                 live = M.liveGpuMax(ui).takeIf { M.liveOverridden(ui) },
-                allowLower = allowLower, gpu = true, debugName = "ct_gpu_max",
+                allowLower = allowLower, gpu = true, debugName = "ct_gpu_max", enabled = controls.sliders,
             ) { update(M.setGpuMax(ds, device, it)) }
         }
 
         Spacer(Modifier.height(4.dp))
-        AdvancedHeader(open = advanced) { advanced = !advanced }
-        if (advanced) Advanced(ds, device, allowLower, actions, ::update)
+        AdvancedHeader(open = advanced, enabled = controls.advanced) { advanced = !advanced }
+        if (advanced) Advanced(ds, device, allowLower, actions, controls.advanced, ::update)
     }
 
     // At the end of the scrolling content: the warning, then Apply and Reset.
@@ -148,18 +151,23 @@ internal fun ColumnScope.ClusterTuneTuning(
         Text(stringResource(R.string.overlay_clustertune_autotune_confirm), color = colors.primary, fontSize = 13.sp)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PageChip(stringResource(R.string.overlay_clustertune_apply), lit = true, modifier = Modifier.debugBounds("ct_autotune_apply")) {
+            PageChip(
+                stringResource(R.string.overlay_clustertune_apply), lit = true,
+                modifier = Modifier.debugBounds("ct_autotune_apply"), enabled = controls.applyReset,
+            ) {
                 confirmAutoTune = false
                 if (!writing) { actions.applyClusterTuneTuning(json); update(M.submitted(ds)) }
             }
-            PageChip(stringResource(R.string.overlay_clustertune_cancel), lit = false) { confirmAutoTune = false }
+            PageChip(stringResource(R.string.overlay_clustertune_cancel), lit = false, enabled = controls.applyReset) {
+                confirmAutoTune = false
+            }
         }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             val canApply = json != null && !writing
             PageChip(
                 stringResource(R.string.overlay_clustertune_apply), lit = canApply, dimmed = !canApply,
-                modifier = Modifier.debugBounds("ct_apply"),
+                modifier = Modifier.debugBounds("ct_apply"), enabled = controls.applyReset,
             ) {
                 if (json == null || writing) return@PageChip
                 if (ClusterTuneGuard.needsAutoTuneConfirm(ui.state)) confirmAutoTune = true
@@ -167,7 +175,7 @@ internal fun ColumnScope.ClusterTuneTuning(
             }
             PageChip(
                 stringResource(R.string.overlay_clustertune_reset), lit = false, dimmed = !M.isDirty(ds),
-                modifier = Modifier.debugBounds("ct_reset"),
+                modifier = Modifier.debugBounds("ct_reset"), enabled = controls.applyReset,
             ) { update(M.reset(ds)) }
             if (keep is CtKeepState.Applying) {
                 Text(stringResource(R.string.overlay_clustertune_applying), color = colors.secondary, fontSize = 12.sp)
@@ -258,14 +266,15 @@ private fun BarButton(label: String, filled: Boolean, debugName: String, onClick
  * Performance row. Closed every time the page opens (its state is a plain `remember`).
  */
 @Composable
-private fun AdvancedHeader(open: Boolean, onToggle: () -> Unit) {
+private fun AdvancedHeader(open: Boolean, enabled: Boolean, onToggle: () -> Unit) {
     val colors = LocalTccColors.current
     val motion = LocalTccLookSpec.current.traits.animate
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "ctAdvancedChevron")
     Row(
         Modifier.fillMaxWidth().debugBounds("ct_advanced")
+            .alpha(if (enabled) 1f else 0.5f)
             .clip(RoundedCornerShape(12.dp))
-            .noRippleClickable(onClick = onToggle)
+            .then(if (enabled) Modifier.noRippleClickable(onClick = onToggle) else Modifier)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -291,6 +300,7 @@ private fun Advanced(
     device: CtDevice,
     allowLower: Boolean,
     actions: OverlayActions,
+    enabled: Boolean,
     update: (CtDraftState) -> Unit,
 ) {
     val colors = LocalTccColors.current
@@ -298,12 +308,12 @@ private fun Advanced(
     device.cpu.forEach { p ->
         val c = ds.draft.cpu.firstOrNull { it.id == p.id } ?: return@forEach
         Text(stringResource(R.string.overlay_clustertune_cpu, M.coresLabel(p)), color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        MinSlider(p, c.minKhz, c.maxKhz) { update(M.setCpuMin(ds, p, it)) }
+        MinSlider(p, c.minKhz, c.maxKhz, enabled) { update(M.setCpuMin(ds, p, it)) }
         if (p.governors.isNotEmpty()) {
             // powersave and userspace get around the max floor, so they need "Allow lower limits" (unless already saved).
             val savedGov = ds.saved.cpu.firstOrNull { it.id == p.id }?.governor
             val choices = ClusterTuneGuard.governorChoices(p.governors, allowLower, savedGov)
-            GovernorPicker(choices, c.governor, "ct_cpu${p.id}_gov") { update(M.setCpuGovernor(ds, p.id, it)) }
+            GovernorPicker(choices, c.governor, "ct_cpu${p.id}_gov", enabled) { update(M.setCpuGovernor(ds, p.id, it)) }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -312,12 +322,12 @@ private fun Advanced(
     if (gpu != null && draftGpu != null && gpu.governors.isNotEmpty()) {
         Text(stringResource(R.string.overlay_clustertune_gpu), color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         val choices = ClusterTuneGuard.governorChoices(gpu.governors, allowLower, ds.saved.gpu?.governor)
-        GovernorPicker(choices, draftGpu.governor, "ct_gpu_gov") { update(M.setGpuGovernor(ds, it)) }
+        GovernorPicker(choices, draftGpu.governor, "ct_gpu_gov", enabled) { update(M.setGpuGovernor(ds, it)) }
         Spacer(Modifier.height(8.dp))
     }
     PageChip(
         stringResource(R.string.overlay_clustertune_allow_lower), lit = allowLower,
-        modifier = Modifier.debugBounds("ct_allow_lower"),
+        modifier = Modifier.debugBounds("ct_allow_lower"), enabled = enabled,
     ) {
         val next = !allowLower
         // Turning it off pulls any max the user lowered under the floor back up to it.
@@ -342,12 +352,14 @@ private fun MaxSlider(
     allowLower: Boolean,
     gpu: Boolean,
     debugName: String,
+    enabled: Boolean,
     onPick: (Long) -> Unit,
 ) {
     val colors = LocalTccColors.current
     val allowed = remember(steps, stock, allowLower, savedValue) { ClusterTuneFloor.allowedSteps(steps, stock, allowLower, savedValue) }
     if (allowed.isEmpty()) return
     val shown = M.shownMax(value, stock, steps) ?: return
+    Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)) {
     val index = M.nearestIndex(shown, allowed)
     val unit = stringResource(if (gpu) R.string.unit_mhz else R.string.unit_ghz)
     fun fmt(v: Long) = if (gpu) M.mhz(v) else M.ghz(v)
@@ -364,7 +376,7 @@ private fun MaxSlider(
         Text(valueText, color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
     val stockIndex = stock?.let { allowed.indexOf(it) }?.takeIf { it >= 0 }
-    StepSlider(allowed.size, index, stockIndex, debugName) { i -> onPick(allowed[i]) }
+    StepSlider(allowed.size, index, stockIndex, debugName, enabled) { i -> onPick(allowed[i]) }
     if (stock != null) {
         Text(
             stringResource(R.string.overlay_clustertune_stock_marker, fmt(stock), unit),
@@ -372,11 +384,12 @@ private fun MaxSlider(
         )
     }
     Spacer(Modifier.height(6.dp))
+    }
 }
 
 /** A min slider: Stock, then each min step up to the cluster's max. */
 @Composable
-private fun MinSlider(policy: CtCpuPolicy, min: Long?, max: Long?, onPick: (Long?) -> Unit) {
+private fun MinSlider(policy: CtCpuPolicy, min: Long?, max: Long?, enabled: Boolean, onPick: (Long?) -> Unit) {
     val colors = LocalTccColors.current
     val stops = remember(policy, max) { M.minStops(policy, max) }
     val index = if (min == null) 0 else stops.indexOf(min).takeIf { it >= 0 }
@@ -391,7 +404,7 @@ private fun MinSlider(policy: CtCpuPolicy, min: Long?, max: Long?, onPick: (Long
         Text(stringResource(R.string.overlay_clustertune_min), color = colors.secondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
         Text(valueText, color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
-    StepSlider(stops.size, index, stockIndex = 0, debugName = "ct_cpu${policy.id}_min") { i -> onPick(stops[i]) }
+    StepSlider(stops.size, index, stockIndex = 0, debugName = "ct_cpu${policy.id}_min", enabled = enabled) { i -> onPick(stops[i]) }
     if (ClusterTuneGuard.highMin(min, M.shownMax(max, policy.stockMaxKhz, policy.maxKhzSteps))) {
         Text(
             stringResource(R.string.overlay_clustertune_high_min),
@@ -402,7 +415,7 @@ private fun MinSlider(policy: CtCpuPolicy, min: Long?, max: Long?, onPick: (Long
 
 /** "Default" plus the governors ClusterTune offers for this cluster; the draft's is lit. */
 @Composable
-private fun GovernorPicker(governors: List<String>, selected: String?, debugName: String, onPick: (String?) -> Unit) {
+private fun GovernorPicker(governors: List<String>, selected: String?, debugName: String, enabled: Boolean, onPick: (String?) -> Unit) {
     val colors = LocalTccColors.current
     Text(stringResource(R.string.overlay_clustertune_governor), color = colors.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
     FlowRow(
@@ -410,8 +423,8 @@ private fun GovernorPicker(governors: List<String>, selected: String?, debugName
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PageChip(stringResource(R.string.overlay_clustertune_governor_default), lit = selected == null) { onPick(null) }
-        governors.forEach { g -> PageChip(g, lit = selected == g) { onPick(g) } }
+        PageChip(stringResource(R.string.overlay_clustertune_governor_default), lit = selected == null, enabled = enabled) { onPick(null) }
+        governors.forEach { g -> PageChip(g, lit = selected == g, enabled = enabled) { onPick(g) } }
     }
 }
 
@@ -420,27 +433,32 @@ private fun GovernorPicker(governors: List<String>, selected: String?, debugName
  * which keeps every step reachable). A tick marks [stockIndex]. Horizontal drags only, so the page still scrolls.
  */
 @Composable
-private fun StepSlider(count: Int, index: Int, stockIndex: Int?, debugName: String, onIndex: (Int) -> Unit) {
+private fun StepSlider(count: Int, index: Int, stockIndex: Int?, debugName: String, enabled: Boolean, onIndex: (Int) -> Unit) {
     val colors = LocalTccColors.current
     val currentIndex by rememberUpdatedState(index)
     val currentOnIndex by rememberUpdatedState(onIndex)
     val fraction = M.fractionOf(index, count)
     BoxWithConstraints(
         // requiredHeight: a slider never measures to 0, even if its parent runs out of room.
+        // Disabled (the card is locked, #107): no pointer input at all, so a sideways drag turns the pager instead.
         Modifier.fillMaxWidth().requiredHeight(36.dp).debugBounds(debugName)
-            .pointerInput(count) {
-                detectTapGestures { o ->
-                    val i = M.indexAt(o.x / size.width, count)
-                    if (i != currentIndex) currentOnIndex(i)
-                }
-            }
-            .pointerInput(count) {
-                detectHorizontalDragGestures { change, _ ->
-                    change.consume()
-                    val i = M.indexAt(change.position.x / size.width, count)
-                    if (i != currentIndex) currentOnIndex(i)
-                }
-            },
+            .then(
+                if (!enabled) Modifier
+                else Modifier
+                    .pointerInput(count) {
+                        detectTapGestures { o ->
+                            val i = M.indexAt(o.x / size.width, count)
+                            if (i != currentIndex) currentOnIndex(i)
+                        }
+                    }
+                    .pointerInput(count) {
+                        detectHorizontalDragGestures { change, _ ->
+                            change.consume()
+                            val i = M.indexAt(change.position.x / size.width, count)
+                            if (i != currentIndex) currentOnIndex(i)
+                        }
+                    },
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         val thumb = 22.dp

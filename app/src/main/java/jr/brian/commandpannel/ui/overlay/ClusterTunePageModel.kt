@@ -4,6 +4,7 @@ import jr.brian.commandpannel.system.ClusterTuneContract as Ct
 import jr.brian.commandpannel.system.ClusterTuneStatus
 import jr.brian.commandpannel.system.ClusterTuneUi
 import jr.brian.commandpannel.system.CtEffective
+import jr.brian.commandpannel.system.CtKeepState
 import jr.brian.commandpannel.system.CtProfile
 
 /** Who set the live limits, when it isn't the user's own pick: shown after the profile name in the page's header. */
@@ -101,4 +102,44 @@ object ClusterTunePageModel {
     const val SOURCE_APP = "app"
     const val SOURCE_SLEEP = "sleep"
     const val SOURCE_COMBINED = "combined"
+}
+
+/** Which of the ClusterTune page's controls take touches right now (#107). */
+data class CtPageControls(
+    /** The profile chips and Stock. */
+    val profiles: Boolean,
+    /** The max sliders. */
+    val sliders: Boolean,
+    /** The Advanced header and everything under it (min sliders, governors, "Allow lower limits"). */
+    val advanced: Boolean,
+    /** Apply, Reset and the Auto Tune confirm. */
+    val applyReset: Boolean,
+    /** The pinned keep-or-revert bar (Keep, Revert, Retry), whenever it shows. */
+    val keepBar: Boolean,
+) {
+    companion object {
+        val ALL = CtPageControls(profiles = true, sliders = true, advanced = true, applyReset = true, keepBar = true)
+    }
+}
+
+/**
+ * The ClusterTune card's lock (#107). Locked every time the page opens, so a swipe between pages can't change a
+ * limit. Pure, so it is unit-tested.
+ */
+object ClusterTuneLock {
+    /**
+     * Locked: everything is inactive but the keep-or-revert bar, which answers whenever it shows (a countdown is never
+     * stuck behind the lock). Unlocked: everything works.
+     */
+    fun controls(locked: Boolean, keep: CtKeepState): CtPageControls {
+        val all = CtPageControls.ALL.copy(keepBar = keepBarShown(keep))
+        return if (!locked) all
+        else all.copy(profiles = false, sliders = false, advanced = false, applyReset = false)
+    }
+
+    /**
+     * Whether the panel's pager takes swipes: only while the card is locked (unlocked, a slider drag must never turn
+     * the page; the nav tabs still leave it) and not in Arrange mode.
+     */
+    fun pagerSwipe(locked: Boolean, arranging: Boolean): Boolean = locked && !arranging
 }
