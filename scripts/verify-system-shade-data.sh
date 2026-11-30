@@ -42,9 +42,20 @@ shade() { broadcast DEBUG_SHADE --es op "$1"; sleep 0.8; }
 dump_value() {
   adb logcat -d -s SystemShade:I 2>/dev/null | tr -d '\r' | grep 'dump ' | tail -1 | grep -oE "$1=[^ ]*" | cut -d= -f2
 }
-dump_now() { shade dump; dump_value "$1"; }
-reads_logged() { adb logcat -d -s SystemShade:I 2>/dev/null | tr -d '\r' | grep -c 'notifications n=' ; }
-listener_allowed() { sh_dev dumpsys notification | grep -A40 -i 'notification listeners' | grep -q "$LISTENER"; }
+# A fresh dump: waits for a new dump line, so a stale one from before a restart can't answer (right after a start the
+# app may still be registering its debug receiver). The broadcast is sent again each second until one comes.
+dump_count() { adb logcat -d -s SystemShade:I 2>/dev/null | grep -c 'dump '; }
+dump_now() {
+  local c0 i; c0="$(dump_count)"
+  for i in 1 2 3 4 5 6; do
+    shade dump
+    [ "$(dump_count)" -gt "$c0" ] && { dump_value "$1"; return; }
+    sleep 1
+  done
+}
+# Reads only: the debug dump line also says "notifications n=", so it is left out of the count.
+reads_logged() { adb logcat -d -s SystemShade:I 2>/dev/null | tr -d '\r' | grep -v 'dump ' | grep -c 'notifications n=' ; }
+listener_allowed() { sh_dev settings get secure enabled_notification_listeners | tr ':' '\n' | grep -qx "$LISTENER"; }
 listener_live() { sh_dev dumpsys notification | grep -A10 'Live notification listeners' | grep -q "$LISTENER"; }
 # The state of the first session listed in `dumpsys media_session`, as the PlaybackState int.
 session_state() { sh_dev dumpsys media_session | grep -oE 'state=PlaybackState \{state=[0-9]+' | head -1 | grep -oE '[0-9]+$'; }
@@ -54,6 +65,9 @@ set_shade_pref() {
   sleep 1
   sh_dev "run-as $PKG sed -i -e '/name=\"system_shade_enabled\"/d' \
     -e 's|</map>|    <boolean name=\"system_shade_enabled\" value=\"$1\" />\n</map>|' $PREFS"
+  # Allowed, the notification listener is bound again within a second of a force-stop, so the process may be
+  # back with the old prefs in memory: stop it again so the next start reads the file.
+  sh_dev am force-stop "$PKG"
   [ "$(pref system_shade_enabled)" = "$1" ]
 }
 
@@ -71,6 +85,10 @@ BOTTOM_ID="$(echo "$bottom" | grep -oE 'displayId=[0-9]+' | cut -d= -f2)"
 saved_prefs="$OUT_DIR/prefs-before.xml"
 sh_dev run-as "$PKG" cat "$PREFS" > "$saved_prefs"
 allowed_before=false; listener_allowed && allowed_before=true
+# The test notifications are canceled at the end by force-stopping com.android.shell (its own notifications only),
+# and only when the shell had none before the run.
+shell_notifications() { sh_dev dumpsys notification --noredact | grep -c "NotificationRecord(.*pkg=com.android.shell"; }
+shell_before="$(shell_notifications)"
 echo "  listener allowed before: $allowed_before"
 
 restore() {
@@ -79,8 +97,15 @@ restore() {
   sh_dev am force-stop "$PKG"
   adb push "$saved_prefs" /data/local/tmp/verify-shade-prefs.xml >/dev/null 2>&1
   sh_dev run-as "$PKG" cp /data/local/tmp/verify-shade-prefs.xml "$PREFS"
+  # Allowed, the notification listener is bound again within a second of a force-stop, so the process may be
+  # back with the old prefs in memory: stop it again so the next start reads the file.
+  sh_dev am force-stop "$PKG"
   sh_dev rm /data/local/tmp/verify-shade-prefs.xml
   if ! $allowed_before; then sh_dev cmd notification disallow_listener "$LISTENER"; fi
+  if [ "$shell_before" -eq 0 ] && [ "$(shell_notifications)" -gt 0 ]; then
+    sh_dev am force-stop com.android.shell; sleep 1.5
+    echo "  test notifications canceled ($(shell_notifications) shell notifications left)"
+  fi
   start_guarded && echo "  service restarted"
 }
 trap restore EXIT
@@ -99,7 +124,9 @@ wait_for 8 '[ "$(panel_windows)" -ge 1 ]' || fail "the debug panel didn't show"
 sleep 1.5
 before="$(dump_now n)"; before="${before:-0}"
 reads_before="$(reads_logged)"
-for i in 1 2 3; do sh_dev cmd notification post -t "Shade test $i" "$TAG_PREFIX-$i" "Posted by verify-system-shade-data" >/dev/null; done
+# One quoted string for the device shell, or the title's words split into the tag (and every post replaces the last).
+# All three in one device shell call, so they land inside one throttle window (300 ms), not one adb round trip apart.
+sh_dev "for i in 1 2 3; do cmd notification post -t \"Shade test \$i\" $TAG_PREFIX-\$i 'Posted by verify-system-shade-data'; done" >/dev/null
 sleep 1.5
 after="$(dump_now n)"; after="${after:-0}"
 note "notifications before=$before after=$after"
@@ -115,7 +142,7 @@ wait_for 8 '[ "$(panel_windows)" -eq 0 ]'
 sleep 1
 check "repository not live while hidden" test "$(dump_now live)" = false
 reads_before="$(reads_logged)"
-sh_dev cmd notification post -t "Shade test hidden" "$TAG_PREFIX-hidden" "Posted while hidden" >/dev/null
+sh_dev "cmd notification post -t 'Shade test hidden' '$TAG_PREFIX-hidden' 'Posted while hidden'" >/dev/null
 sleep 1.5
 check "no read while hidden" test "$(reads_logged)" -eq "$reads_before"
 broadcast SHOW_OVERLAY

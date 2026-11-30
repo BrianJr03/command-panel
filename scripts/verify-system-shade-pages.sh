@@ -20,8 +20,10 @@
 #   - with the ClusterTune tile on: swipe left from main is ClusterTune, nav bar hidden, and swipe right is main again
 #     (SKIP without the tile: its page needs it);
 #   - left on System Shade, hide and show: the panel opens on System Shade;
-#   - the notification list (#119, SKIP without notification access): 3 posted test notifications list, X drops one,
-#     Clear all removes the rest. Clear all clears every clearable notification on the device, not only the tests.
+#   - the notification list (#119, SKIP without notification access): 3 posted test notifications list, X on the
+#     newest (a test one) drops one. Clear all is NOT tapped: it clears every clearable notification on the device,
+#     the user's real ones too. The test notifications are cleaned up by force-stopping com.android.shell, which
+#     cancels only the shell's own notifications, and only when the shell had none before the run.
 # Needs a person: turning System Shade off in the companion while its page shows (back to main; the unit tests cover the
 # page logic), and how the swipe and the nav bar's slide feel.
 set -uo pipefail
@@ -109,6 +111,16 @@ if [ "$owner" != "$PKG" ]; then
 fi
 pass "TCP Debug has control"
 
+# The shade's notification listener is allowed. Restoring the prefs file drops the app's "granted by Command Panel"
+# marker (system_shade_listener_granted), so the app can't take back a grant the run caused: the script does.
+listener_allowed() { sh_dev settings get secure enabled_notification_listeners | tr ':' '\n' | grep -qx "$PKG/jr.brian.commandpannel.service.ShadeListenerService"; }
+listener_back() {
+  if ! ${listener_before:-true} && listener_allowed; then
+    sh_dev cmd notification disallow_listener "$PKG/jr.brian.commandpannel.service.ShadeListenerService"
+    echo "  notification access taken back (it wasn't allowed before the run)"
+  fi
+}
+listener_before=false; listener_allowed && listener_before=true
 saved_prefs="$OUT_DIR/prefs-before.xml"
 sh_dev run-as "$PKG" cat "$PREFS" > "$saved_prefs"
 [ -s "$saved_prefs" ] || { echo "Couldn't read the debug prefs." >&2; exit 1; }
@@ -118,7 +130,11 @@ restore_prefs() {
   sh_dev am force-stop "$PKG"
   adb push "$saved_prefs" /data/local/tmp/verify-shade-prefs.xml >/dev/null 2>&1
   sh_dev run-as "$PKG" cp /data/local/tmp/verify-shade-prefs.xml "$PREFS"
+  # Allowed, the notification listener is bound again within a second of a force-stop, so the process may be
+  # back with the old prefs in memory: stop it again so the next start reads the file.
+  sh_dev am force-stop "$PKG"
   sh_dev rm /data/local/tmp/verify-shade-prefs.xml
+  listener_back
   if guard_focus_quiet; then start_service && echo "  prefs restored, service running"
   else echo "  prefs restored; the release Command Panel has focus on top, so open TCP Debug by hand to restart its service"; fi
   echo; echo "$passes passed, $fails failed, $skips skipped (output: $OUT_DIR)"
@@ -195,10 +211,10 @@ hide_panel
 
 # --- the notification list (#119) -----------------------------------------------------------------------------------
 # Posts 3 test notifications (from the shell, so clearable and with nothing to open), opens the System Shade page, taps X
-# on the first row and checks the list drops by one (the count comes from #117's DEBUG_SHADE dump), then taps Clear all
-# and checks the test notifications are gone. Clear all clears every clearable notification on the device, not only the
-# test ones. Rows and buttons are found by their OverlayDebug bounds (shade_row_<i>, shade_dismiss_<i>,
-# shade_clear_all, shade_empty). Needs a person: how the rows look in each look, an app's real icon and color, opening
+# on the first row (the newest, a test one) and checks the list and the test count both drop by one (the list count
+# comes from #117's DEBUG_SHADE dump). Clear all is only checked to be there, never tapped (it would clear the user's
+# real notifications). Rows and buttons are found by their OverlayDebug bounds (shade_row_<i>, shade_dismiss_<i>,
+# shade_clear_all). Needs a person: how the rows look in each look, an app's real icon and color, opening
 # a notification onto the top screen, and private notifications while locked (the unit tests cover the redaction).
 
 step "Notification list"
@@ -209,7 +225,15 @@ shade_dump() {
   shade_op dump
   adb logcat -d -s SystemShade:I 2>/dev/null | tr -d '\r' | grep 'dump ' | tail -1 | grep -oE "$1=[A-Za-z0-9_]+" | cut -d= -f2
 }
-test_posted() { sh_dev dumpsys notification --noredact | grep -c "$TAG_PREFIX"; }
+test_posted() { sh_dev dumpsys notification --noredact | grep -cE "NotificationRecord\(.*pkg=com.android.shell.*\|$TAG_PREFIX-"; }
+shell_notifications() { sh_dev dumpsys notification --noredact | grep -c "NotificationRecord(.*pkg=com.android.shell"; }
+# Cancels the test notifications: force-stopping the shell package cancels its own notifications and nobody else's.
+# Only when the shell had none before the run, so nothing but the tests goes.
+cleanup_tests() {
+  [ "$(test_posted)" -eq 0 ] && return 0
+  if [ "${shell_before:-1}" -eq 0 ]; then sh_dev am force-stop com.android.shell; sleep 1.5; fi
+  [ "$(test_posted)" -eq 0 ]
+}
 # Bounds "l t r b" of debug node $1 since the last logcat clear (the page logs them each time it's composed).
 node_bounds() {
   adb logcat -d -v brief -s OverlayDebug:D 2>/dev/null | tr -d '\r' | grep -oE "bounds $1=[0-9-]+,[0-9-]+,[0-9-]+,[0-9-]+" |
@@ -229,8 +253,10 @@ access="$(shade_dump access)"
 if [ "$access" != GRANTED ]; then
   skip "notification access is ${access:-unknown} for TCP Debug: list not checked (allow it in its System Shade section)"
 else
+  shell_before="$(shell_notifications)"
+  # One quoted string for the device shell, or the title's words split into the tag (and every post replaces the last).
   for i in 1 2 3; do
-    sh_dev cmd notification post -t "Shade page test $i" "$TAG_PREFIX-$i" "Posted by verify-system-shade-pages" >/dev/null
+    sh_dev "cmd notification post -t 'Shade page test $i' '$TAG_PREFIX-$i' 'Posted by verify-system-shade-pages'" >/dev/null
   done
   check "3 test notifications posted" wait_for 5 '[ "$(test_posted)" -ge 3 ]'
   open_panel
@@ -239,28 +265,20 @@ else
   check "first row shown" wait_for 5 '[ -n "$(node_bounds shade_row_0)" ]'
   check "Clear all shown" wait_for 3 '[ -n "$(node_bounds shade_clear_all)" ]'
   shot shade_list
-  x0="$(node_bounds shade_dismiss_0)"; clear_all="$(node_bounds shade_clear_all)"
-  before="$(shade_dump n)"
-  echo "  info  listed before dismiss: ${before:-?}"
+  # The first row with an X: the newest rows are the tests, but an ongoing one (the "displaying over other apps"
+  # notice, reposted when the panel shows) can sit above them without an X.
+  x0=""; for i in 0 1 2 3; do x0="$(node_bounds "shade_dismiss_$i")"; [ -n "$x0" ] && { echo "  info  first X on row $i"; break; }; done
+  before="$(shade_dump n)"; tests_before="$(test_posted)"
+  echo "  info  listed before dismiss: ${before:-?}, test notifications: $tests_before"
   if tap_at "$x0"; then
     after="$(shade_dump n)"
     check "X on the first row: ${before:-?} -> ${after:-?}" test "${after:-x}" = "$(( ${before:-0} - 1 ))"
+    check "the dismissed row was a test one (tests $tests_before -> $(test_posted))" test "$(test_posted)" -eq "$((tests_before - 1))"
     shot shade_after_dismiss
   else
     fail "no X on the first row"
   fi
-  # Clear all sits in the header, so it hasn't moved since the first read.
-  if tap_at "$clear_all"; then
-    check "Clear all removed the test notifications" wait_for 5 '[ "$(test_posted)" -eq 0 ]'
-    # The empty state, unless something on the device can't be cleared (ongoing rows stay).
-    left="$(shade_dump n)"
-    if [ "${left:-1}" = 0 ]; then check "the empty state shows" wait_for 5 '[ -n "$(node_bounds shade_empty)" ]'
-    else echo "  info  $left ongoing notification(s) stay listed: no empty state to check"; fi
-    shot shade_after_clear_all
-  else
-    fail "no Clear all button"
-  fi
+  skip "Clear all not tapped (it clears the user's real notifications)"
   hide_panel
-  # Anything a failed step left behind (DEBUG_SHADE clear cancels every clearable one, like Clear all).
-  [ "$(test_posted)" -eq 0 ] || shade_op clear
+  check "test notifications cleaned up (the shell's own only)" cleanup_tests
 fi

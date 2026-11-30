@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Verifies System Shade (#116 to #118), the umbrella check.
-#   scripts/verify-system-shade.sh [static|device|all] [--install] [--no-build]
+#   scripts/verify-system-shade.sh [static|settings|device|all] [--install] [--no-build]
+#
+# settings  Only this script's own device part (the companion's System Shade section), without the other scripts.
 #
 # static  No device. The pref keys in SystemShadePrefs; the section is registered (category, rail group Extras,
 #         settings pane) and its keys are in the settings backup; no System Shade UI string has an em dash; the
@@ -18,15 +20,17 @@
 #         screen and that the debug companion is in front there (key() in the helpers): the release app can catch
 #         stray presses. On exit (trap) the user's prefs come back.
 #         --install builds (unless --no-build) and installs the debug APK first.
-# Both stages then run Franklin's scripts/verify-system-shade-pages.sh (#116) and Luigi's
-# scripts/verify-system-shade-data.sh (#117) with the same stage, when they are there.
+# The device and all stages then run the device scripts, one at a time, when they are there:
+# verify-system-shade-pages.sh (#116, #119), verify-system-shade-data.sh (#117, never with --clear) and
+# verify-system-shade-media.sh (#120). They get --no-build (this script builds in its static stage) and --no-install
+# unless --install was given. The static stage doesn't run them: they're device only.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 stage="all"; build=true; install=false
 for arg in "$@"; do
   case "$arg" in
-    static|device|all) stage="$arg" ;;
+    static|settings|device|all) stage="$arg" ;;
     --install) install=true ;;
     --no-build) build=false ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
@@ -89,7 +93,27 @@ pref_is() { [ "$(pref_or "$1" "$2")" = "$3" ]; }
 # The focused control's text and every on-screen text (uiautomator).
 focus_is() { [ "$(focused_text)" = "$1" ]; }
 screen_has() { dump_ui; grep -q "text=\"[^\"]*$1" "$OUT_DIR/ui.xml"; }
-no_access_card() { dump_ui; ! grep -q 'text="Notification access"' "$OUT_DIR/ui.xml"; }
+# The access card's header is drawn in capitals (NOTIFICATION ACCESS): match it case-insensitively.
+access_card() { dump_ui; grep -qi 'text="Notification access"' "$OUT_DIR/ui.xml"; }
+no_access_card() { ! access_card; }
+# Scrolls the settings pane with a touch swipe on the top screen (the off note and the access card sit below the
+# fold, and uiautomator only lists what's on screen). Guarded like a key. $1 = down (show the bottom) or up.
+scroll_pane() {
+  guard_focus
+  companion_in_front || { fail "the debug companion isn't in front on the top screen: no swipe sent, stopping"; exit 1; }
+  if [ "$1" = down ]; then sh_dev input -d 0 swipe 1250 900 1250 250 300 >/dev/null
+  else sh_dev input -d 0 swipe 1250 250 1250 900 300 >/dev/null; fi
+  sleep 1
+}
+# The shade's notification listener is allowed. Restoring the prefs file drops the app's "granted by Command Panel"
+# marker (system_shade_listener_granted), so the app can't take back a grant the run caused: the script does.
+listener_allowed() { sh_dev settings get secure enabled_notification_listeners | tr ':' '\n' | grep -qx "$PKG/jr.brian.commandpannel.service.ShadeListenerService"; }
+listener_back() {
+  if ! ${listener_before:-true} && listener_allowed; then
+    sh_dev cmd notification disallow_listener "$PKG/jr.brian.commandpannel.service.ShadeListenerService"
+    echo "  notification access taken back (it wasn't allowed before the run)"
+  fi
+}
 # One key, only with the release app not focused on the top screen and the debug companion in front.
 k() { guard_focus; key "$1"; }
 # Presses $2 up to $3 times until the focused control's text contains $1.
@@ -119,11 +143,15 @@ device_checks() {
     check "debug app installed" sh -c "adb install -r '$APP_APK' >/dev/null"
   fi
   sh_dev pm list packages | grep -qx "package:$PKG" || { skip "the debug build isn't installed (use --install)"; return; }
+  # A locked screen (PIN) keeps the companion from coming up on top: say so instead of failing every step.
+  if keyguard_up; then skip "the device is locked: unlock it and run again (no keys sent)"; return; fi
   check "service running" start_service
   local top; top="$(sh_dev dumpsys display | grep -oE "type=INTERNAL, valid=true, isActive=true, displayId=0, uniqueId='local:[0-9]+'" | head -1)"
   TOP_PHYSICAL="$(echo "$top" | grep -oE "local:[0-9]+" | cut -d: -f2)"
   echo "  top: ${TOP_PHYSICAL:-?}"
 
+  listener_before=false; listener_allowed && listener_before=true
+  echo "  notification access before: $listener_before"
   SAVED_PREFS="$OUT_DIR/prefs-before.xml"
   sh_dev run-as "$PKG" cat "$PREFS" > "$SAVED_PREFS"
   echo "  before: enabled=$(pref_or $KEY_ENABLED false) notifications=$(pref_or $KEY_NOTIFICATIONS true) media=$(pref_or $KEY_MEDIA true)"
@@ -148,18 +176,32 @@ device_checks() {
   # Start from off, whatever the device had.
   if pref_is $KEY_ENABLED false true; then toggle_row "$ROW_MAIN"; fi
   check "starts off ($KEY_ENABLED false)" pref_is $KEY_ENABLED false false
+  scroll_pane down
   check "the off note shows" screen_has "Turn on System Shade to pick"
   check "no access card while off" no_access_card
   top_shot off
+  scroll_pane up
 
   step "Main switch on"
   toggle_row "$ROW_MAIN"
   check "$KEY_ENABLED true" pref_is $KEY_ENABLED false true
-  check "the access card shows" screen_has "Notification access"
+  sleep 1.5
+  scroll_pane down
+  check "the access card shows" access_card
   if screen_has "Access allowed"; then info "access: allowed"
   elif screen_has "Allow with root"; then info "access: missing, root can grant it"
-  else info "access: missing, no root (system screen only)"; fi
+  elif screen_has "Open notification access"; then info "access: missing, no root (system screen only)"
+  else info "access: state not on screen"; fi
+  # Turning the shade on grants access with root in the background (#117): the card should follow the system.
+  sleep 3
+  if listener_allowed; then
+    info "the system allows the listener now"
+    check "the card says access is allowed (the system allows it)" screen_has "Access allowed"
+  else
+    info "the system doesn't allow the listener (yet)"
+  fi
   top_shot on
+  scroll_pane up
 
   step "Notifications and Media"
   local n0 m0; n0="$(pref_or $KEY_NOTIFICATIONS true)"; m0="$(pref_or $KEY_MEDIA true)"
@@ -175,7 +217,9 @@ device_checks() {
   step "Main switch off"
   toggle_row "$ROW_MAIN"
   check "$KEY_ENABLED false" pref_is $KEY_ENABLED false false
+  scroll_pane down
   check "the access card is gone" no_access_card
+  scroll_pane up
   check "focus stayed on the main switch" focus_has "$ROW_MAIN"
   local before; before="$(pref_or $KEY_NOTIFICATIONS true)"
   toggle_row "$ROW_NOTIFICATIONS"
@@ -189,6 +233,9 @@ restore_prefs() {
   sh_dev am force-stop "$PKG"
   adb push "$SAVED_PREFS" /data/local/tmp/verify-shade-prefs.xml >/dev/null 2>&1
   sh_dev run-as "$PKG" cp /data/local/tmp/verify-shade-prefs.xml "$PREFS"
+  # Allowed, the notification listener is bound again within a second of a force-stop, so the process may be
+  # back with the old prefs in memory: stop it again so the next start reads the file.
+  sh_dev am force-stop "$PKG"
   sh_dev rm -f /data/local/tmp/verify-shade-prefs.xml
   start_service && echo "  service restarted, $KEY_ENABLED=$(pref_or $KEY_ENABLED false)"
   SAVED_PREFS=""
@@ -199,11 +246,11 @@ info() { echo "  info  $*"; }
 # --- the other tickets' checks --------------------------------------------------------------------------------------
 
 sub_scripts() {
-  local s args=("$stage")
-  $build || args+=(--no-build)
-  for s in scripts/verify-system-shade-pages.sh scripts/verify-system-shade-data.sh; do
+  local s args=(--no-build)
+  $install || args+=(--no-install)
+  for s in scripts/verify-system-shade-pages.sh scripts/verify-system-shade-data.sh scripts/verify-system-shade-media.sh; do
     if [ -f "$s" ]; then
-      step "$(basename "$s") $stage"
+      step "$(basename "$s") ${args[*]}"
       if bash "$s" "${args[@]}"; then pass "$(basename "$s")"; else fail "$(basename "$s")"; fi
     else
       skip "$(basename "$s") (not there yet)"
@@ -213,13 +260,12 @@ sub_scripts() {
 
 case "$stage" in
   static) static_checks ;;
-  device) device_checks; restore_prefs ;;
+  device|settings) device_checks; restore_prefs ;;
   all) static_checks; device_checks; restore_prefs ;;
 esac
 trap - EXIT
-# The sub-scripts build on their own when asked; don't build twice.
-build=false
-sub_scripts
+case "$stage" in device|all) sub_scripts ;; esac
+[ "$stage" = static ] || listener_back
 
 echo; echo "$passes passed, $fails failed, $skips skipped (output: $OUT_DIR)"
 [ "$fails" -eq 0 ]

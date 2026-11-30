@@ -114,6 +114,16 @@ if [ "$owner" != "$PKG" ]; then
 fi
 pass "TCP Debug has control"
 
+# The shade's notification listener is allowed. Restoring the prefs file drops the app's "granted by Command Panel"
+# marker (system_shade_listener_granted), so the app can't take back a grant the run caused: the script does.
+listener_allowed() { sh_dev settings get secure enabled_notification_listeners | tr ':' '\n' | grep -qx "$PKG/jr.brian.commandpannel.service.ShadeListenerService"; }
+listener_back() {
+  if ! ${listener_before:-true} && listener_allowed; then
+    sh_dev cmd notification disallow_listener "$PKG/jr.brian.commandpannel.service.ShadeListenerService"
+    echo "  notification access taken back (it wasn't allowed before the run)"
+  fi
+}
+listener_before=false; listener_allowed && listener_before=true
 saved_prefs="$OUT_DIR/prefs-before.xml"
 sh_dev run-as "$PKG" cat "$PREFS" > "$saved_prefs"
 [ -s "$saved_prefs" ] || { echo "Couldn't read the debug prefs." >&2; exit 1; }
@@ -124,7 +134,11 @@ restore() {
   sh_dev am force-stop "$PKG"
   adb push "$saved_prefs" /data/local/tmp/verify-shade-prefs.xml >/dev/null 2>&1
   sh_dev run-as "$PKG" cp /data/local/tmp/verify-shade-prefs.xml "$PREFS"
+  # Allowed, the notification listener is bound again within a second of a force-stop, so the process may be
+  # back with the old prefs in memory: stop it again so the next start reads the file.
+  sh_dev am force-stop "$PKG"
   sh_dev rm /data/local/tmp/verify-shade-prefs.xml
+  listener_back
   if $tone_pushed; then
     sh_dev cmd media_session dispatch pause >/dev/null
     sh_dev rm -f "$TONE_DEV"
