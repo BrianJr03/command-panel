@@ -324,9 +324,14 @@ fun OverlayRoot(
                         locked = ctLocked, onLockedChange = { ctLocked = it },
                     )
                 }
-                // The System Shade page (#116, #119).
+                // The System Shade page (#116, #119), with the media card on top (#120).
                 val shadePage: @Composable (Modifier) -> Unit = { m ->
-                    SystemShadePage(state.shade, actions, m.padding(horizontal = 15.dp, vertical = 5.dp))
+                    SystemShadePage(
+                        state.shade,
+                        actions,
+                        m.padding(horizontal = 15.dp, vertical = 5.dp),
+                        media = { mm -> state.shade.media?.let { SystemShadeMediaCard(it, actions, mm) } },
+                    )
                 }
                 when {
                     ctStandalone -> clusterTunePage(Modifier.fillMaxWidth().weight(1f)) { ctStandalone = false }
