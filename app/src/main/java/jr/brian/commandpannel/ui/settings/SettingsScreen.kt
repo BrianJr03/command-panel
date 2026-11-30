@@ -1845,6 +1845,11 @@ private fun Appearance(
         state.rgbAccentSync, vm::setRgbAccentSync,
         Modifier.tourTarget(TourSpot.RGB_ACCENT),
     )
+    SwitchCard(
+        stringResource(R.string.settings_os_monet_led),
+        stringResource(R.string.settings_os_monet_led_desc),
+        state.osMonetFromLed, vm::setOsMonetFromLed,
+    )
 }
 
 /**

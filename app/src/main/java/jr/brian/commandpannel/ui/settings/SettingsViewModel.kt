@@ -85,6 +85,8 @@ data class SettingsState(
     val backupMessage: String? = null,
     val themeMode: Int = 4,              // tcc_theme_mode
     val rgbAccentSync: Boolean = false,
+    /** Android's Material You colors follow the ambient LED (#101). */
+    val osMonetFromLed: Boolean = false,
     /** The panel's background image for every look (Appearance, #61), or null. */
     val backgroundImage: BackgroundImage? = null,
     /** Experimental (#61): GIF and animated WebP backgrounds play; off, they're refused on import and show still. */
@@ -254,6 +256,7 @@ class SettingsViewModel @Inject constructor(
         showNewDots = prefs.getBoolean(KEY_SHOW_NEW_DOTS, true),
         themeMode = settings.getInt(SystemSettings.Keys.THEME_MODE, 4),
         rgbAccentSync = prefs.getBoolean("rgb_accent_sync", false),
+        osMonetFromLed = jr.brian.commandpannel.system.MonetSeedSync.isEnabled(app),
         backgroundImage = BackgroundImageSetting.read(prefs),
         animatedBackgrounds = BackgroundImageSetting.animationsOn(prefs),
         gradients = jr.brian.commandpannel.system.GradientStore.all(prefs),
@@ -912,6 +915,12 @@ class SettingsViewModel @Inject constructor(
         prefs.edit().putBoolean("rgb_accent_sync", enable).apply()
         // The overlay repository reads the LED color on the next refresh (its pref listener fires here).
         _state.value = _state.value.copy(rgbAccentSync = enable, accentOverride = ThorRgbController.accentOverride(app, enable))
+    }
+
+    /** Seeds Android's Material You colors from the ambient LED color; off puts the user's own colors back (#101). */
+    fun setOsMonetFromLed(enable: Boolean) {
+        _state.value = _state.value.copy(osMonetFromLed = enable)
+        viewModelScope.launch(Dispatchers.IO) { jr.brian.commandpannel.system.MonetSeedSync.setEnabled(app, enable) }
     }
 
     /** Toggles whether the companion screen follows the overlay look (off keeps the default companion style). */

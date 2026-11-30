@@ -6,6 +6,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **System colors from Ambient LED** (#101)
+  - Where: Appearance, System colors from Ambient LED (under Accent from Ambient LED)
+  - Spot: RGB_ACCENT
+  - Callout: Turn on System colors from Ambient LED and Android's own colors, like quick settings and the Settings app, follow your Ambient LED color too.
 - **ClusterTune limits on the panel page** (#98)
   - Where: panel: the ClusterTune page, under the profiles
   - Spot: none

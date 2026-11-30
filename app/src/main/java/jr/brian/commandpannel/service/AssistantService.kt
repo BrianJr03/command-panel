@@ -92,6 +92,7 @@ class AssistantService : Service() {
     private val replayOps = Dispatchers.IO.limitedParallelism(1)
     private var replayPlayerWatch: kotlinx.coroutines.Job? = null
     private lateinit var bdsa: BdsaDetector
+    private lateinit var monetSeed: jr.brian.commandpannel.system.MonetSeedSync
     private lateinit var quickLaunchReturn: QuickLaunchReturnWatcher
     /** Installed Panel plugins (their nav buttons) and the session that hands them the bottom screen (#19). */
     private lateinit var plugins: PanelPluginRegistry
@@ -282,6 +283,7 @@ class AssistantService : Service() {
         tapWaker = ExternalDisplayTapWaker(applicationContext, privileged, scope)
         replay = jr.brian.commandpannel.system.ReplayBufferController(applicationContext, privileged)
         bdsa = BdsaDetector(applicationContext, privileged)
+        monetSeed = jr.brian.commandpannel.system.MonetSeedSync(applicationContext, scope)
         plugins = PanelPluginRegistry(applicationContext, scope)
         Prefs.of(applicationContext).let {
             navHiddenPlugins.value = PluginNavPrefs.parse(it.getString(PluginNavPrefs.KEY, null))
@@ -377,6 +379,8 @@ class AssistantService : Service() {
         scope.launch {
             privileged.initialize(applicationContext)
             repository.start(scope)
+            // After initialize, which grants the secure-settings write the system colors need.
+            monetSeed.start()
             // Decide standby before touching the stock process or screen modes, so Command Panel never acts, even
             // briefly, while Better Dual Screen Assistant or the other build is in control (e.g. at boot).
             val inControl = withContext(Dispatchers.IO) {
@@ -423,6 +427,7 @@ class AssistantService : Service() {
         runCatching { unregisterReceiver(packageReceiver) }
         coexistence.sibling.stop()
         coexistence.onStop()
+        monetSeed.stop()
         if (hardwareRunning) tapWaker.stop()
         runCatching { replay.disarm() }
         quickLaunchReturn.cancel()
