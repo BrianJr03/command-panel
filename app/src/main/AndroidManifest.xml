@@ -120,6 +120,18 @@
                 android:value="dual_screen_hardware_assistant_overlay" />
         </service>
 
+        <!-- System Shade (#117): reads notifications and media sessions for the panel's shade page. Allowed through
+             root only while the shade is on; see SystemShadeRepository. -->
+        <service
+            android:name=".service.ShadeListenerService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".service.BootReceiver"
             android:directBootAware="true"

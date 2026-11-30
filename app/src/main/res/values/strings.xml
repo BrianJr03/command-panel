@@ -1241,5 +1241,6 @@
     <string name="msg_clustertune_unavailable">ClusterTune can\'t change limits on this device right now</string>
     <string name="msg_clustertune_failed">ClusterTune couldn\'t apply that profile. Try again.</string>
     <string name="msg_clustertune_conflict">ClusterTune changed elsewhere. Tap again.</string>
+    <string name="msg_shade_open_failed">Couldn\'t open that. The app may have closed it.</string>
     <string name="msg_clustertune_nothing_to_cycle">No ClusterTune profiles to cycle. Pick some in the companion\'s ClusterTune section.</string>
 </resources>

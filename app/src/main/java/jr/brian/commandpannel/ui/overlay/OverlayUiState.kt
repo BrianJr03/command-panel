@@ -110,6 +110,11 @@ data class OverlayUiState(
     val clusterTuneKeep: jr.brian.commandpannel.system.CtKeepState = jr.brian.commandpannel.system.CtKeepState.Idle,
     /** "Allow lower limits" (#98): the max sliders go below about half of stock. */
     val clusterTuneAllowLower: Boolean = false,
+    /**
+     * The System Shade page (#117): its switches, notification access, notifications and media card. Images are ids
+     * for [OverlayActions.shadeImage], never bitmaps, so this compares cheaply.
+     */
+    val shade: jr.brian.commandpannel.system.SystemShadeUiState = jr.brian.commandpannel.system.SystemShadeUiState(),
 )
 
 /** A quick-settings tile: its icon (stock drawable or Material vector) and the title for its current value. */

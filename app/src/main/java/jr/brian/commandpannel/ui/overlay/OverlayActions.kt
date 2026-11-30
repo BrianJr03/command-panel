@@ -90,6 +90,33 @@ interface OverlayActions {
     /** The ClusterTune page's "Allow lower limits" switch (#98). */
     fun setClusterTuneAllowLower(allow: Boolean) {}
 
+    /**
+     * System Shade (#117): the bitmap behind an icon or art id from [OverlayUiState.shade] (a notification's
+     * `smallIconId` / `largeIconId`, the media card's `artId`), or null when there is none. A no-op elsewhere.
+     */
+    fun shadeImage(id: String): android.graphics.Bitmap? = null
+
+    /** System Shade: opens notification [key]'s content on the top screen and closes the panel. A no-op elsewhere. */
+    fun openShadeNotification(key: String) {}
+
+    /** System Shade: dismisses notification [key] (when it can be cleared). A no-op elsewhere. */
+    fun dismissShadeNotification(key: String) {}
+
+    /** System Shade's Clear all: dismisses every listed notification that can be cleared. A no-op elsewhere. */
+    fun clearShadeNotifications() {}
+
+    /** System Shade media card: previous track. A no-op elsewhere. */
+    fun shadeMediaPrevious() {}
+
+    /** System Shade media card: play or pause. A no-op elsewhere. */
+    fun shadeMediaPlayPause() {}
+
+    /** System Shade media card: next track. A no-op elsewhere. */
+    fun shadeMediaNext() {}
+
+    /** System Shade media card: opens the playing app's player on the top screen and closes the panel. A no-op elsewhere. */
+    fun openShadeMedia() {}
+
     object None : OverlayActions {
         override fun selectMode(mode: Int) {}
         override fun setTopBrightness(fraction: Float, committed: Boolean) {}

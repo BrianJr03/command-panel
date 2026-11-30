@@ -60,6 +60,10 @@ class SettingsRepository(
     val clusterTune = ClusterTuneRepository.get(context)
     private var clusterTuneJob: Job? = null
 
+    /** System Shade data (#117): notifications and media, read only while the shade is on and the panel shows. */
+    val shade = SystemShadeRepository.get(context)
+    private var shadeJob: Job? = null
+
     /** Set by the service: shows a toast on the top screen (the ClusterTune tile's errors). */
     var onToast: (String) -> Unit = {}
 
@@ -192,6 +196,8 @@ class SettingsRepository(
             // Why a restore on disable didn't happen (#95).
             launch { clusterTune.notices.collect { onToast(str(it)) } }
         }
+        shade.start()
+        shadeJob = scope.launch { shade.state.collect { s -> _uiState.update { it.copy(shade = s) } } }
         syncPollers()
     }
 
@@ -200,6 +206,8 @@ class SettingsRepository(
         prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
         clusterTuneJob?.cancel(); clusterTuneJob = null
         clusterTune.stop()
+        shadeJob?.cancel(); shadeJob = null
+        shade.stop()
         this.scope = null
         syncPollers()
         main.removeCallbacks(bottomFlush)
@@ -213,6 +221,7 @@ class SettingsRepository(
         if (screenInteractive == on) return
         screenInteractive = on
         clusterTune.setScreenInteractive(on)
+        shade.setScreenInteractive(on)
         syncPollers()
     }
 
@@ -252,6 +261,8 @@ class SettingsRepository(
 
     /** Called by the service on the main thread when the overlay is shown or hidden. */
     fun onOverlayVisibilityChanged(visible: Boolean) {
+        // The shade reads notifications and media only while the panel is on screen (#117).
+        shade.setVisible(visible)
         if (visible) {
             // An unconfirmed ClusterTune Apply left over from a process that died is reverted now (#98).
             clusterTune.onPanelShown()
@@ -956,6 +967,28 @@ class SettingsRepository(
             musicHoldUntil = android.os.SystemClock.uptimeMillis() + MUSIC_HOLD_MS
             _uiState.update { it.copy(musicActive = !it.musicActive) }
         }
+    }
+
+    // ---- System Shade (#117) ----
+
+    override fun shadeImage(id: String): android.graphics.Bitmap? = shade.image(id)
+
+    override fun openShadeNotification(key: String) {
+        if (shade.open(key)) onHideOverlay() else onToast(str(R.string.msg_shade_open_failed))
+    }
+
+    override fun dismissShadeNotification(key: String) = shade.dismiss(key)
+
+    override fun clearShadeNotifications() = shade.clearAll()
+
+    override fun shadeMediaPrevious() = shade.mediaPrevious()
+
+    override fun shadeMediaPlayPause() = shade.mediaPlayPause()
+
+    override fun shadeMediaNext() = shade.mediaNext()
+
+    override fun openShadeMedia() {
+        if (shade.openMedia()) onHideOverlay() else onToast(str(R.string.msg_shade_open_failed))
     }
 
     override fun openRecents() {
