@@ -54,6 +54,9 @@ interface OverlayActions {
     /** The nav bar's app dock (#103): opens [component] like Quick Launch. A no-op elsewhere. */
     fun launchDockApp(component: android.content.ComponentName) {}
 
+    /** Saves that the panel's swipe [hint] has been shown or used (#114). A no-op elsewhere. */
+    fun markPanelHintSeen(hint: PanelHints.Hint) {}
+
     /** Status-bar media controls (#88): sends [keyCode] (a `KEYCODE_MEDIA_*`) to whatever is playing. */
     fun mediaKey(keyCode: Int) {}
 

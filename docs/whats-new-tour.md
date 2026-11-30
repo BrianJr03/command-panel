@@ -10,6 +10,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Appearance, System colors from Ambient LED (under Accent from Ambient LED)
   - Spot: RGB_ACCENT
   - Callout: Turn on System colors from Ambient LED and Android's own colors, like quick settings and the Settings app, follow your Ambient LED color too.
+- **Swipe hints on the panel** (#114)
+  - Where: panel: the body and the nav bar, the first time Swipe to ClusterTune or Swipe to app dock is on
+  - Spot: none
+  - Callout: The first time a panel swipe is on, the panel nudges sideways once to show there's more. Swipe the panel for the ClusterTune page, or the nav bar for your app dock. Take the tour again to see the hints again.
 - **App dock in the nav bar** (#103)
   - Where: panel: swipe the nav bar sideways (turn on Swipe to app dock in Panel, Nav Bar)
   - Spot: none

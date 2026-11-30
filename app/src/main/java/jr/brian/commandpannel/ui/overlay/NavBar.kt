@@ -32,6 +32,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.delay
 import androidx.compose.ui.draw.clip
 import jr.brian.commandpannel.ui.components.TccCard
 import jr.brian.commandpannel.ui.components.TccIconButton
@@ -54,6 +58,9 @@ import jr.brian.commandpannel.ui.components.TileIcon
  *
  * [showLabels] and [dockShowLabels] off draw icons only on the nav row and the dock (#108); the names stay as the
  * icons' accessibility labels.
+ *
+ * [dockPeek] peeks the dock once (#114, [PanelHints]) and calls [onDockPeeked] after; [onDockSwiped] runs whenever the
+ * user settles the bar on the dock page.
  */
 @Composable
 fun NavBar(
@@ -76,6 +83,9 @@ fun NavBar(
     onDockApp: (ComponentName) -> Unit = {},
     showLabels: Boolean = true,
     dockShowLabels: Boolean = true,
+    dockPeek: Boolean = false,
+    onDockPeeked: () -> Unit = {},
+    onDockSwiped: () -> Unit = {},
 ) {
     val row: @Composable () -> Unit = {
         NavButtonsRow(
@@ -85,7 +95,8 @@ fun NavBar(
     }
     TccCard(modifier.debugBounds("nav_bar")) {
         // No dock apps (the dock is off, or onboarding): the plain row, exactly as before, with no pager or dots.
-        if (dockApps.isEmpty()) row() else DockPager(dockApps, scrollEnabled, onDockApp, dockShowLabels, row)
+        if (dockApps.isEmpty()) row()
+        else DockPager(dockApps, scrollEnabled, onDockApp, dockShowLabels, dockPeek, onDockPeeked, onDockSwiped, row)
     }
 }
 
@@ -101,11 +112,26 @@ private fun DockPager(
     scrollEnabled: Boolean,
     onDockApp: (ComponentName) -> Unit,
     showLabels: Boolean,
+    peek: Boolean,
+    onPeeked: () -> Unit,
+    onSwiped: () -> Unit,
     row: @Composable () -> Unit,
 ) {
     val colors = LocalTccColors.current
     val pagerState = rememberPagerState { 2 }
     LaunchedEffect(scrollEnabled) { if (!scrollEnabled && pagerState.currentPage != 0) pagerState.scrollToPage(0) }
+    // The first-time swipe hint (#114): nothing else moves this pager to page 1, so settling there is the user's swipe.
+    val peeked by rememberUpdatedState(onPeeked)
+    val swiped by rememberUpdatedState(onSwiped)
+    val peekScope = rememberCoroutineScope()
+    LaunchedEffect(peek) {
+        if (!peek) return@LaunchedEffect
+        delay(PanelHints.START_DELAY_MS)
+        pagerState.runHintPeek(PanelHints.Hint.DOCK, peekScope) { peeked() }
+    }
+    LaunchedEffect(pagerState.settledPage) {
+        if (PanelHints.swipeCounts(pagerState.settledPage, viaRequest = false)) swiped()
+    }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
