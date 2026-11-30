@@ -1,5 +1,7 @@
 package jr.brian.commandpannel.ui.overlay
 
+import jr.brian.commandpannel.system.ShadeMedia
+import jr.brian.commandpannel.system.SystemShadeUiState
 import jr.brian.commandpannel.ui.overlay.PanelPage.CLUSTERTUNE
 import jr.brian.commandpannel.ui.overlay.PanelPage.MAIN
 import jr.brian.commandpannel.ui.overlay.PanelPage.SHADE
@@ -125,6 +127,23 @@ class PanelPageModelTest {
         assertTrue(PanelPageModel.navHidden(standalone = true, pages = none, currentPage = 0))
         // The pager turned off while on a side page drops back to main; the stale index doesn't hide the bar.
         assertFalse(PanelPageModel.navHidden(standalone = false, pages = none, currentPage = 1))
+    }
+
+    @Test
+    fun `header media buttons hide only on the shade while its card shows`() {
+        val playing = SystemShadeUiState(enabled = true, mediaOn = true, media = ShadeMedia("p", "Player", "Song", "Band"))
+        val nothing = playing.copy(media = null)
+        val cardOff = playing.copy(mediaOn = false)
+        assertTrue(PanelPageModel.headerMediaHidden(false, both, currentPage = 0, shade = playing))
+        assertTrue(PanelPageModel.headerMediaHidden(false, shadeOnly, currentPage = 0, shade = playing))
+        // Main, ClusterTune, or the shade's card gone: they come back.
+        assertFalse(PanelPageModel.headerMediaHidden(false, both, currentPage = 1, shade = playing))
+        assertFalse(PanelPageModel.headerMediaHidden(false, both, currentPage = 2, shade = playing))
+        assertFalse(PanelPageModel.headerMediaHidden(false, both, currentPage = 0, shade = nothing))
+        assertFalse(PanelPageModel.headerMediaHidden(false, both, currentPage = 0, shade = cardOff))
+        // No shade page (index 0 is main then), or the standalone ClusterTune page over the pager.
+        assertFalse(PanelPageModel.headerMediaHidden(false, ctOnly, currentPage = 0, shade = playing))
+        assertFalse(PanelPageModel.headerMediaHidden(true, both, currentPage = 0, shade = playing))
     }
 
     @Test

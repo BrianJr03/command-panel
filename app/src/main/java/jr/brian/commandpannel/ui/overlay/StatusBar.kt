@@ -46,6 +46,8 @@ fun StatusBar(
     modifier: Modifier = Modifier,
     /** The panel's pager (#97), whose page dots sit just right of the clock; null without one. */
     pager: androidx.compose.foundation.pager.PagerState? = null,
+    /** Fades the media buttons out while System Shade's media card shows the same ones (#123). */
+    hideMediaControls: Boolean = false,
 ) {
     val colors = LocalTccColors.current
     Row(
@@ -58,7 +60,16 @@ fun StatusBar(
             PanelPageDots(pager.pageCount, pager.currentPage)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            if (state.mediaControls) MediaControls(state.musicActive, actions)
+            if (state.mediaControls) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !hideMediaControls,
+                    enter = androidx.compose.animation.fadeIn() +
+                        androidx.compose.animation.expandHorizontally(expandFrom = Alignment.CenterHorizontally),
+                    exit = androidx.compose.animation.fadeOut() +
+                        androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.CenterHorizontally),
+                    label = "headerMediaVisibility",
+                ) { MediaControls(state.musicActive, actions) }
+            }
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,

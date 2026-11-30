@@ -293,7 +293,19 @@ fun OverlayRoot(
                     .then(if (arrangeAllowed) Modifier.longPressToArrange(arrange) else Modifier),
             ) {
                 Spacer(Modifier.height(10.dp))
-                if (showStatusBar) StatusBar(state, actions, pager = pagerState.takeIf { pagerOn && !ctStandalone })
+                // The header's media buttons step aside while the shade's media card has them (#123).
+                val headerMediaHidden = PanelPageModel.headerMediaHidden(ctStandalone, pages, pagerState.currentPage, state.shade)
+                androidx.compose.runtime.LaunchedEffect(headerMediaHidden) {
+                    if (BuildConfig.DEBUG && panelWindow) {
+                        android.util.Log.d(OverlayDebug.TAG, "header media ${if (headerMediaHidden) "hidden" else "shown"}")
+                    }
+                }
+                if (showStatusBar) {
+                    StatusBar(
+                        state, actions, pager = pagerState.takeIf { pagerOn && !ctStandalone },
+                        hideMediaControls = headerMediaHidden,
+                    )
+                }
                 // The nav bar slides away on the side pages to give them the room (#108, #116), toward its own edge.
                 val navShown = !PanelPageModel.navHidden(ctStandalone, pages, pagerState.currentPage)
                 androidx.compose.runtime.LaunchedEffect(navShown) {

@@ -64,4 +64,17 @@ object PanelPageModel {
      */
     fun navHidden(standalone: Boolean, pages: List<PanelPage>, currentPage: Int): Boolean =
         standalone || pageAt(pages, currentPage) != PanelPage.MAIN
+
+    /**
+     * The status bar's media buttons step aside while System Shade shows its media card (#123), which has the same
+     * buttons. Follows [currentPage] like [navHidden], so they leave as the shade arrives and return on the way back,
+     * and come back as soon as the card goes (nothing playing, or its switch off). The standalone ClusterTune page
+     * covers the pager, so the shade isn't showing then.
+     */
+    fun headerMediaHidden(
+        standalone: Boolean,
+        pages: List<PanelPage>,
+        currentPage: Int,
+        shade: jr.brian.commandpannel.system.SystemShadeUiState,
+    ): Boolean = !standalone && pageAt(pages, currentPage) == PanelPage.SHADE && SystemShadePageModel.showMedia(shade)
 }
