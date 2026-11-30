@@ -22,20 +22,21 @@ sealed interface CtSourceLine {
 
 /**
  * The panel's ClusterTune page (#97), the pure parts: when the panel pages sideways, what the header says, which
- * profile chip is lit, and which page the panel opens on. Unit-tested.
+ * profile chip is lit. The pager's page lookups are in [PanelPageModel]. Unit-tested.
  */
 object ClusterTunePageModel {
 
     /**
-     * Whether the panel body is a two-page pager: "Swipe to ClusterTune" is on, the ClusterTune tile is in the roster
-     * (otherwise the repository is idle and the page would have nothing to show), the first-run onboarding isn't
-     * pointing at the panel, and this is the real panel window, not a look preview in the companion.
+     * Whether the panel body has the ClusterTune page (see [PanelPageModel]): "Swipe to ClusterTune" is on, the
+     * ClusterTune tile is in the roster (otherwise the repository is idle and the page would have nothing to show), the
+     * first-run onboarding isn't pointing at the panel, and this is the real panel window, not a look preview in the
+     * companion.
      */
     fun pagerOn(swipePref: Boolean, tileInUse: Boolean, onboarding: Boolean, panelWindow: Boolean): Boolean =
         swipePref && tileInUse && !onboarding && panelWindow
 
     /**
-     * What the companion's "Open ClusterTune screen" does in the panel: go to page 1 of the pager, or, with the pager
+     * What the companion's "Open ClusterTune screen" does in the panel: go to the pager's ClusterTune page, or, with it
      * off, show the page on its own (with a Back chip). Nothing while the tile isn't in use.
      */
     fun openTarget(pagerOn: Boolean, tileInUse: Boolean): OpenTarget = when {
@@ -45,27 +46,6 @@ object ClusterTunePageModel {
     }
 
     enum class OpenTarget { PAGER_PAGE, STANDALONE, NONE }
-
-    /**
-     * The page the panel opens on: ClusterTune when the open-screen button asked for it just now, else the page the
-     * user left it on ([lastPage], see [PanelPages]). Always the main page while the pager is off.
-     */
-    fun initialPage(pagerOn: Boolean, openRequested: Boolean, lastPage: Int = 0): Int = when {
-        !pagerOn -> 0
-        openRequested -> 1
-        else -> PanelPages.restore(lastPage, 2)
-    }
-
-    /** Long-press enters Arrange mode only on the main page, settled, and never on the stand-alone ClusterTune page. */
-    fun arrangeAllowed(pagerOn: Boolean, settledPage: Int, standalone: Boolean): Boolean =
-        !standalone && (!pagerOn || settledPage == 0)
-
-    /**
-     * The nav bar slides away while the ClusterTune page is showing (#108): on its own, or as the pager's page 1.
-     * [currentPage] flips halfway through a swipe, so the bar leaves as the page arrives and returns on the way back.
-     */
-    fun navHidden(standalone: Boolean, pagerOn: Boolean, currentPage: Int): Boolean =
-        standalone || (pagerOn && currentPage == 1)
 
     /** A request older than this (the panel couldn't show at the time) is dropped instead of surprising a later open. */
     const val REQUEST_TTL_MS = 3_000L

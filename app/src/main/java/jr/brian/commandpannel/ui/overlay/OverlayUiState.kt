@@ -98,6 +98,8 @@ data class OverlayUiState(
     val onboardingStep: OverlayOnboardingStep? = null,
     /** "Swipe to ClusterTune" (#97): the panel pages sideways to ClusterTune ([ClusterTunePageModel.pagerOn]). */
     val clusterTuneSwipe: Boolean = false,
+    /** "System Shade" (#116): the panel gets a page left of main ([PanelPageModel.shadeOn]). */
+    val systemShade: Boolean = false,
     /** The ClusterTune tile is in the roster, so the repository reads ClusterTune. */
     val clusterTuneInUse: Boolean = false,
     /** What the ClusterTune page shows. */

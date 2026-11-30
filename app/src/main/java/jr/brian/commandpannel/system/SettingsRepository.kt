@@ -364,6 +364,7 @@ class SettingsRepository(
                 onboardingStep = if (prefs.getBoolean(OverlayOnboarding.KEY_SEEN, false)) null
                     else it.onboardingStep ?: OverlayOnboardingStep.WELCOME,
                 clusterTuneSwipe = prefs.getBoolean(jr.brian.commandpannel.ui.settings.ClusterTunePrefs.SWIPE_PAGE, false),
+                systemShade = prefs.getBoolean(SystemShadePrefs.ENABLED, false),
                 clusterTuneInUse = ClusterTuneRepository.TILE_KEY in enabledTileKeys(),
                 clusterTune = clusterTune.ui.value,
                 clusterTuneAllowLower = prefs.getBoolean(ClusterTuneRepository.PREF_ALLOW_LOWER, false),

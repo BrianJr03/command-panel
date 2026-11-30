@@ -60,20 +60,7 @@ class ClusterTunePageModelTest {
         assertEquals(OpenTarget.NONE, ClusterTunePageModel.openTarget(pagerOn = false, tileInUse = false))
     }
 
-    // ---- page reset ----
-
-    @Test
-    fun `a panel opens on the page it was left on, or ClusterTune when just asked for`() {
-        assertEquals(0, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = false))
-        assertEquals(1, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = false, lastPage = 1))
-        assertEquals(1, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = true))
-        assertEquals(1, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = true, lastPage = 0))
-        // With the pager off there's only the main page, whatever was saved.
-        assertEquals(0, ClusterTunePageModel.initialPage(pagerOn = false, openRequested = true))
-        assertEquals(0, ClusterTunePageModel.initialPage(pagerOn = false, openRequested = false, lastPage = 1))
-        // A saved page the pager doesn't have falls back to the main page.
-        assertEquals(0, ClusterTunePageModel.initialPage(pagerOn = true, openRequested = false, lastPage = 5))
-    }
+    // ---- page reset (the body pager's lookups are in PanelPageModelTest) ----
 
     @Test
     fun `a saved page is restored only when the pager still has it`() {
@@ -90,24 +77,6 @@ class ClusterTunePageModelTest {
         assertFalse(ClusterTunePageModel.requestFresh(1_000, 1_001 + ClusterTunePageModel.REQUEST_TTL_MS))
         assertFalse(ClusterTunePageModel.requestFresh(null, 1_000))
         assertFalse(ClusterTunePageModel.requestFresh(2_000, 1_000)) // clock went backwards: a reboot, not fresh
-    }
-
-    @Test
-    fun `arrange mode only from the settled main page`() {
-        assertTrue(ClusterTunePageModel.arrangeAllowed(pagerOn = false, settledPage = 0, standalone = false))
-        assertTrue(ClusterTunePageModel.arrangeAllowed(pagerOn = true, settledPage = 0, standalone = false))
-        assertFalse(ClusterTunePageModel.arrangeAllowed(pagerOn = true, settledPage = 1, standalone = false))
-        assertFalse(ClusterTunePageModel.arrangeAllowed(pagerOn = false, settledPage = 0, standalone = true))
-    }
-
-    @Test
-    fun `the nav bar hides only while the ClusterTune page shows`() {
-        assertFalse(ClusterTunePageModel.navHidden(standalone = false, pagerOn = false, currentPage = 0))
-        assertFalse(ClusterTunePageModel.navHidden(standalone = false, pagerOn = true, currentPage = 0))
-        assertTrue(ClusterTunePageModel.navHidden(standalone = false, pagerOn = true, currentPage = 1))
-        assertTrue(ClusterTunePageModel.navHidden(standalone = true, pagerOn = false, currentPage = 0))
-        // The pager turned off while on page 1 drops back to the main page; the stale page number doesn't hide the bar.
-        assertFalse(ClusterTunePageModel.navHidden(standalone = false, pagerOn = false, currentPage = 1))
     }
 
     // ---- header source ----

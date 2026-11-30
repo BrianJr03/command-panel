@@ -15,7 +15,7 @@ class PanelHintsTest {
         panelWindow = true, settled = true, animationsOn = true,
         onboarding = false, onboardingThisOpen = false, arranging = false, dialogOpen = false,
         ctStandalone = false, openRequested = false, peekedThisOpen = false,
-        ctPagerOn = true, ctSettledPage = 0, ctSeen = false,
+        ctPagerOn = true, onMain = true, ctSeen = false,
         dockOn = true, dockSeen = false,
     )
 
@@ -58,19 +58,36 @@ class PanelHintsTest {
     }
 
     @Test
-    fun `never on the ClusterTune page or when the panel opened to it`() {
+    fun `never on a side page or when the panel opened to ClusterTune`() {
         assertNull(PanelHints.next(ready.copy(ctStandalone = true)))
         assertNull(PanelHints.next(ready.copy(openRequested = true)))
-        assertNull(PanelHints.next(ready.copy(ctSettledPage = 1)))
-        // The nav bar is hidden on the ClusterTune page, so the dock waits too.
-        assertNull(PanelHints.next(ready.copy(ctSeen = true, ctSettledPage = 1)))
+        assertNull(PanelHints.next(ready.copy(onMain = false)))
+        // The nav bar is hidden on the side pages, so the dock waits too.
+        assertNull(PanelHints.next(ready.copy(ctSeen = true, onMain = false)))
     }
 
     @Test
-    fun `settling on page 1 counts as a swipe unless the open request took it there`() {
+    fun `settling on the hint's page counts as a swipe unless a request took it there`() {
+        assertTrue(PanelHints.swipeCounts(Hint.CLUSTER_TUNE, PanelPage.CLUSTERTUNE, requestedPage = null))
+        assertFalse(PanelHints.swipeCounts(Hint.CLUSTER_TUNE, PanelPage.CLUSTERTUNE, requestedPage = PanelPage.CLUSTERTUNE))
+        assertFalse(PanelHints.swipeCounts(Hint.CLUSTER_TUNE, PanelPage.MAIN, requestedPage = null))
+        // System Shade is on the other side: settling there isn't a swipe to ClusterTune (#116).
+        assertFalse(PanelHints.swipeCounts(Hint.CLUSTER_TUNE, PanelPage.SHADE, requestedPage = null))
+        // The dock pages in the nav bar, not the body.
+        for (page in PanelPage.entries) assertFalse(PanelHints.swipeCounts(Hint.DOCK, page, requestedPage = null))
+    }
+
+    @Test
+    fun `the dock settling on page 1 counts as a swipe unless a request took it there`() {
         assertTrue(PanelHints.swipeCounts(settledPage = 1, viaRequest = false))
         assertFalse(PanelHints.swipeCounts(settledPage = 1, viaRequest = true))
         assertFalse(PanelHints.swipeCounts(settledPage = 0, viaRequest = false))
+    }
+
+    @Test
+    fun `body hints name the page they peek toward`() {
+        assertEquals(PanelPage.CLUSTERTUNE, Hint.CLUSTER_TUNE.page)
+        assertNull(Hint.DOCK.page)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui.overlay
 
+import jr.brian.commandpannel.BuildConfig
 import jr.brian.commandpannel.R
 import androidx.compose.ui.res.stringResource
 import android.content.res.Configuration
@@ -77,9 +78,14 @@ fun OverlayRoot(
         // The dummy bool: onboarding shows the Launch button (and points at it) even before an app is chosen.
         val onboarding = state.onboardingStep != null
 
-        // "Swipe to ClusterTune" (#97): the body pages sideways to ClusterTune; with it off, the panel is as before.
+        // The body pages sideways (#97, #116): System Shade | main | ClusterTune, each side page only while it's on. With
+        // both off, the panel is as before. Every lookup goes by page (PanelPageModel), never by a fixed index.
         val panelWindow = windowBlur != null
         val ctPagerOn = ClusterTunePageModel.pagerOn(state.clusterTuneSwipe, state.clusterTuneInUse, onboarding, panelWindow)
+        val shadeOn = PanelPageModel.shadeOn(state.systemShade, onboarding, panelWindow)
+        val pages = remember(shadeOn, ctPagerOn) { PanelPageModel.pages(shadeOn, ctPagerOn) }
+        val pagerOn = PanelPageModel.pagerOn(pages)
+        val pagesNow by androidx.compose.runtime.rememberUpdatedState(pages)
         // Each show builds a new panel: it opens on the page the user left it on, or ClusterTune when "Open ClusterTune
         // screen" asked just now.
         val openRequested = remember {
@@ -87,12 +93,30 @@ fun OverlayRoot(
                 ClusterTunePanelRequest.requestedAt.value, android.os.SystemClock.elapsedRealtime(),
             )
         }
-        val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-            initialPage = ClusterTunePageModel.initialPage(ctPagerOn, openRequested, if (panelWindow) PanelPages.body else 0),
-        ) { 2 }
-        if (panelWindow) androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) { PanelPages.body = pagerState.settledPage }
-        // "Open ClusterTune screen" took the pager to page 1, so settling there isn't the user's swipe (#114).
-        var ctViaRequest by remember { mutableStateOf(openRequested) }
+        val initialPage = remember {
+            PanelPageModel.initialPage(pages, openRequested, if (panelWindow) PanelPages.body else PanelPage.MAIN)
+        }
+        val pagerState = androidx.compose.foundation.pager.rememberPagerState(initialPage = initialPage) { pages.size }
+        // The page showing, by page: a side page turning on or off moves the indexes, not the user.
+        var bodyPage by remember { mutableStateOf(PanelPageModel.pageAt(pages, initialPage)) }
+        androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) {
+            bodyPage = PanelPageModel.pageAt(pagesNow, pagerState.settledPage)
+        }
+        // A side page turning on keeps the user where they are; turning off the one showing (or onboarding starting)
+        // drops back to main, so turning it on again starts there.
+        androidx.compose.runtime.LaunchedEffect(pages) {
+            val target = PanelPageModel.keep(pages, bodyPage)
+            val index = PanelPageModel.indexOf(pages, target)
+            if (pagerState.currentPage != index) pagerState.requestScrollToPage(index)
+            bodyPage = target
+        }
+        androidx.compose.runtime.LaunchedEffect(bodyPage) {
+            if (panelWindow) PanelPages.body = bodyPage
+            if (BuildConfig.DEBUG && panelWindow) android.util.Log.d(OverlayDebug.TAG, "panel page ${bodyPage.name}")
+        }
+        // A request took the pager to this page ("Open ClusterTune screen"), so settling there isn't the user's swipe
+        // (#114). Cleared once the pager is back on main.
+        var requestedPage by remember { mutableStateOf(if (openRequested) PanelPage.CLUSTERTUNE else null) }
         // The ClusterTune page on its own, with a Back chip (the open-screen button while the pager is off).
         var ctStandalone by remember {
             mutableStateOf(
@@ -100,16 +124,12 @@ fun OverlayRoot(
                     ClusterTunePageModel.openTarget(ctPagerOn, state.clusterTuneInUse) == ClusterTunePageModel.OpenTarget.STANDALONE,
             )
         }
-        // The ClusterTune card's lock (#107): not saved, and locked again whenever the page is left (main page settled,
+        // The ClusterTune card's lock (#107): not saved, and locked again whenever the page is left (another page settled,
         // or the stand-alone page opened or closed), so it's locked every time the page opens.
         var ctLocked by remember { mutableStateOf(true) }
-        androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) { if (pagerState.settledPage == 0) ctLocked = true }
+        androidx.compose.runtime.LaunchedEffect(bodyPage) { if (bodyPage != PanelPage.CLUSTERTUNE) ctLocked = true }
         androidx.compose.runtime.LaunchedEffect(ctStandalone) { ctLocked = true }
         val uiScope = androidx.compose.runtime.rememberCoroutineScope()
-        // Turning the pager off (or onboarding starting) drops back to the main page, so turning it on starts there.
-        androidx.compose.runtime.LaunchedEffect(ctPagerOn) {
-            if (!ctPagerOn && pagerState.currentPage != 0) pagerState.requestScrollToPage(0)
-        }
         if (panelWindow) {
             val pagerOnNow by androidx.compose.runtime.rememberUpdatedState(ctPagerOn)
             val inUseNow by androidx.compose.runtime.rememberUpdatedState(state.clusterTuneInUse)
@@ -122,8 +142,10 @@ fun OverlayRoot(
                     when (ClusterTunePageModel.openTarget(pagerOnNow, inUseNow)) {
                         ClusterTunePageModel.OpenTarget.PAGER_PAGE -> {
                             ctStandalone = false
-                            ctViaRequest = true
-                            if (settled) pagerState.animateScrollToPage(1) else pagerState.scrollToPage(1)
+                            val index = PanelPageModel.indexOf(pagesNow, PanelPage.CLUSTERTUNE)
+                            if (index < 0) return@collect
+                            requestedPage = PanelPage.CLUSTERTUNE
+                            if (settled) pagerState.animateScrollToPage(index) else pagerState.scrollToPage(index)
                         }
                         ClusterTunePageModel.OpenTarget.STANDALONE -> ctStandalone = true
                         ClusterTunePageModel.OpenTarget.NONE -> Unit
@@ -131,14 +153,15 @@ fun OverlayRoot(
                 }
             }
         }
-        // A nav tab also leaves the ClusterTune page for the main one.
+        // A nav tab also leaves a side page for the main one.
         val selectTab: (OverlayTab) -> Unit = {
             tab = it
             actions.setNavTab(it)
             ctStandalone = false
-            if (ctPagerOn && pagerState.currentPage != 0) uiScope.launch { pagerState.animateScrollToPage(0) }
+            val main = PanelPageModel.mainIndex(pages)
+            if (pagerOn && pagerState.currentPage != main) uiScope.launch { pagerState.animateScrollToPage(main) }
         }
-        val arrangeAllowed = ClusterTunePageModel.arrangeAllowed(ctPagerOn, pagerState.settledPage, ctStandalone)
+        val arrangeAllowed = PanelPageModel.arrangeAllowed(pages, pagerState.settledPage, ctStandalone)
         var launchBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
 
         // Modal tiles open a dialog; instant tiles run their action.
@@ -177,23 +200,28 @@ fun OverlayRoot(
                 openRequested = openRequested,
                 peekedThisOpen = peekedThisOpen,
                 ctPagerOn = ctPagerOn,
-                ctSettledPage = if (ctPagerOn) pagerState.settledPage else 0,
+                onMain = !pagerOn || PanelPageModel.pageAt(pages, pagerState.settledPage) == PanelPage.MAIN,
                 ctSeen = state.ctSwipeHintSeen,
                 dockOn = dockOn,
                 dockSeen = state.dockSwipeHintSeen,
             ),
         )
+        // Body hints peek toward their own page, left or right of main (#116); the dock's runs in the nav bar.
         androidx.compose.runtime.LaunchedEffect(hint) {
-            if (hint != PanelHints.Hint.CLUSTER_TUNE) return@LaunchedEffect
+            val peek = hint?.takeIf { it.page != null } ?: return@LaunchedEffect
+            val toward = PanelPageModel.indexOf(pagesNow, peek.page!!)
+            if (toward < 0) return@LaunchedEffect
             kotlinx.coroutines.delay(PanelHints.START_DELAY_MS)
-            pagerState.runHintPeek(hint, uiScope) {
+            pagerState.runHintPeek(peek, uiScope, toward = toward, home = PanelPageModel.mainIndex(pagesNow)) {
                 peekedThisOpen = true
-                actions.markPanelHintSeen(hint)
+                actions.markPanelHintSeen(peek)
             }
         }
-        androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) {
-            if (PanelHints.swipeCounts(pagerState.settledPage, ctViaRequest)) actions.markPanelHintSeen(PanelHints.Hint.CLUSTER_TUNE)
-            if (pagerState.settledPage == 0) ctViaRequest = false
+        androidx.compose.runtime.LaunchedEffect(bodyPage) {
+            for (h in PanelHints.Hint.entries) {
+                if (PanelHints.swipeCounts(h, bodyPage, requestedPage)) actions.markPanelHintSeen(h)
+            }
+            if (bodyPage == PanelPage.MAIN) requestedPage = null
         }
         val navBar: @Composable () -> Unit = {
             ArrangeableCard(OverlayCardId.NAV_BAR, arrange, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 15.dp)) {
@@ -263,9 +291,12 @@ fun OverlayRoot(
                     .then(if (arrangeAllowed) Modifier.longPressToArrange(arrange) else Modifier),
             ) {
                 Spacer(Modifier.height(10.dp))
-                if (showStatusBar) StatusBar(state, actions, pager = pagerState.takeIf { ctPagerOn && !ctStandalone })
-                // The nav bar slides away on the ClusterTune page to give it the room (#108), toward its own edge.
-                val navShown = !ClusterTunePageModel.navHidden(ctStandalone, ctPagerOn, pagerState.currentPage)
+                if (showStatusBar) StatusBar(state, actions, pager = pagerState.takeIf { pagerOn && !ctStandalone })
+                // The nav bar slides away on the side pages to give them the room (#108, #116), toward its own edge.
+                val navShown = !PanelPageModel.navHidden(ctStandalone, pages, pagerState.currentPage)
+                androidx.compose.runtime.LaunchedEffect(navShown) {
+                    if (BuildConfig.DEBUG && panelWindow) android.util.Log.d(OverlayDebug.TAG, "panel nav ${if (navShown) "shown" else "hidden"}")
+                }
                 val navSlide: @Composable (Alignment.Vertical) -> Unit = { edge ->
                     androidx.compose.animation.AnimatedVisibility(
                         visible = navShown,
@@ -293,20 +324,30 @@ fun OverlayRoot(
                         locked = ctLocked, onLockedChange = { ctLocked = it },
                     )
                 }
+                // The System Shade page (#116); its content replaces the placeholder.
+                val shadePage: @Composable (Modifier) -> Unit = { m ->
+                    SystemShadePagePlaceholder(m.padding(horizontal = 15.dp, vertical = 5.dp))
+                }
                 when {
                     ctStandalone -> clusterTunePage(Modifier.fillMaxWidth().weight(1f)) { ctStandalone = false }
-                    ctPagerOn -> androidx.compose.foundation.pager.HorizontalPager(
+                    pagerOn -> androidx.compose.foundation.pager.HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        // The ClusterTune page exists only while it's on screen.
+                        // The side pages exist only while they're on screen.
                         beyondViewportPageCount = 0,
+                        // Keyed by page, so a side page turning on or off keeps the one showing.
+                        key = { PanelPageModel.pageAt(pages, it) },
                         // Arrange mode drags cards; the pager stays put meanwhile. An unlocked ClusterTune card (#107)
                         // stops swipes too, so a slider drag can never turn the page. The nav bar is hidden there (#108),
                         // so the way out is to lock the card and swipe back.
                         userScrollEnabled = ClusterTuneLock.pagerSwipe(ctLocked, arrange.isArranging),
                         verticalAlignment = Alignment.Top,
-                    ) { page ->
-                        if (page == 0) tabContent(Modifier.fillMaxSize()) else clusterTunePage(Modifier.fillMaxSize(), null)
+                    ) { index ->
+                        when (PanelPageModel.pageAt(pages, index)) {
+                            PanelPage.SHADE -> shadePage(Modifier.fillMaxSize())
+                            PanelPage.MAIN -> tabContent(Modifier.fillMaxSize())
+                            PanelPage.CLUSTERTUNE -> clusterTunePage(Modifier.fillMaxSize(), null)
+                        }
                     }
                     else -> tabContent(Modifier.fillMaxWidth().weight(1f))
                 }
