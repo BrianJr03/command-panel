@@ -162,6 +162,9 @@ private fun DockPager(
 /** A nav button's circle: larger when names are hidden, which still fits in the height a named button takes. */
 private fun navCircle(showLabels: Boolean): Dp = if (showLabels) 44.dp else 52.dp
 
+/** A dock app's circle: a step bigger than the nav buttons', since launcher art carries its own margin. */
+private fun dockCircle(showLabels: Boolean): Dp = if (showLabels) 52.dp else 60.dp
+
 /** The dock's apps, spaced like the nav buttons. A missing app shows the stock glyph and a "Not installed" label. */
 @Composable
 private fun DockRow(apps: List<DockApp>, onDockApp: (ComponentName) -> Unit, showLabels: Boolean, modifier: Modifier) {
@@ -174,7 +177,7 @@ private fun DockRow(apps: List<DockApp>, onDockApp: (ComponentName) -> Unit, sho
     ) {
         apps.take(AppDock.MAX).forEachIndexed { index, app ->
             TccIconButton(
-                icon = TileIcon.App(app.component), label = app.label ?: missing, circleSize = navCircle(showLabels),
+                icon = TileIcon.App(app.component), label = app.label ?: missing, circleSize = dockCircle(showLabels),
                 contentDescription = stringResource(R.string.overlay_dock_open, app.label ?: missing),
                 modifier = Modifier.debugBounds("dock_app_$index"),
                 variant = nav, index = index, showLabel = showLabels, onClick = { onDockApp(app.component) },

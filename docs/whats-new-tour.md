@@ -6,10 +6,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
-- **Bigger icons without names**
-  - Where: panel: nav bar and app dock, with Hide button names or Hide app names on
+- **Bigger nav bar and app dock icons**
+  - Where: panel: nav bar and app dock
   - Spot: none
-  - Callout: With names hidden, the panel's nav bar and app dock icons grow a little bigger so they're easier to tap.
+  - Callout: The panel's app dock icons are bigger, and with Hide button names on, the nav bar's icons grow too, so they're easier to tap.
 - **Auto Tune and app detection on the ClusterTune page**
   - Where: panel: the ClusterTune page, under the profile name
   - Spot: none
