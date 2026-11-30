@@ -113,6 +113,8 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     APP_DOCK_CARD,
     TILE_LABELS, TILE_ORDER, TILE_PICKER,
     OVERLAY_THEME, FOLLOW_LOOK, RGB_ACCENT,
+    /** Appearance's "System colors from Ambient LED" switch (#101), its own spot so it isn't joined to Accent's. */
+    SYSTEM_COLORS,
     ACTIVE_LOOK, MIX, MY_LOOKS, PACKS, REPOS, DEFAULT_REPO, BUILTIN,
     /** The selected row in the built-in list (followed while the overlay onboarding's theme step runs). */
     BUILTIN_SELECTED,
@@ -272,7 +274,7 @@ internal val WHATS_NEW_TOURS: Map<String, List<TourStep>> = mapOf(
         // Per-app (#99) is a card that shows once ClusterTune connects, so the step lights the section's main card.
         TourStep(SettingsCategory.CLUSTERTUNE, TourSpot.CLUSTERTUNE_SECTION, R.string.tour_new_clustertune_apps_title, R.string.tour_new_clustertune_apps_body),
         TourStep(SettingsCategory.NAV_BAR, TourSpot.APP_DOCK_CARD, R.string.settings_dock_header, R.string.tour_new_app_dock_body),
-        TourStep(SettingsCategory.APPEARANCE, TourSpot.RGB_ACCENT, R.string.settings_os_monet_led, R.string.tour_new_system_colors_body),
+        TourStep(SettingsCategory.APPEARANCE, TourSpot.SYSTEM_COLORS, R.string.settings_os_monet_led, R.string.tour_new_system_colors_body),
         TourStep(null, null, R.string.tour_new_fixes_v016_title, R.string.tour_new_fixes_v016_body),
         whatsNewDone,
     ),

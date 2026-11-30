@@ -62,7 +62,7 @@ class WhatsNewTourTest {
         assertEquals(2, clusterTune.size)
         assertTrue(clusterTune.all { it.section == SettingsCategory.CLUSTERTUNE })
         assertEquals(SettingsCategory.NAV_BAR, steps.single { it.spot == TourSpot.APP_DOCK_CARD }.section)
-        assertEquals(SettingsCategory.APPEARANCE, steps.single { it.spot == TourSpot.RGB_ACCENT }.section)
+        assertEquals(SettingsCategory.APPEARANCE, steps.single { it.spot == TourSpot.SYSTEM_COLORS }.section)
         // The panel page, its limits and the fixes happen on the panel (or in the background): text steps.
         for (title in listOf(
             R.string.tour_new_clustertune_page_title,
