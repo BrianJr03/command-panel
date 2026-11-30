@@ -45,6 +45,8 @@
         <intent>
             <action android:name="jr.brian.commandpanel.plugin.action.PANEL_PLUGIN" />
         </intent>
+        <!-- ClusterTune's API provider (ClusterTuneRepository); without it, contentResolver.call can't find it. -->
+        <provider android:authorities="com.aure.clustertune.api" />
     </queries>
 
     <application

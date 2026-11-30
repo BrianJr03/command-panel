@@ -1,0 +1,423 @@
+package jr.brian.commandpannel.system
+
+import android.content.ContentResolver
+import android.content.Context
+import android.content.SharedPreferences
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Bundle
+import android.util.Log
+import jr.brian.commandpannel.system.ClusterTuneContract as Ct
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import jr.brian.commandpannel.ui.settings.ClusterTunePrefs
+import jr.brian.commandpannel.ui.settings.ClusterTuneRestore
+import jr.brian.commandpannel.ui.settings.ClusterTuneRestoreAction
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** The real transport: `ContentResolver.call` on ClusterTune's provider. Blocking; never call it on the main thread. */
+class ContentResolverTransport(private val resolver: ContentResolver) : ClusterTuneTransport {
+    private val uri = Uri.parse(Ct.URI)
+
+    override fun call(method: String, arg: String?, ifRevision: String?): Reply {
+        val extras = Bundle().apply {
+            putInt(Ct.EXTRA_API_VERSION, Ct.API_VERSION)
+            if (ifRevision != null) putString(Ct.EXTRA_IF_REVISION, ifRevision)
+        }
+        val bundle = try {
+            resolver.call(uri, method, arg, extras)
+        } catch (_: IllegalArgumentException) {
+            null // no provider: ClusterTune isn't installed (or <queries> lacks the authority)
+        } catch (e: SecurityException) {
+            return Reply(false, Ct.CODE_ACCESS_DENIED, e.message, "{}")
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "$method failed", e)
+            return Reply(false, Reply.CODE_TRANSPORT_FAILED, e.message, "{}")
+        } ?: return Reply.notInstalled()
+        val ok = bundle.getBoolean(Ct.KEY_OK)
+        return Reply(
+            ok = ok,
+            code = bundle.getString(Ct.KEY_CODE) ?: if (ok) Ct.CODE_OK else Ct.CODE_OPERATION_FAILED,
+            message = bundle.getString(Ct.KEY_MESSAGE),
+            dataJson = bundle.getString(Ct.KEY_DATA) ?: "{}",
+        )
+    }
+
+    private companion object {
+        const val TAG = "ClusterTune"
+    }
+}
+
+/**
+ * ClusterTune (#94): live state, tuning, profiles, device steps and per-app assignments as one [ui] flow, plus the
+ * writes. One per process ([get]), so the service's panel and the companion share it.
+ *
+ * - Every call runs on [calls], its own single IO thread, never [SettingsRepository]'s root-write queue: the first
+ *   call can block for up to 60 s on ClusterTune's access question, and brightness or fan writes must not wait on it.
+ * - No polling. One `ContentObserver` on the authority (descendants included) re-reads what changed, after a
+ *   [DEBOUNCE_MS] quiet spell. While the screen is off, changes are only noted and read on screen-on.
+ * - Active only while the feature is in use ([isFeatureInUse]) and someone needs it: the service ([start] / [stop])
+ *   or an open companion screen ([acquire] / [release]). Otherwise there is no observer and no call, so a user who
+ *   never turns it on is never asked for access.
+ * - Restore: before Command Panel's first tuning write, the tuning is saved to [PREF_SNAPSHOT]. When the feature goes
+ *   out of use, it is put back and the snapshot cleared; if ClusterTune can't be reached, the snapshot stays and the
+ *   restore is tried again on the next [start] or [acquire].
+ */
+class ClusterTuneRepository private constructor(
+    private val context: Context,
+    private val prefs: SharedPreferences,
+    private val client: ClusterTuneClient = ClusterTuneClient(ContentResolverTransport(context.contentResolver)),
+) {
+    val ui: StateFlow<ClusterTuneUi> = client.ui
+
+    private val _notices = MutableSharedFlow<Int>(extraBufferCapacity = 4)
+
+    /** String ids to show the user: why a restore didn't happen. The service shows them as toasts. */
+    val notices: SharedFlow<Int> = _notices.asSharedFlow()
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val calls = Dispatchers.IO.limitedParallelism(1)
+    private val scope = CoroutineScope(SupervisorJob() + calls)
+
+    // Main-thread state (start/stop, acquire/release, screen and pref callbacks all arrive there).
+    private var serviceStarted = false
+    private var holders = 0
+    private var screenInteractive = true
+    private var active = false
+    private var inUse = isFeatureInUse()
+    private var debounceJob: Job? = null
+    private var backoffJob: Job? = null
+    private var recheckJob: Job? = null
+
+    /** When the status turned `access_pending` ([CtAccessRecheck]'s window), or null while it isn't. */
+    private var accessPendingSince: Long? = null
+
+    // Written from the observer's binder thread, drained on [calls].
+    private val pending = mutableSetOf<CtRead>()
+
+    @Volatile
+    private var appsWatched = false
+
+    /** A tile tap's write is under way; further taps are ignored until it's done. */
+    private val tapInFlight = AtomicBoolean(false)
+
+    private val observer = object : ContentObserver(null) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            val reads = CtRead.forPath(uri?.path, appsWatched)
+            if (reads.isEmpty()) return
+            synchronized(pending) { pending += reads }
+            scope.launch(Dispatchers.Main.immediate) { scheduleFlush() }
+        }
+    }
+
+    // Held in a field: SharedPreferences only keeps a weak reference to its listeners.
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key in ACTIVATION_KEYS) onUseChanged()
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(prefListener)
+    }
+
+    /** The service started (its panel needs the tile's state). */
+    fun start() {
+        serviceStarted = true
+        syncActive()
+        retryRestore()
+    }
+
+    fun stop() {
+        serviceStarted = false
+        syncActive()
+    }
+
+    /** A companion screen that shows ClusterTune opened; pair with [release]. */
+    fun acquire() {
+        holders++
+        syncActive()
+        retryRestore()
+    }
+
+    fun release() {
+        if (holders > 0) holders--
+        cancelRecheck()
+        syncActive()
+    }
+
+    /** From [SettingsRepository.setScreenInteractive] (#91/#92): read what changed on screen-on, stop retrying on off. */
+    fun setScreenInteractive(on: Boolean) {
+        if (screenInteractive == on) return
+        screenInteractive = on
+        if (!active) return
+        if (on) {
+            synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING) }
+            scheduleFlush()
+        } else {
+            debounceJob?.cancel(); debounceJob = null
+            backoffJob?.cancel(); backoffJob = null
+            cancelRecheck()
+        }
+    }
+
+    /** Main thread. The tile roster changed: restore if the feature just went out of use. */
+    private fun onUseChanged() {
+        val now = isFeatureInUse()
+        val wasInUse = inUse
+        inUse = now
+        // Queued on [calls] before syncActive's reset, so the restore still sees what was read.
+        if (wasInUse && !now) scope.launch { restoreSnapshot(notify = true) }
+        syncActive()
+    }
+
+    private fun syncActive() {
+        val want = inUse && (serviceStarted || holders > 0)
+        if (want == active) return
+        active = want
+        val resolver = context.contentResolver
+        if (want) {
+            resolver.registerContentObserver(Uri.parse(Ct.URI), true, observer)
+            synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES, CtRead.DEVICE) }
+            if (appsWatched) synchronized(pending) { pending += CtRead.APPS }
+            scheduleFlush(immediate = true)
+        } else {
+            resolver.unregisterContentObserver(observer)
+            debounceJob?.cancel(); debounceJob = null
+            backoffJob?.cancel(); backoffJob = null
+            cancelRecheck()
+            accessPendingSince = null
+            synchronized(pending) { pending.clear() }
+            scope.launch { client.reset() }
+        }
+    }
+
+    /** Whether `app.list` is kept fresh; on only while the companion's per-app list is open. */
+    fun setAppsWatched(watched: Boolean) {
+        if (appsWatched == watched) return
+        appsWatched = watched
+        if (watched && active) {
+            synchronized(pending) { pending += CtRead.APPS }
+            scheduleFlush(immediate = true)
+        }
+    }
+
+    /** Reads everything again, for example after the user answered the access question. */
+    fun refresh() {
+        if (!active) return
+        synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES, CtRead.DEVICE) }
+        scheduleFlush(immediate = true)
+    }
+
+    suspend fun applyProfile(id: String): CtWriteOutcome = withContext(calls) {
+        saveSnapshotIfMissing()
+        client.applyProfile(id)
+    }
+
+    suspend fun setTuning(json: String): CtWriteOutcome = withContext(calls) {
+        saveSnapshotIfMissing()
+        client.setTuning(json)
+    }
+
+    suspend fun setApp(pkg: String, assignment: CtAppAssignment): CtWriteOutcome =
+        withContext(calls) { client.setApp(pkg, assignment) }
+    suspend fun clearApp(pkg: String): CtWriteOutcome = withContext(calls) { client.clearApp(pkg) }
+
+    /**
+     * The tile's tap: applies the profile after the live one in the cycle ([ClusterTuneTile.cycle]). [onResult] gets
+     * the outcome on a background thread, or null when there is nothing to cycle. Returns false, doing nothing, while
+     * the previous tap's call is still in flight.
+     */
+    fun cycleNext(onResult: (CtWriteOutcome?) -> Unit): Boolean {
+        if (!tapInFlight.compareAndSet(false, true)) return false
+        scope.launch {
+            try {
+                val ui = client.ui.value
+                val cycle = ClusterTuneTile.cycle(prefs.getString(ClusterTunePrefs.CYCLE, null), ui.profiles?.profiles)
+                val target = ClusterTuneTile.next(cycle, ui.state?.profile?.id)
+                val outcome = target?.let {
+                    saveSnapshotIfMissing()
+                    client.applyProfile(it)
+                }
+                onResult(outcome)
+            } catch (e: Exception) {
+                Log.w(TAG, "cycle failed", e)
+            } finally {
+                tapInFlight.set(false)
+            }
+        }
+        return true
+    }
+
+    /** In use while the tile is in the roster; the companion's switch adds and removes it. */
+    private fun isFeatureInUse(): Boolean =
+        prefs.getString(PREF_ENABLED_TILES, null)?.split(",")?.contains(TILE_KEY) == true
+
+    /** On [calls]. Saves the tuning as it is now, unless a snapshot from an earlier first write is still there. */
+    private fun saveSnapshotIfMissing() {
+        if (prefs.contains(PREF_SNAPSHOT)) return
+        val tuning = client.ui.value.tuning ?: run {
+            client.refresh(setOf(CtRead.TUNING))
+            client.ui.value.tuning
+        } ?: return
+        prefs.edit().putString(PREF_SNAPSHOT, ClusterTuneSnapshot.encode(ClusterTuneSnapshot.of(tuning))).apply()
+    }
+
+    /** Main thread. A restore that couldn't reach ClusterTune earlier, tried again while the feature is off. */
+    private fun retryRestore() {
+        if (!inUse && prefs.contains(PREF_SNAPSHOT)) scope.launch { restoreSnapshot(notify = false) }
+    }
+
+    /**
+     * On [calls]. Puts the snapshot back without `if_revision` (the revision has moved on by design) and clears it,
+     * as [ClusterTuneRestore.decide] says. Keeps it when ClusterTune can't be reached or the write fails. Only the
+     * restore the user just asked for ([notify]) says why it didn't happen; quiet retries don't toast every start.
+     */
+    private fun restoreSnapshot(notify: Boolean) {
+        if (isFeatureInUse()) return
+        val raw = prefs.getString(PREF_SNAPSHOT, null) ?: return
+        val snapshot = ClusterTuneSnapshot.decode(raw)
+        if (snapshot == null) {
+            clearSnapshot(raw)
+            return
+        }
+        client.refresh(setOf(CtRead.STATE, CtRead.PROFILES))
+        val ui = client.ui.value
+        if (ui.status == ClusterTuneStatus.NotInstalled) {
+            clearSnapshot(raw) // uninstalled: nothing left to restore
+            return
+        }
+        val ids = ui.profiles?.profiles?.map { it.id }?.toSet()
+        val action = ClusterTuneRestore.decide(
+            ClusterTuneSnapshot.toRestore(snapshot, ids),
+            ready = ui.status == ClusterTuneStatus.Ready,
+            profileIds = ids,
+            liveProfileId = ui.state?.profile?.id,
+        )
+        val outcome = when (action) {
+            is ClusterTuneRestoreAction.ApplyProfile -> client.applyProfile(action.id, conditional = false).let { out ->
+                // Deleted since we last read the list: put the saved values back instead.
+                val gone = out is CtWriteOutcome.Error && out.status == ClusterTuneStatus.Failed(Ct.CODE_PROFILE_NOT_FOUND)
+                val values = if (gone) ClusterTuneSnapshot.valuesJson(snapshot) else null
+                if (values != null) client.setTuning(values, conditional = false) else out
+            }
+            is ClusterTuneRestoreAction.SetTuning -> client.setTuning(action.json, conditional = false)
+            ClusterTuneRestoreAction.ClearOnly -> null
+            is ClusterTuneRestoreAction.Report -> {
+                if (notify) _notices.tryEmit(action.messageRes)
+                if (action.clearSnapshot) clearSnapshot(raw)
+                return
+            }
+        }
+        if (outcome == null || outcome is CtWriteOutcome.Done) {
+            clearSnapshot(raw)
+        } else {
+            Log.w(TAG, "restore failed, kept for later: $outcome")
+            if (notify) _notices.tryEmit(jr.brian.commandpannel.R.string.msg_clustertune_restore_unavailable)
+        }
+    }
+
+    /** Clears the snapshot only if it is still [raw], so a newer one saved meanwhile survives. */
+    private fun clearSnapshot(raw: String) {
+        if (prefs.getString(PREF_SNAPSHOT, null) == raw) prefs.edit().remove(PREF_SNAPSHOT).apply()
+    }
+
+    /** Main thread. Reads [pending] once changes have been quiet for [DEBOUNCE_MS] and the screen is on. */
+    private fun scheduleFlush(immediate: Boolean = false) {
+        if (!active || !screenInteractive) return
+        backoffJob?.cancel(); backoffJob = null
+        debounceJob?.cancel()
+        debounceJob = scope.launch(Dispatchers.Main.immediate) {
+            if (!immediate) delay(DEBOUNCE_MS)
+            // Not a child of debounceJob, so a newer change can't cancel a read that's already under way.
+            scope.launch { flush(attempt = 0) }
+        }
+    }
+
+    /** On [calls]. */
+    private suspend fun flush(attempt: Int) {
+        val reads = synchronized(pending) { pending.toSet().also { pending.clear() } }
+        if (reads.isEmpty()) return
+        runCatching { client.refresh(reads) }.onFailure { Log.w(TAG, "refresh failed", it) }
+        val status = client.ui.value.status
+        withContext(Dispatchers.Main.immediate) {
+            if (status is ClusterTuneStatus.Unavailable && status.reason == Ct.REASON_HOST_UNAVAILABLE &&
+                attempt < HOST_RETRIES
+            ) {
+                scheduleRetry(reads, attempt + 1)
+            }
+            syncAccessRecheck(status)
+        }
+    }
+
+    /**
+     * Main thread. While access is pending and the repository is active with the screen on, reads again every few
+     * seconds within [CtAccessRecheck]'s window, since granting access sends no notification. Stops once the status
+     * changes, on screen-off, on [release], or when the window ends.
+     */
+    private fun syncAccessRecheck(status: ClusterTuneStatus) {
+        if (status != ClusterTuneStatus.AccessPending) {
+            accessPendingSince = null
+            cancelRecheck()
+            return
+        }
+        if (!active || !screenInteractive || recheckJob?.isActive == true) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val since = accessPendingSince ?: now.also { accessPendingSince = it }
+        val wait = CtAccessRecheck.nextDelay(since, now) ?: return
+        recheckJob = scope.launch(Dispatchers.Main.immediate) {
+            delay(wait)
+            synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES, CtRead.DEVICE) }
+            scope.launch { flush(attempt = 0) }
+        }
+    }
+
+    private fun cancelRecheck() {
+        recheckJob?.cancel(); recheckJob = null
+    }
+
+    /** Main thread. A few spaced retries while the privileged host starts; screen-off or any new change cancels them. */
+    private fun scheduleRetry(reads: Set<CtRead>, attempt: Int) {
+        if (!active || !screenInteractive) return
+        backoffJob?.cancel()
+        backoffJob = scope.launch(Dispatchers.Main.immediate) {
+            delay(HOST_RETRY_BASE_MS * attempt)
+            synchronized(pending) { pending += reads }
+            scope.launch { flush(attempt) }
+        }
+    }
+
+    companion object {
+        private const val TAG = "ClusterTune"
+
+        /** The tile's key in the roster ([QuickSettingTileId.CLUSTER_TUNE]), checked in the raw csv. */
+        const val TILE_KEY = "cluster_tune"
+        const val PREF_ENABLED_TILES = "qs_enabled_tiles"
+
+        /** Prefs whose change can switch the feature on or off. */
+        val ACTIVATION_KEYS = setOf(PREF_ENABLED_TILES)
+
+        /** The tuning before Command Panel's first write ([ClusterTuneSnapshot]), restored when the feature is off. */
+        const val PREF_SNAPSHOT = "clustertune_restore_snapshot"
+
+        const val DEBOUNCE_MS = 150L
+        const val HOST_RETRIES = 3
+        const val HOST_RETRY_BASE_MS = 3_000L
+
+        @Volatile
+        private var instance: ClusterTuneRepository? = null
+
+        /** The process's one instance, on the application context. */
+        fun get(context: Context): ClusterTuneRepository = instance ?: synchronized(this) {
+            instance ?: context.applicationContext.let { app -> ClusterTuneRepository(app, Prefs.of(app)) }
+                .also { instance = it }
+        }
+    }
+}
