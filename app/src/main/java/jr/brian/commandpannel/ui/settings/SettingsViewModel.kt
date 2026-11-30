@@ -231,7 +231,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Extras → ClusterTune (#95), over the ClusterTune repository (#94), held until [onCleared]. */
     private val clusterTuneSource = clusterTuneSource(app, viewModelScope)
-    val clusterTune = ClusterTuneSectionModel(app, prefs, viewModelScope, clusterTuneSource)
+    val clusterTune = ClusterTuneSectionModel(app, prefs, viewModelScope, clusterTuneSource, showPanelPage = ::showClusterTunePage)
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
@@ -1257,6 +1257,14 @@ class SettingsViewModel @Inject constructor(
         AssistantService.start(getApplication())
         getApplication<Application>().startService(
             Intent(getApplication(), AssistantService::class.java).setAction(AssistantService.ACTION_SHOW_OVERLAY)
+        )
+    }
+
+    /** Extras > ClusterTune's "Open ClusterTune screen" (#97): the panel on its ClusterTune page. */
+    fun showClusterTunePage() {
+        AssistantService.start(getApplication())
+        getApplication<Application>().startService(
+            Intent(getApplication(), AssistantService::class.java).setAction(AssistantService.ACTION_SHOW_CLUSTERTUNE)
         )
     }
 

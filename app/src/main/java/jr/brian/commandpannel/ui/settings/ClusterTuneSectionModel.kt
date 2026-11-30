@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 /** Where to get ClusterTune when it isn't installed. */
 internal const val CLUSTER_TUNE_RELEASES_URL = "https://github.com/AurelioB/ClusterTune/releases"
 
-/** The section's own prefs. Both are read by the panel too (the tile's cycle, the panel page ticket the swipe page). */
+/** The section's own prefs. Both are read by the panel too (the tile's cycle, and the swipe page, #97). */
 object ClusterTunePrefs {
     /** The profiles the tile cycles through: an ordered CSV of profile IDs, in ClusterTune's order. */
     const val CYCLE = "clustertune_cycle_profiles"
@@ -159,7 +159,7 @@ class ClusterTuneSectionModel(
     private val prefs: SharedPreferences,
     scope: CoroutineScope,
     private val source: ClusterTuneSource,
-    /** Shows the panel on its ClusterTune page. A no-op until the panel page ticket adds that page. */
+    /** Shows the panel on its ClusterTune page (#97). */
     private val showPanelPage: () -> Unit = {},
 ) {
     private val local = MutableStateFlow(readLocal())

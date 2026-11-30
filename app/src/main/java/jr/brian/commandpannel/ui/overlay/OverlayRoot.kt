@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import jr.brian.commandpannel.system.OverlayCardId
 import jr.brian.commandpannel.system.UserFontStore
 import jr.brian.commandpannel.ui.theme.toSpec
@@ -71,11 +72,63 @@ fun OverlayRoot(
         // Open on the last-used tab and persist changes, so a reopen lands where the user left off. Keyed on navTab so a
         // caller that picks the tab (Theme Studio's preview) switches it.
         var tab by remember(state.navTab) { mutableStateOf(state.navTab) }
-        val selectTab: (OverlayTab) -> Unit = { tab = it; actions.setNavTab(it) }
         var dialog by remember { mutableStateOf(OverlayDialogKind.NONE) }
         var showBottomTip by remember { mutableStateOf(false) }
         // The dummy bool: onboarding shows the Launch button (and points at it) even before an app is chosen.
         val onboarding = state.onboardingStep != null
+
+        // "Swipe to ClusterTune" (#97): the body pages sideways to ClusterTune; with it off, the panel is as before.
+        val panelWindow = windowBlur != null
+        val ctPagerOn = ClusterTunePageModel.pagerOn(state.clusterTuneSwipe, state.clusterTuneInUse, onboarding, panelWindow)
+        // Each show builds a new panel, so it opens on page 0 unless "Open ClusterTune screen" asked just now.
+        val openRequested = remember {
+            panelWindow && ClusterTunePageModel.requestFresh(
+                ClusterTunePanelRequest.requestedAt.value, android.os.SystemClock.elapsedRealtime(),
+            )
+        }
+        val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+            initialPage = ClusterTunePageModel.initialPage(ctPagerOn, openRequested),
+        ) { 2 }
+        // The ClusterTune page on its own, with a Back chip (the open-screen button while the pager is off).
+        var ctStandalone by remember {
+            mutableStateOf(
+                openRequested &&
+                    ClusterTunePageModel.openTarget(ctPagerOn, state.clusterTuneInUse) == ClusterTunePageModel.OpenTarget.STANDALONE,
+            )
+        }
+        val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+        // Turning the pager off (or onboarding starting) drops back to the main page, so turning it on starts there.
+        androidx.compose.runtime.LaunchedEffect(ctPagerOn) {
+            if (!ctPagerOn && pagerState.currentPage != 0) pagerState.requestScrollToPage(0)
+        }
+        if (panelWindow) {
+            val pagerOnNow by androidx.compose.runtime.rememberUpdatedState(ctPagerOn)
+            val inUseNow by androidx.compose.runtime.rememberUpdatedState(state.clusterTuneInUse)
+            val settled by androidx.compose.runtime.rememberUpdatedState(jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current?.value == true)
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                ClusterTunePanelRequest.requestedAt.collect { at ->
+                    if (at == null) return@collect
+                    ClusterTunePanelRequest.requestedAt.value = null
+                    if (!ClusterTunePageModel.requestFresh(at, android.os.SystemClock.elapsedRealtime())) return@collect
+                    when (ClusterTunePageModel.openTarget(pagerOnNow, inUseNow)) {
+                        ClusterTunePageModel.OpenTarget.PAGER_PAGE -> {
+                            ctStandalone = false
+                            if (settled) pagerState.animateScrollToPage(1) else pagerState.scrollToPage(1)
+                        }
+                        ClusterTunePageModel.OpenTarget.STANDALONE -> ctStandalone = true
+                        ClusterTunePageModel.OpenTarget.NONE -> Unit
+                    }
+                }
+            }
+        }
+        // A nav tab also leaves the ClusterTune page for the main one.
+        val selectTab: (OverlayTab) -> Unit = {
+            tab = it
+            actions.setNavTab(it)
+            ctStandalone = false
+            if (ctPagerOn && pagerState.currentPage != 0) uiScope.launch { pagerState.animateScrollToPage(0) }
+        }
+        val arrangeAllowed = ClusterTunePageModel.arrangeAllowed(ctPagerOn, pagerState.settledPage, ctStandalone)
         var launchBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
 
         // Modal tiles open a dialog; instant tiles run their action.
@@ -140,19 +193,42 @@ fun OverlayRoot(
             Column(
                 modifier = Modifier.fillMaxSize()
                     .then(if (background != null) Modifier.graphicsLayer().tccLookScanlines(spec, LocalTccColors.current) else backdrop)
-                    .longPressToArrange(arrange),
+                    // Not on the ClusterTune page: there's nothing to arrange there, and a long press is a tap.
+                    .then(if (arrangeAllowed) Modifier.longPressToArrange(arrange) else Modifier),
             ) {
                 Spacer(Modifier.height(10.dp))
-                if (showStatusBar) StatusBar(state, actions)
+                if (showStatusBar) StatusBar(state, actions, pager = pagerState.takeIf { ctPagerOn && !ctStandalone })
                 if (navAtTop) { if (showStatusBar) Spacer(Modifier.height(8.dp)); navBar() }
-                Column(
-                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 15.dp, vertical = 5.dp)
-                        .arrangeContentArea(arrange),
-                ) {
-                    when (tab) {
-                        OverlayTab.MODE -> ModeTab(state, actions, onRequestMode, arrange, Modifier.fillMaxSize())
-                        OverlayTab.SETTINGS -> SettingsTab(state, actions, onTile, arrange, Modifier.fillMaxSize())
+                val tabContent: @Composable (Modifier) -> Unit = { m ->
+                    Column(
+                        modifier = m.padding(horizontal = 15.dp, vertical = 5.dp).arrangeContentArea(arrange),
+                    ) {
+                        when (tab) {
+                            OverlayTab.MODE -> ModeTab(state, actions, onRequestMode, arrange, Modifier.fillMaxSize())
+                            OverlayTab.SETTINGS -> SettingsTab(state, actions, onTile, arrange, Modifier.fillMaxSize())
+                        }
                     }
+                }
+                val clusterTunePage: @Composable (Modifier, (() -> Unit)?) -> Unit = { m, onBack ->
+                    ClusterTunePage(
+                        state.clusterTune, state.clusterTuneBusy, actions,
+                        m.padding(horizontal = 15.dp, vertical = 5.dp), onBack = onBack,
+                    )
+                }
+                when {
+                    ctStandalone -> clusterTunePage(Modifier.fillMaxWidth().weight(1f)) { ctStandalone = false }
+                    ctPagerOn -> androidx.compose.foundation.pager.HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        // The ClusterTune page exists only while it's on screen.
+                        beyondViewportPageCount = 0,
+                        // Arrange mode drags cards; the pager stays put meanwhile.
+                        userScrollEnabled = !arrange.isArranging,
+                        verticalAlignment = Alignment.Top,
+                    ) { page ->
+                        if (page == 0) tabContent(Modifier.fillMaxSize()) else clusterTunePage(Modifier.fillMaxSize(), null)
+                    }
+                    else -> tabContent(Modifier.fillMaxWidth().weight(1f))
                 }
                 if (!navAtTop) navBar()
                 Spacer(Modifier.height(12.dp))

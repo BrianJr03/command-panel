@@ -19,10 +19,11 @@ import jr.brian.commandpannel.ui.settings.ClusterTuneRestoreAction
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** The real transport: `ContentResolver.call` on ClusterTune's provider. Blocking; never call it on the main thread. */
 class ContentResolverTransport(private val resolver: ContentResolver) : ClusterTuneTransport {
@@ -107,8 +108,11 @@ class ClusterTuneRepository private constructor(
     @Volatile
     private var appsWatched = false
 
-    /** A tile tap's write is under way; further taps are ignored until it's done. */
-    private val tapInFlight = AtomicBoolean(false)
+    /** A tile or panel-page tap's write is under way; further taps are ignored until it's done. */
+    private val tapInFlight = MutableStateFlow(false)
+
+    /** True while a tap's profile change is in flight (the panel page dims its chips). */
+    val busy: StateFlow<Boolean> = tapInFlight.asStateFlow()
 
     private val observer = object : ContentObserver(null) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
@@ -250,7 +254,26 @@ class ClusterTuneRepository private constructor(
             } catch (e: Exception) {
                 Log.w(TAG, "cycle failed", e)
             } finally {
-                tapInFlight.set(false)
+                tapInFlight.value = false
+            }
+        }
+        return true
+    }
+
+    /**
+     * The panel page's tap (#97): applies profile [id] on [calls]. [onResult] gets the outcome on a background thread.
+     * Returns false, doing nothing, while another tap's call (page or tile) is still in flight.
+     */
+    fun applyFromPanel(id: String, onResult: (CtWriteOutcome) -> Unit): Boolean {
+        if (!tapInFlight.compareAndSet(false, true)) return false
+        scope.launch {
+            try {
+                saveSnapshotIfMissing()
+                onResult(client.applyProfile(id))
+            } catch (e: Exception) {
+                Log.w(TAG, "apply failed", e)
+            } finally {
+                tapInFlight.value = false
             }
         }
         return true

@@ -184,6 +184,8 @@ class AssistantService : Service() {
                 if (owns) repository.onVolumeKey(keyType)
             }
             ACTION_SHOW_OVERLAY -> showPanel(auto = intent.getBooleanExtra(EXTRA_AUTO, false))
+            // The companion's "Open ClusterTune screen" (#97); scripts send it too, in debug builds only.
+            ACTION_SHOW_CLUSTERTUNE -> showClusterTunePage()
             ACTION_HIDE_OVERLAY -> overlay.hide()
             ACTION_TOGGLE_OVERLAY -> togglePanel(EndReason.PANEL_REQUESTED)
             ACTION_SET_REPLACE_STOCK -> coexistence.setEnabled(intent.getBooleanExtra(EXTRA_ENABLE, false))
@@ -442,6 +444,15 @@ class AssistantService : Service() {
         }
         pluginSession.end(EndReason.PANEL_REQUESTED)
         overlay.show()
+    }
+
+    /**
+     * Shows the panel on its ClusterTune page (#97): page 1 of the pager while "Swipe to ClusterTune" is on, else the
+     * page on its own. The request is set first, so a panel that's opening now picks it up on its first frame.
+     */
+    private fun showClusterTunePage() {
+        jr.brian.commandpannel.ui.overlay.ClusterTunePanelRequest.requestedAt.value = android.os.SystemClock.elapsedRealtime()
+        showPanel(auto = false)
     }
 
     /** Toggles the panel, or, during a plugin session, ends it (which brings the panel back). */
@@ -773,6 +784,7 @@ class AssistantService : Service() {
             addAction(ACTION_DEBUG_SET_PERFORMANCE)
             addAction(ACTION_DEBUG_OPEN_DIALOG)
             addAction(ACTION_DEBUG_BACKGROUND)
+            addAction(ACTION_SHOW_CLUSTERTUNE)
         }
     }
 
@@ -821,6 +833,8 @@ class AssistantService : Service() {
 
         const val ACTION_SHOW_OVERLAY = "jr.brian.commandpannel.action.SHOW_OVERLAY"
         const val ACTION_HIDE_OVERLAY = "jr.brian.commandpannel.action.HIDE_OVERLAY"
+        /** Show the panel on its ClusterTune page (#97). From the companion; a broadcast only in debug builds (scripts). */
+        const val ACTION_SHOW_CLUSTERTUNE = "jr.brian.commandpannel.action.SHOW_CLUSTERTUNE"
         const val ACTION_TOGGLE_OVERLAY = "jr.brian.commandpannel.action.TOGGLE_OVERLAY"
         const val ACTION_SET_REPLACE_STOCK = "jr.brian.commandpannel.action.SET_REPLACE_STOCK"
         const val ACTION_REPLAY_SET_ENABLED = "jr.brian.commandpannel.action.REPLAY_SET_ENABLED"

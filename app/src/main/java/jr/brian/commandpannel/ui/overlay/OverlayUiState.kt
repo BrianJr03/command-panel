@@ -82,6 +82,14 @@ data class OverlayUiState(
     val navTab: OverlayTab = OverlayTab.SETTINGS,
     /** The first-run onboarding's current step, or null when it isn't running (always null in previews). */
     val onboardingStep: OverlayOnboardingStep? = null,
+    /** "Swipe to ClusterTune" (#97): the panel pages sideways to ClusterTune ([ClusterTunePageModel.pagerOn]). */
+    val clusterTuneSwipe: Boolean = false,
+    /** The ClusterTune tile is in the roster, so the repository reads ClusterTune. */
+    val clusterTuneInUse: Boolean = false,
+    /** What the ClusterTune page shows. */
+    val clusterTune: jr.brian.commandpannel.system.ClusterTuneUi = jr.brian.commandpannel.system.ClusterTuneUi(),
+    /** A profile change (page or tile) is in flight; further taps are ignored until it's done. */
+    val clusterTuneBusy: Boolean = false,
 )
 
 /** A quick-settings tile: its icon (stock drawable or Material vector) and the title for its current value. */

@@ -6,6 +6,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **ClusterTune page in the panel** (#97)
+  - Where: panel: swipe the panel sideways (turn on Swipe to ClusterTune in Extras, ClusterTune)
+  - Spot: none
+  - Callout: Turn on Swipe to ClusterTune in Extras, ClusterTune, then swipe the panel sideways to see the live profile and switch profiles with a tap. The dots next to the clock show which page you're on.
 - **ClusterTune profile tile** (#96)
   - Where: panel: ClusterTune tile (turn it on in the companion's Tiles section, under Tools)
   - Spot: none

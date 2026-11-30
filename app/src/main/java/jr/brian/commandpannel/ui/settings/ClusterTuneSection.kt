@@ -99,7 +99,7 @@ internal fun ClusterTuneSection(state: SettingsState, vm: SettingsViewModel) {
 private fun ClusterTuneStatusLine(status: ClusterTuneSectionStatus, model: ClusterTuneSectionModel) {
     val ready = status is ClusterTuneSectionStatus.Ready
     Text(
-        statusText(status),
+        clusterTuneStatusText(status),
         color = if (ready) p.accent else p.textSecondary,
         fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, style = tccTextStyle(),
     )
@@ -124,7 +124,7 @@ private fun ClusterTuneStatusLine(status: ClusterTuneSectionStatus, model: Clust
 }
 
 @Composable
-private fun statusText(status: ClusterTuneSectionStatus): String = when (status) {
+internal fun clusterTuneStatusText(status: ClusterTuneSectionStatus): String = when (status) {
     ClusterTuneSectionStatus.Checking -> stringResource(R.string.settings_clustertune_status_checking)
     ClusterTuneSectionStatus.NotInstalled -> stringResource(R.string.settings_clustertune_status_not_installed)
     ClusterTuneSectionStatus.AccessPending -> stringResource(R.string.settings_clustertune_status_pending)

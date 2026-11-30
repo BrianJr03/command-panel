@@ -183,6 +183,8 @@ class SettingsRepository(
         // The ClusterTune tile's label and icon follow the live profile.
         clusterTuneJob = scope.launch {
             launch { clusterTune.ui.collect { main.post { refreshFromSettings() } } }
+            // The panel page dims its chips while a profile change is in flight (#97).
+            launch { clusterTune.busy.collect { busy -> _uiState.update { it.copy(clusterTuneBusy = busy) } } }
             // Why a restore on disable didn't happen (#95).
             launch { clusterTune.notices.collect { onToast(str(it)) } }
         }
@@ -349,6 +351,9 @@ class SettingsRepository(
                 // Starts on its own until finished or skipped; keeps its step across refreshes.
                 onboardingStep = if (prefs.getBoolean(OverlayOnboarding.KEY_SEEN, false)) null
                     else it.onboardingStep ?: OverlayOnboardingStep.WELCOME,
+                clusterTuneSwipe = prefs.getBoolean(jr.brian.commandpannel.ui.settings.ClusterTunePrefs.SWIPE_PAGE, false),
+                clusterTuneInUse = ClusterTuneRepository.TILE_KEY in enabledTileKeys(),
+                clusterTune = clusterTune.ui.value,
             )
         }
     }
@@ -697,6 +702,26 @@ class SettingsRepository(
             onToast(str(message))
         }
     }
+
+    /** The panel's ClusterTune page (#97): applies [id] on ClusterTune's own thread; says why when it can't. */
+    override fun applyClusterTuneProfile(id: String) {
+        val status = clusterTune.ui.value.status
+        if (status != ClusterTuneStatus.Ready) {
+            onToast(str(ClusterTuneTile.messageFor(status)))
+            clusterTune.refresh()
+            return
+        }
+        clusterTune.applyFromPanel(id) { outcome ->
+            val message = when (outcome) {
+                is CtWriteOutcome.Done -> return@applyFromPanel
+                CtWriteOutcome.Conflict -> R.string.msg_clustertune_conflict
+                is CtWriteOutcome.Error -> ClusterTuneTile.messageFor(outcome.status)
+            }
+            onToast(str(message))
+        }
+    }
+
+    override fun refreshClusterTune() = clusterTune.refresh()
 
     override fun setTriggerMode(value: Int) = offMain { settings.putInt("trigger_input_mode", value) }
 

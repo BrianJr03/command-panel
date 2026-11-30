@@ -54,6 +54,12 @@ interface OverlayActions {
     /** Status-bar media controls (#88): sends [keyCode] (a `KEYCODE_MEDIA_*`) to whatever is playing. */
     fun mediaKey(keyCode: Int) {}
 
+    /** The ClusterTune page (#97): applies profile [id] off the main thread. A no-op elsewhere. */
+    fun applyClusterTuneProfile(id: String) {}
+
+    /** The ClusterTune page's Check again: reads ClusterTune again. A no-op elsewhere. */
+    fun refreshClusterTune() {}
+
     object None : OverlayActions {
         override fun selectMode(mode: Int) {}
         override fun setTopBrightness(fraction: Float, committed: Boolean) {}

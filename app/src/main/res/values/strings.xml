@@ -24,6 +24,23 @@
     <string name="overlay_media_pause">Pause</string>
     <string name="overlay_media_next">Next track</string>
     <string name="overlay_battery_estimate">· %1$s</string>
+    <!-- Page dots by the clock while "Swipe to ClusterTune" is on (#97). -->
+    <string name="overlay_page_dots">Page %1$d of %2$d</string>
+
+    <!-- Overlay: ClusterTune page (#97) -->
+    <string name="overlay_clustertune_title">ClusterTune</string>
+    <string name="overlay_clustertune_back">‹ Back</string>
+    <!-- The live profile, then who set it, e.g. "Large Underclock · app: Genshin Impact". -->
+    <string name="overlay_clustertune_header_source">%1$s · %2$s</string>
+    <string name="overlay_clustertune_source_app">app: %1$s</string>
+    <string name="overlay_clustertune_source_sleep">sleep</string>
+    <string name="overlay_clustertune_source_combined">combined</string>
+    <string name="overlay_clustertune_source_combined_app">combined: %1$s</string>
+    <string name="overlay_clustertune_autotune">Auto Tune is on</string>
+    <string name="overlay_clustertune_autotune_target">Auto Tune is on, aiming for %1$d FPS</string>
+    <string name="overlay_clustertune_profiles">Profiles</string>
+    <string name="overlay_clustertune_no_profiles">No profiles yet. Add some in ClusterTune.</string>
+    <string name="overlay_clustertune_stock">Stock</string>
 
     <!-- Overlay: nav bar -->
     <string name="nav_launch">Launch</string>

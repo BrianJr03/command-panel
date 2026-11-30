@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,16 +37,26 @@ import jr.brian.commandpannel.ui.theme.LocalTccColors
 /**
  * Stock top status bar: clock at the left; Bluetooth, network speed, Wi-Fi and battery clustered at the right. With
  * [OverlayUiState.mediaControls] on, previous / play-pause / next sit centered in the gap between the clock and the
- * first icon on the right (#88).
+ * first icon on the right (#88). While the panel pages sideways (#97), its page dots sit just right of the clock.
  */
 @Composable
-fun StatusBar(state: OverlayUiState, actions: OverlayActions, modifier: Modifier = Modifier) {
+fun StatusBar(
+    state: OverlayUiState,
+    actions: OverlayActions,
+    modifier: Modifier = Modifier,
+    /** The panel's pager (#97), whose page dots sit just right of the clock; null without one. */
+    pager: androidx.compose.foundation.pager.PagerState? = null,
+) {
     val colors = LocalTccColors.current
     Row(
         modifier = modifier.fillMaxWidth().height(34.dp).padding(horizontal = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(state.clock, color = colors.primary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        if (pager != null) {
+            Spacer(Modifier.width(10.dp))
+            PanelPageDots(pager.pageCount, pager.currentPage)
+        }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             if (state.mediaControls) MediaControls(state.musicActive, actions)
         }

@@ -1,0 +1,104 @@
+package jr.brian.commandpannel.ui.overlay
+
+import jr.brian.commandpannel.system.ClusterTuneContract as Ct
+import jr.brian.commandpannel.system.ClusterTuneStatus
+import jr.brian.commandpannel.system.ClusterTuneUi
+import jr.brian.commandpannel.system.CtEffective
+import jr.brian.commandpannel.system.CtProfile
+
+/** Who set the live limits, when it isn't the user's own pick: shown after the profile name in the page's header. */
+sealed interface CtSourceLine {
+    /** A per-app assignment for [app] (its label, or its package when the label isn't known). */
+    data class App(val app: String) : CtSourceLine
+
+    /** The sleep profile. */
+    data object Sleep : CtSourceLine
+
+    /** ClusterTune combined an app's assignment with another source; [app] is null when no package came with it. */
+    data class Combined(val app: String?) : CtSourceLine
+}
+
+/**
+ * The panel's ClusterTune page (#97), the pure parts: when the panel pages sideways, what the header says, which
+ * profile chip is lit, and which page the panel opens on. Unit-tested.
+ */
+object ClusterTunePageModel {
+
+    /**
+     * Whether the panel body is a two-page pager: "Swipe to ClusterTune" is on, the ClusterTune tile is in the roster
+     * (otherwise the repository is idle and the page would have nothing to show), the first-run onboarding isn't
+     * pointing at the panel, and this is the real panel window, not a look preview in the companion.
+     */
+    fun pagerOn(swipePref: Boolean, tileInUse: Boolean, onboarding: Boolean, panelWindow: Boolean): Boolean =
+        swipePref && tileInUse && !onboarding && panelWindow
+
+    /**
+     * What the companion's "Open ClusterTune screen" does in the panel: go to page 1 of the pager, or, with the pager
+     * off, show the page on its own (with a Back chip). Nothing while the tile isn't in use.
+     */
+    fun openTarget(pagerOn: Boolean, tileInUse: Boolean): OpenTarget = when {
+        pagerOn -> OpenTarget.PAGER_PAGE
+        tileInUse -> OpenTarget.STANDALONE
+        else -> OpenTarget.NONE
+    }
+
+    enum class OpenTarget { PAGER_PAGE, STANDALONE, NONE }
+
+    /**
+     * The page the panel opens on. Every show builds a new panel, so the pager starts on page 0 unless the open-screen
+     * button asked for ClusterTune just now: the panel is for quick toggles mid-game, and it shouldn't come back on a
+     * page the user swiped to last time.
+     */
+    fun initialPage(pagerOn: Boolean, openRequested: Boolean): Int = if (pagerOn && openRequested) 1 else 0
+
+    /** Long-press enters Arrange mode only on the main page, settled, and never on the stand-alone ClusterTune page. */
+    fun arrangeAllowed(pagerOn: Boolean, settledPage: Int, standalone: Boolean): Boolean =
+        !standalone && (!pagerOn || settledPage == 0)
+
+    /** A request older than this (the panel couldn't show at the time) is dropped instead of surprising a later open. */
+    const val REQUEST_TTL_MS = 3_000L
+
+    fun requestFresh(requestedAtMs: Long?, nowMs: Long): Boolean =
+        requestedAtMs != null && nowMs >= requestedAtMs && nowMs - requestedAtMs <= REQUEST_TTL_MS
+
+    /**
+     * The header's source part, or null when the user's own pick is live (`normal`, `manual`, `stock`) or nothing
+     * says. [labelFor] turns a package into its app label (null when unknown, then the package shows).
+     */
+    fun sourceLine(effective: CtEffective?, labelFor: (String) -> String?): CtSourceLine? {
+        val e = effective ?: return null
+        val app = e.packages.firstOrNull()?.let { pkg -> labelFor(pkg)?.takeIf { it.isNotBlank() } ?: pkg }
+        return when (e.source) {
+            SOURCE_APP -> app?.let { CtSourceLine.App(it) }
+            SOURCE_SLEEP -> CtSourceLine.Sleep
+            SOURCE_COMBINED -> CtSourceLine.Combined(app)
+            else -> null
+        }
+    }
+
+    /** The live profile's name, or null for custom values (no profile; shown as Custom, like the tile). */
+    fun liveProfileName(ui: ClusterTuneUi): String? = ui.state?.profile?.name
+
+    /** Whether the chip for [profileId] is the live one. Nothing is lit until ClusterTune is ready. */
+    fun isLive(ui: ClusterTuneUi, profileId: String): Boolean =
+        ui.status == ClusterTuneStatus.Ready && ui.state?.profile?.id == profileId
+
+    /** The profile strip: every profile in ClusterTune's order, minus Stock, which has a button of its own. */
+    fun stripProfiles(ui: ClusterTuneUi): List<CtProfile> =
+        ui.profiles?.profiles.orEmpty().filter { it.id != Ct.PROFILE_STOCK }
+
+    /** Stock's name from `profile.list`, or null to use our own label. */
+    fun stockName(ui: ClusterTuneUi): String? =
+        ui.profiles?.profiles?.firstOrNull { it.id == Ct.PROFILE_STOCK }?.name?.takeIf { it.isNotBlank() }
+
+    /**
+     * Whether a tap on a profile should call ClusterTune: ready, not already live, and no earlier call in flight
+     * (taps while one is in flight are ignored, like the tile's).
+     */
+    fun shouldApply(ui: ClusterTuneUi, profileId: String, busy: Boolean): Boolean =
+        !busy && ui.status == ClusterTuneStatus.Ready && !isLive(ui, profileId)
+
+    const val SOURCE_APP = "app"
+    const val SOURCE_SLEEP = "sleep"
+    const val SOURCE_COMBINED = "combined"
+}

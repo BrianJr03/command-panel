@@ -1,0 +1,203 @@
+package jr.brian.commandpannel.ui.overlay
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import jr.brian.commandpannel.R
+import jr.brian.commandpannel.system.ClusterTuneContract as Ct
+import jr.brian.commandpannel.system.ClusterTuneStatus
+import jr.brian.commandpannel.system.ClusterTuneUi
+import jr.brian.commandpannel.ui.components.TccCard
+import jr.brian.commandpannel.ui.components.noRippleClickable
+import jr.brian.commandpannel.ui.components.pressScale
+import jr.brian.commandpannel.ui.settings.ClusterTuneSourceState
+import jr.brian.commandpannel.ui.settings.clusterTuneStatusText
+import jr.brian.commandpannel.ui.theme.LocalTccColors
+import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * "Open ClusterTune screen" from the companion (#97): when it was asked for (`elapsedRealtime`), or null. The service
+ * sets it before showing the panel; the panel window takes it ([ClusterTunePageModel.requestFresh]) and clears it.
+ */
+object ClusterTunePanelRequest {
+    val requestedAt = MutableStateFlow<Long?>(null)
+}
+
+/**
+ * The panel's ClusterTune page (#97): the live profile and who set it, a strip of profiles to apply, and Stock. Touch
+ * only, like the rest of the panel (its window never takes focus). [onBack] adds a Back chip, for the page shown on its
+ * own while "Swipe to ClusterTune" is off.
+ */
+@Composable
+internal fun ClusterTunePage(
+    ui: ClusterTuneUi,
+    busy: Boolean,
+    actions: OverlayActions,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+) {
+    val colors = LocalTccColors.current
+    TccCard(modifier) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.overlay_clustertune_title),
+                    color = colors.tertiary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onBack != null) PageChip(stringResource(R.string.overlay_clustertune_back), lit = false, onClick = onBack)
+            }
+            if (ui.status == ClusterTuneStatus.Ready) {
+                ReadyContent(ui, busy, actions)
+            } else {
+                NotReadyContent(ui, actions)
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(ui: ClusterTuneUi, busy: Boolean, actions: OverlayActions) {
+    val colors = LocalTccColors.current
+    val context = LocalContext.current
+    val apps = ui.apps?.assignments
+    val source = remember(ui.state?.effective, apps) {
+        ClusterTunePageModel.sourceLine(ui.state?.effective) { pkg ->
+            apps?.firstOrNull { it.packageName == pkg }?.label
+                ?: runCatching {
+                    val pm = context.packageManager
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                }.getOrNull()
+        }
+    }
+    val name = ClusterTunePageModel.liveProfileName(ui) ?: stringResource(R.string.tile_clustertune_custom)
+    val sourceText = when (source) {
+        is CtSourceLine.App -> stringResource(R.string.overlay_clustertune_source_app, source.app)
+        CtSourceLine.Sleep -> stringResource(R.string.overlay_clustertune_source_sleep)
+        is CtSourceLine.Combined -> source.app?.let { stringResource(R.string.overlay_clustertune_source_combined_app, it) }
+            ?: stringResource(R.string.overlay_clustertune_source_combined)
+        null -> null
+    }
+    Text(
+        if (sourceText != null) stringResource(R.string.overlay_clustertune_header_source, name, sourceText) else name,
+        color = colors.primary, fontSize = 22.sp, fontWeight = FontWeight.Bold, style = tccDisplayTextStyle(),
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
+    ui.state?.autoTune?.takeIf { it.active }?.let { auto ->
+        Text(
+            auto.targetFps?.let { stringResource(R.string.overlay_clustertune_autotune_target, it) }
+                ?: stringResource(R.string.overlay_clustertune_autotune),
+            color = colors.secondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+    // Header, profiles and Stock sit together at the top; the space below is kept for the tuning sliders.
+    Spacer(Modifier.height(14.dp))
+    val strip = ClusterTunePageModel.stripProfiles(ui)
+    if (strip.isEmpty()) {
+        Text(stringResource(R.string.overlay_clustertune_no_profiles), color = colors.tertiary, fontSize = 13.sp)
+        Spacer(Modifier.height(8.dp))
+    } else {
+        Text(stringResource(R.string.overlay_clustertune_profiles), color = colors.tertiary, fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+    }
+    // Wraps onto more lines instead of cutting a long name off; Stock comes last.
+    val stockLive = ClusterTunePageModel.isLive(ui, Ct.PROFILE_STOCK)
+    val stockLabel = ClusterTunePageModel.stockName(ui) ?: stringResource(R.string.overlay_clustertune_stock)
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        strip.forEach { profile ->
+            val live = ClusterTunePageModel.isLive(ui, profile.id)
+            PageChip(profile.name, lit = live, dimmed = busy && !live) {
+                if (ClusterTunePageModel.shouldApply(ui, profile.id, busy)) actions.applyClusterTuneProfile(profile.id)
+            }
+        }
+        PageChip(stockLabel, lit = stockLive, dimmed = busy && !stockLive) {
+            if (ClusterTunePageModel.shouldApply(ui, Ct.PROFILE_STOCK, busy)) actions.applyClusterTuneProfile(Ct.PROFILE_STOCK)
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.NotReadyContent(ui: ClusterTuneUi, actions: OverlayActions) {
+    val colors = LocalTccColors.current
+    val status = ClusterTuneSourceState.from(ui).status
+    Spacer(Modifier.weight(1f))
+    Text(clusterTuneStatusText(status), color = colors.primary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    if (ui.status != ClusterTuneStatus.Unknown) {
+        Spacer(Modifier.height(10.dp))
+        PageChip(stringResource(R.string.settings_clustertune_retry), lit = false) { actions.refreshClusterTune() }
+    }
+    Spacer(Modifier.weight(1f))
+}
+
+/** A pill-shaped button: accent fill while [lit] (the live profile), the tiles' flat fill otherwise. */
+@Composable
+private fun PageChip(label: String, lit: Boolean, dimmed: Boolean = false, onClick: () -> Unit) {
+    val colors = LocalTccColors.current
+    Box(
+        Modifier
+            .pressScale()
+            .alpha(if (dimmed) 0.5f else 1f)
+            .clip(RoundedCornerShape(50))
+            .background(if (lit) colors.accent else colors.fifth)
+            .noRippleClickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (lit) Color.White else colors.primary,
+            fontSize = 15.sp, fontWeight = if (lit) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+        )
+    }
+}
+
+/** The panel's page dots, just right of the clock (#97): one per page, the current one in the accent. */
+@Composable
+internal fun PanelPageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
+    val colors = LocalTccColors.current
+    val description = stringResource(R.string.overlay_page_dots, current + 1, count)
+    Row(
+        modifier.semantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(count) { i ->
+            Box(
+                Modifier.size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (i == current) colors.accent else colors.secondary),
+            )
+        }
+    }
+}
