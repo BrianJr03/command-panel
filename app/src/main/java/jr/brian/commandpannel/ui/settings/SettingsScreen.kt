@@ -1227,6 +1227,8 @@ private fun ReplayBufferCard(
         AccentButton(stringResource(R.string.settings_replay_save_now), enabled = state.replayEnabled, onClick = vm::saveReplayClip)
         state.replayMessage?.let { Spacer(Modifier.height(10.dp)); InfoLine(it) }
     }
+    // Last in the section: what the buffer costs, live and per saved clip (#132).
+    ReplayPerformanceCard(state.replayStats, vm::resetReplayStats)
 }
 
 /**

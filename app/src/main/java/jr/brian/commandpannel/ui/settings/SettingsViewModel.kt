@@ -192,6 +192,8 @@ data class SettingsState(
     val replayHelperDown: Boolean = false,
     /** The armed capture asked for sound but couldn't start it, so clips are video only. */
     val replaySoundVideoOnly: Boolean = false,
+    /** Replay Buffer stats for the Performance card (#132): the last clip and the recent average. */
+    val replayStats: jr.brian.commandpannel.privileged.ReplayStats = jr.brian.commandpannel.privileged.ReplayStats.EMPTY,
     /** Custom clips folder (internal storage or, since #75, an SD card or USB drive), or `null` for TCP Clips. */
     val replayClipsLocation: jr.brian.commandpannel.privileged.ReplayClipsLocation? = null,
     /** The "Saving to" line under Save location: where clips go, with the card's name for a removable volume. */
@@ -1192,7 +1194,17 @@ class SettingsViewModel @Inject constructor(
                 _state.value = _state.value.copy(replaySoundVideoOnly = videoOnly)
             }
         }
+        // Stored stats show before the service builds its controller; init is a no-op once either side ran it.
+        jr.brian.commandpannel.privileged.ReplayStatsStore.init(prefs)
+        viewModelScope.launch {
+            jr.brian.commandpannel.privileged.ReplayStatsStore.stats.collect { stats ->
+                _state.value = _state.value.copy(replayStats = stats)
+            }
+        }
     }
+
+    /** Replay Buffer Performance's Reset stats (#132), after the user confirms. */
+    fun resetReplayStats() = jr.brian.commandpannel.privileged.ReplayStatsStore.reset()
 
     override fun onCleared() {
         sibling.stop()

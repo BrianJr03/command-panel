@@ -15,6 +15,9 @@
     <string name="unit_gb" translatable="false">GB</string>
     <string name="unit_kb_per_sec" translatable="false">%1$.2fKB/S</string>
     <string name="unit_mb_per_sec" translatable="false">%1$.2fMB/S</string>
+    <string name="unit_kb_value">%1$d KB</string>
+    <string name="unit_mb_value">%1$.1f MB</string>
+    <string name="unit_gb_value">%1$.2f GB</string>
 
     <!-- Overlay: status bar -->
     <string name="overlay_bluetooth">Bluetooth</string>
@@ -550,6 +553,27 @@
     <string name="settings_replay_autodelete_size_desc">Deletes the oldest clips until all of them fit in this much space.</string>
     <string name="settings_replay_autodelete_gb">%1$d GB</string>
     <string name="settings_replay_autodelete_no_rule">Turn on a rule above to start deleting clips.</string>
+    <string name="settings_replay_perf_shown">Replay Buffer performance, shown</string>
+    <string name="settings_replay_perf_hidden">Replay Buffer performance, hidden</string>
+    <string name="settings_replay_perf_now">Buffer memory now</string>
+    <string name="settings_replay_perf_off">Replay Buffer is off</string>
+    <string name="settings_replay_perf_empty">Record a clip to see stats</string>
+    <string name="settings_replay_perf_last">Last clip</string>
+    <string name="settings_replay_perf_buffer">Buffer memory</string>
+    <string name="settings_replay_perf_size">File size</string>
+    <string name="settings_replay_perf_length">Length</string>
+    <string name="settings_replay_perf_saved_in">Saved in</string>
+    <string name="settings_replay_perf_seconds">%1$.1f s</string>
+    <plurals name="settings_replay_perf_average">
+        <item quantity="one">Average buffer memory (last %1$d clip)</item>
+        <item quantity="other">Average buffer memory (last %1$d clips)</item>
+    </plurals>
+    <string name="settings_replay_perf_note">Buffer memory is what the Replay Buffer holds to make your clip. The average starts over when you change the screen, Save last or Quality.</string>
+    <string name="settings_replay_perf_reset">Reset stats</string>
+    <string name="dialog_replay_stats_reset_title">Reset stats?</string>
+    <string name="dialog_replay_stats_reset_body">This clears the last clip and the average. Stats start again with your next clip.</string>
+    <string name="dialog_replay_stats_reset_cancel">Cancel</string>
+    <string name="dialog_replay_stats_reset_confirm">Reset</string>
     <string name="studio_title">Replay Studio</string>
     <string name="studio_back">Back</string>
     <string name="studio_loading">Loading clips…</string>

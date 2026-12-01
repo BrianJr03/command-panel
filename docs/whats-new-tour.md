@@ -6,6 +6,11 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **Replay Buffer Performance** (#132)
+  - Where: Replay Buffer section, Performance card (last in the section)
+  - Spot: REPLAY
+  - Callout: Open Performance at the bottom of Replay Buffer to see how much buffer memory it's using right now, plus your last clip's size, length and save time and the average over recent clips.
+
 ## v0.16.0
 
 - **System Shade** (#116, #117, #118, #119, #120, #121)
