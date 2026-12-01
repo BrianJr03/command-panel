@@ -121,7 +121,8 @@ object ScreenRecorderEngine {
 
     /**
      * Ring arena size: (video + audio bitrate) x (window + keyframe slack) + 25% headroom, clamped to
-     * [MAX_REPLAY_BUFFER_BYTES]. This is the memory actually reserved while armed.
+     * [MAX_REPLAY_BUFFER_BYTES]. This is the most the ring can hold; it only allocates what the live
+     * clip needs (see [ReplayRingBuffer]), so a lower real bitrate uses less.
      */
     fun estimateReplayBufferBytes(
         targetMode: Int,

@@ -121,6 +121,131 @@ class ReplayRingBufferTest {
         }
     }
 
+    /** Like [fill] but starting at [fromUs], so tests can change the bitrate mid-stream. */
+    private fun ReplayRingBuffer.fillFrom(fromUs: Long, seconds: Int, videoSize: Int, audioSize: Int = 20) {
+        val frameUs = 33_333L
+        val frames = seconds * 30
+        var audioPts = fromUs
+        for (f in 0 until frames) {
+            val pts = fromUs + f * frameUs
+            assertTrue(video(pts, key = f % 30 == 0, size = videoSize))
+            while (audioPts <= pts) {
+                audio(audioPts, audioSize)
+                audioPts += 20_000L
+            }
+        }
+    }
+
+    private fun assertClipIntactAndOrdered(c: ReplayRingBuffer.Slice.Clip) {
+        val firstVideo = c.packets.first { it.isVideo }
+        assertTrue(firstVideo.isKeyFrame)
+        assertEquals(0L, firstVideo.ptsUs)
+        for (track in listOf(true, false)) {
+            val pts = c.packets.filter { it.isVideo == track }.map { it.ptsUs }
+            assertEquals(pts.sorted(), pts)
+        }
+        for (p in c.packets) {
+            for (i in 0 until p.size) {
+                assertEquals(expectedByte(i, p.size, p.isVideo), c.data.get(p.offset + i))
+            }
+        }
+    }
+
+    private val mib = 1024 * 1024
+
+    @Test
+    fun `backing memory follows the live data, not the capacity`() {
+        // 64 MiB ceiling, 1 MiB chunks; ~300 KB/s x (5 + 2) s ~ 2.1 MB live
+        val ring = ReplayRingBuffer(capacityBytes = 64 * mib, windowUs = 5_000_000L, slackUs = 2_000_000L, chunkBytes = mib)
+        assertEquals(0L, ring.allocatedBytes())
+        ring.fillFrom(0L, seconds = 120, videoSize = 10_000)
+        val live = ring.usedBytes()
+        assertTrue("live=$live", live in 2_000_000L..2_300_000L)
+        // live data + the partly filled tail chunk + the partly evicted head chunk + one spare
+        val bound = live + 3L * mib
+        assertTrue("peak=${ring.peakAllocatedBytes()} bound=$bound", ring.peakAllocatedBytes() <= bound)
+        assertTrue("allocated=${ring.allocatedBytes()} bound=$bound", ring.allocatedBytes() <= bound)
+        // ~36 MB written: the writer is deep into the arena, yet only the live chunks are backed
+        assertTrue(ring.packetSpans().first().first > 30 * mib)
+        assertClipIntactAndOrdered(clip(ring))
+    }
+
+    @Test
+    fun `a bitrate jump keeps the full window while the capacity allows it`() {
+        // 8 MiB ceiling. Quiet scene (~31 KB/s) for 30 s, then busy (~450 KB/s): 12 s of busy data
+        // is ~5.4 MB, which fits, so nothing inside window + slack may be evicted by the byte cap.
+        val ring = ReplayRingBuffer(capacityBytes = 8 * mib, windowUs = 10_000_000L, slackUs = 2_000_000L, chunkBytes = mib)
+        ring.fillFrom(0L, seconds = 30, videoSize = 1_000)
+        val quietPeak = ring.peakAllocatedBytes()
+        assertTrue("quietPeak=$quietPeak", quietPeak <= 3L * mib)
+        ring.fillFrom(30_000_000L, seconds = 20, videoSize = 15_000)
+        val buffered = ring.bufferedDurationUs()
+        assertTrue("buffered=$buffered", buffered >= 11_900_000L)
+        val c = clip(ring)
+        assertTrue("duration=${c.durationUs}", c.durationUs >= 10_000_000L)
+        assertClipIntactAndOrdered(c)
+        assertTrue(ring.allocatedBytes() <= 8L * mib)
+    }
+
+    @Test
+    fun `memory shrinks back after a bitrate spike`() {
+        val ring = ReplayRingBuffer(capacityBytes = 16 * mib, windowUs = 5_000_000L, slackUs = 2_000_000L, chunkBytes = mib)
+        ring.fillFrom(0L, seconds = 15, videoSize = 40_000) // ~1.2 MB/s -> ~8.4 MB live
+        val spike = ring.allocatedBytes()
+        assertTrue("spike=$spike", spike >= 8L * mib)
+        ring.fillFrom(15_000_000L, seconds = 30, videoSize = 1_000) // ~31 KB/s -> ~220 KB live
+        assertTrue("after=${ring.allocatedBytes()}", ring.allocatedBytes() <= 3L * mib)
+        assertClipIntactAndOrdered(clip(ring))
+    }
+
+    @Test
+    fun `packets never cross a chunk boundary and wrap in order`() {
+        // Capacity that is not a multiple of the chunk, odd packet sizes, many wraps
+        val chunk = 4 * 1024
+        val ring = ReplayRingBuffer(capacityBytes = 10 * chunk + 1_500, windowUs = 60_000_000L, chunkBytes = chunk)
+        ring.fillFrom(0L, seconds = 10, videoSize = 777, audioSize = 33)
+        val spans = ring.packetSpans()
+        assertTrue(spans.size > 20)
+        for ((offset, size) in spans) {
+            assertTrue("offset=$offset size=$size", offset / chunk == (offset + size - 1) / chunk)
+            assertTrue(offset + size <= ring.capacityBytes)
+        }
+        assertClipIntactAndOrdered(clip(ring, 1_000_000L))
+    }
+
+    @Test
+    fun `packets larger than a chunk span whole chunks and stay intact`() {
+        val chunk = 1024
+        val ring = ReplayRingBuffer(capacityBytes = 20 * chunk, windowUs = 60_000_000L, chunkBytes = chunk)
+        // 2.5-chunk keyframes with small frames between them, enough to wrap several times
+        for (f in 0 until 300) {
+            val key = f % 10 == 0
+            assertTrue(ring.video(f * 33_333L, key = key, size = if (key) 2_600 else 300))
+        }
+        for ((offset, size) in ring.packetSpans()) {
+            if (size > chunk) assertEquals(0, offset % chunk)
+            else assertTrue(offset / chunk == (offset + size - 1) / chunk)
+        }
+        assertClipIntactAndOrdered(clip(ring, 1_000_000L))
+        // A packet bigger than a chunk but within the arena is still accepted; bigger than the arena is not
+        assertTrue(ring.video(300 * 33_333L, key = true, size = 15 * chunk))
+        assertFalse(ring.video(301 * 33_333L, key = true, size = 20 * chunk + 1))
+        assertEquals(15 * chunk, ring.packetSpans().last().second)
+        assertTrue(ring.allocatedBytes() <= 20L * chunk)
+    }
+
+    @Test
+    fun `clear releases the backing memory`() {
+        val ring = ReplayRingBuffer(capacityBytes = 8 * mib, windowUs = 5_000_000L, chunkBytes = mib)
+        ring.fillFrom(0L, seconds = 5, videoSize = 10_000)
+        assertTrue(ring.allocatedBytes() > 0L)
+        ring.clear()
+        assertEquals(0L, ring.allocatedBytes())
+        assertEquals(0L, ring.peakAllocatedBytes())
+        ring.fillFrom(0L, seconds = 5, videoSize = 10_000)
+        assertClipIntactAndOrdered(clip(ring))
+    }
+
     @Test
     fun `empty buffer and missing keyframe return clear errors`() {
         val ring = ReplayRingBuffer(capacityBytes = 1024 * 1024, windowUs = 5_000_000L)

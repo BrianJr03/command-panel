@@ -188,6 +188,9 @@ class ReplayCaptureEngine(
             runCatching { enc.release() }
         }
         codec = null
+        ring?.let {
+            Log.i(TAG, "replay capture stopped: peak=${it.peakAllocatedBytes() / 1024 / 1024}MB of cap=${it.capacityBytes / 1024 / 1024}MB")
+        }
         ring = null
         videoFormat = null
     }
