@@ -2068,15 +2068,28 @@ private fun Diagnostics(state: SettingsState, vm: SettingsViewModel) {
         Spacer(Modifier.height(10.dp))
         AccentButton(stringResource(if (state.diagnosticsRunning) R.string.settings_running else R.string.settings_run_check), enabled = !state.diagnosticsRunning, onClick = vm::runDiagnostics)
         if (state.diagnostics.isNotEmpty()) Spacer(Modifier.height(12.dp))
-        state.diagnostics.forEach { (text, ok) ->
-            val (mark, tone) = when (ok) {
+        state.diagnostics.forEach { row ->
+            val (mark, tone) = when (row.ok) {
                 true -> stringResource(R.string.diag_pass) to p.success
                 false -> stringResource(R.string.diag_fail) to p.danger
                 else -> stringResource(R.string.diag_info) to p.textTertiary
             }
-            Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
                 Text(mark, color = tone, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, modifier = Modifier.width(48.dp))
-                Text(text, color = p.textPrimary, fontSize = 13.sp)
+                Column {
+                    Text(row.text, color = p.textPrimary, fontSize = 13.sp)
+                    // Why a check failed (#133), so it can be read off the screen or sent in the report.
+                    row.detail?.let { Text(it, color = p.textTertiary, fontSize = 12.sp) }
+                }
+            }
+        }
+        if (state.diagnostics.isNotEmpty() && !state.diagnosticsRunning) {
+            Spacer(Modifier.height(12.dp))
+            CardDesc(stringResource(R.string.settings_diag_report_desc))
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AccentButton(stringResource(R.string.settings_diag_copy_report), onClick = vm::copyDiagnosticsReport)
+                AccentButton(stringResource(R.string.settings_diag_open_issue), onClick = vm::openDiagnosticsIssue)
             }
         }
     }

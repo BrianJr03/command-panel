@@ -29,6 +29,10 @@ class PrivilegedAccess @Inject constructor() {
         val helper: Boolean,
         val grant: PermissionGranter.Result?,
         val helperIdentity: String?,
+        /** Why each failed check failed (null when it passed or the reason is unknown), for the Diagnostics report. */
+        val hiddenApiError: String? = null,
+        val rootShellError: String? = null,
+        val helperError: String? = null,
     )
 
     /** One-time bootstrap: exemptions, self-grant, helper launch. Safe to call again; it no-ops once connected. */
@@ -40,7 +44,12 @@ class PrivilegedAccess @Inject constructor() {
         val identity = if (helperUp) runCatching { RootHelper.binder?.identity() }.getOrNull()?.let {
             "uid=${it.getInt("uid")} pid=${it.getInt("pid")} ctx=${it.getString("context")}"
         } else null
-        InitResult(hidden, shell, helperUp, grant, identity).also {
+        InitResult(
+            hidden, shell, helperUp, grant, identity,
+            hiddenApiError = if (hidden) null else HiddenApi.lastError,
+            rootShellError = if (shell) null else VendorRootShell.lastError,
+            helperError = if (helperUp) null else RootHelper.lastFailure ?: "skipped: no root shell".takeUnless { shell },
+        ).also {
             Log.i("PrivilegedAccess", "init: $it")
         }
     }
@@ -164,4 +173,10 @@ class PrivilegedAccess @Inject constructor() {
     fun setStockRecoveryArmed(armed: Boolean) {
         RootHelper.stockRecoveryArmed = armed
     }
+}
+
+/** "Class: message" for a failed check, unwrapping reflection's wrapper so the real cause shows. */
+internal fun describeFailure(t: Throwable): String {
+    val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
+    return listOfNotNull(cause.javaClass.simpleName.ifEmpty { cause.javaClass.name }, cause.message?.take(200)).joinToString(": ")
 }

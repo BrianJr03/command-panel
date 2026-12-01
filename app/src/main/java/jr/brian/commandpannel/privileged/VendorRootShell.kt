@@ -22,14 +22,23 @@ object VendorRootShell {
     @Volatile
     private var cached: IBinder? = null
 
+    /** Why the last lookup found no root shell, for the Diagnostics report; null once it's found. */
+    @Volatile
+    var lastError: String? = null
+        private set
+
     private fun binder(): IBinder? {
         cached?.let { if (it.isBinderAlive) return it }
         return try {
             val sm = Class.forName("android.os.ServiceManager")
             val get = sm.getMethod("getService", String::class.java)
-            (get.invoke(null, SERVICE) as? IBinder).also { cached = it }
+            (get.invoke(null, SERVICE) as? IBinder).also {
+                cached = it
+                lastError = if (it == null) "$SERVICE not found in ServiceManager" else null
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "ServiceManager.getService($SERVICE) failed", t)
+            lastError = "ServiceManager.getService($SERVICE): ${describeFailure(t)}"
             null
         }
     }

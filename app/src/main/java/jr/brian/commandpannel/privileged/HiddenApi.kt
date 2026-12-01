@@ -15,6 +15,11 @@ object HiddenApi {
     var exempted = false
         private set
 
+    /** Why the last [exempt] failed, for the Diagnostics report; null once it succeeds. */
+    @Volatile
+    var lastError: String? = null
+        private set
+
     fun exempt(): Boolean {
         if (exempted) return true
         return try {
@@ -29,9 +34,11 @@ object HiddenApi {
             ) as Method
             setExemptions.invoke(getRuntime.invoke(null), arrayOf("L"))
             exempted = true
+            lastError = null
             true
         } catch (t: Throwable) {
             Log.w(TAG, "hidden-API exemption failed", t)
+            lastError = describeFailure(t)
             false
         }
     }

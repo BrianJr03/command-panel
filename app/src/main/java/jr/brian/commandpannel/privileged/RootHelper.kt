@@ -33,6 +33,14 @@ object RootHelper {
 
     enum class State { DISCONNECTED, CONNECTING, CONNECTED, UNAVAILABLE }
 
+    /** Why the last [ensureConnected] gave up, for the Diagnostics report; null once connected. */
+    @Volatile
+    var lastFailure: String? = null
+        private set
+
+    /** Why the last [adopt] turned a helper down, folded into [lastFailure]. */
+    private var lastAdoptFailure: String? = null
+
     private val _state = MutableStateFlow(State.DISCONNECTED)
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -85,12 +93,14 @@ object RootHelper {
     @Synchronized
     fun ensureConnected(context: Context): Boolean {
         appContext = context.applicationContext
-        if (isConnected) return true
+        if (isConnected) return true.also { lastFailure = null }
         if (!VendorRootShell.isAvailable()) {
             _state.value = State.UNAVAILABLE
+            lastFailure = "no root shell to start it from"
             return false
         }
         _state.value = State.CONNECTING
+        lastAdoptFailure = null
         val appInfo = context.applicationInfo
         val serviceName = HelperProtocol.serviceName(context.packageName)
         // A helper still in its grace period (this app crashed and restarted) is adopted rather than replaced.
@@ -112,6 +122,8 @@ object RootHelper {
             Log.w(TAG, "helper spawn attempt ${attempt + 1} failed")
         }
         _state.value = State.UNAVAILABLE
+        lastFailure = "not up after $MAX_ATTEMPTS starts (${SPAWN_TIMEOUT_MS / 1000} s each)" +
+            (lastAdoptFailure?.let { "; last refusal: $it" } ?: "; it never published its service")
         return false
     }
 
@@ -134,10 +146,14 @@ object RootHelper {
     private fun adopt(ibinder: IBinder, apk: String): Boolean {
         val h = IRootHelper.Stub.asInterface(ibinder)
         val start = System.nanoTime()
-        val version = runCatching { h.protocolVersion() }.getOrElse { return false }
+        val version = runCatching { h.protocolVersion() }.getOrElse {
+            lastAdoptFailure = "protocolVersion(): ${describeFailure(it)}"
+            return false
+        }
         val roundTripUs = (System.nanoTime() - start) / 1_000L
         if (version != HelperProtocol.VERSION) {
             Log.w(TAG, "helper protocol $version != ${HelperProtocol.VERSION}; shutting it down")
+            lastAdoptFailure = "protocol $version, expected ${HelperProtocol.VERSION}"
             runCatching { h.shutdown() }
             return false
         }
@@ -145,6 +161,7 @@ object RootHelper {
         val helperApk = identity?.getString("apk")
         if (helperApk != apk) {
             Log.w(TAG, "helper runs from $helperApk, not $apk (app updated); shutting it down")
+            lastAdoptFailure = "helper runs from an older APK"
             runCatching { h.shutdown() }
             return false
         }
@@ -153,6 +170,7 @@ object RootHelper {
         runCatching { h.setStockRecoveryArmed(stockRecoveryArmed) }
         helper = h
         _state.value = State.CONNECTED
+        lastFailure = null
         Log.i(TAG, "helper connected (round trip $roundTripUs µs): $identity")
         return true
     }

@@ -1075,6 +1075,13 @@
     <string name="diag_hidden_api">Hidden-API exemptions</string>
     <string name="diag_root_shell">PServerBinder root shell</string>
     <string name="diag_helper">Root helper connected</string>
+    <string name="diag_permissions">Permission self-grant</string>
+    <string name="diag_permissions_failed">Couldn\'t grant %1$s</string>
+    <string name="diag_report_clip_label">Command Panel diagnostics</string>
+    <string name="msg_diag_report_copied">Report copied</string>
+    <string name="settings_diag_report_desc">A check failed? Copy the report, or open a GitHub issue with it filled in, so we can see why.</string>
+    <string name="settings_diag_copy_report">Copy report</string>
+    <string name="settings_diag_open_issue">Open GitHub issue</string>
 
     <!-- Companion: status messages -->
     <string name="msg_replay_arming">Replay buffer arming…</string>

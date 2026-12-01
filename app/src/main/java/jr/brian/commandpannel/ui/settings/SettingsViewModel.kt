@@ -204,7 +204,7 @@ data class SettingsState(
     val replayAutoDelete: jr.brian.commandpannel.replay.studio.AutoDeleteRules = jr.brian.commandpannel.replay.studio.AutoDeleteRules(),
     val appPickerOpen: Boolean = false,
     val apps: List<QuickLaunchApp> = emptyList(),
-    val diagnostics: List<Pair<String, Boolean?>> = emptyList(),
+    val diagnostics: List<DiagnosticRow> = emptyList(),
     val diagnosticsRunning: Boolean = false,
     /** The companion tour's current step (an index into [tourStepsFor] of [tourWhatsNew]), or null when it isn't running. */
     val tourStep: Int? = null,
@@ -1324,12 +1324,67 @@ class SettingsViewModel @Inject constructor(
             _state.value = _state.value.copy(
                 diagnosticsRunning = false,
                 diagnostics = buildList {
-                    add(app.getString(R.string.diag_hidden_api) to r.hiddenApi)
-                    add(app.getString(R.string.diag_root_shell) to r.rootShell)
-                    add(app.getString(R.string.diag_helper) to r.helper)
-                    r.helperIdentity?.let { add(it to true) }
+                    add(DiagnosticRow(app.getString(R.string.diag_hidden_api), r.hiddenApi, r.hiddenApiError))
+                    add(DiagnosticRow(app.getString(R.string.diag_root_shell), r.rootShell, r.rootShellError))
+                    r.grant?.let { g ->
+                        add(DiagnosticRow(
+                            app.getString(R.string.diag_permissions), g.failed.isEmpty(),
+                            g.failed.takeIf { it.isNotEmpty() }?.let { app.getString(R.string.diag_permissions_failed, it.joinToString(", ")) },
+                        ))
+                    }
+                    add(DiagnosticRow(app.getString(R.string.diag_helper), r.helper, r.helperError))
+                    r.helperIdentity?.let { add(DiagnosticRow(it, true)) }
                 },
             )
+        }
+    }
+
+    /** Copies the last check as a report (#133), for the user to send when a check fails. */
+    fun copyDiagnosticsReport() {
+        viewModelScope.launch { copyReport(diagnosticsReport() ?: return@launch) }
+    }
+
+    /** Opens a new GitHub issue with the last check's report filled in, and copies it too in case it's cut short. */
+    fun openDiagnosticsIssue() {
+        viewModelScope.launch {
+            val report = diagnosticsReport() ?: return@launch
+            copyReport(report)
+            val url = DiagnosticsReport.issueUrl(DiagnosticsReport.title(_state.value.diagnostics), report)
+            android.util.Log.i("Diagnostics", "issue link: ${url.length} chars, whole report ${if (url.contains("%23%23%23%20Log")) "with" else "without"} log")
+            runCatching { app.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+
+    private suspend fun diagnosticsReport(): String? {
+        val rows = _state.value.diagnostics.takeIf { it.isNotEmpty() } ?: return null
+        val info = DiagnosticsReport.Info(
+            appVersion = jr.brian.commandpannel.BuildConfig.VERSION_NAME,
+            versionCode = jr.brian.commandpannel.BuildConfig.VERSION_CODE,
+            buildType = jr.brian.commandpannel.BuildConfig.BUILD_TYPE,
+            device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            android = android.os.Build.VERSION.RELEASE,
+            sdk = android.os.Build.VERSION.SDK_INT,
+            buildId = android.os.Build.DISPLAY,
+            takenAt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date()),
+        )
+        val log = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readOwnLog() }
+        return DiagnosticsReport.build(info, rows, DiagnosticsReport.pickLogLines(log))
+    }
+
+    /** This process's recent log lines; an app may read its own log without any permission. */
+    private fun readOwnLog(): List<String> = runCatching {
+        val proc = ProcessBuilder("logcat", "-d", "-v", "time", "-t", "2000", "--pid=${android.os.Process.myPid()}")
+            .redirectErrorStream(true).start()
+        proc.inputStream.bufferedReader().use { it.readLines() }.also { proc.destroy() }
+    }.getOrDefault(emptyList())
+
+    private fun copyReport(report: String) {
+        val clipboard = app.getSystemService(android.content.ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(app.getString(R.string.diag_report_clip_label), report))
+        android.util.Log.i("Diagnostics", "report copied: ${report.length} chars, ${report.lines().count { it.startsWith("- FAIL") }} failed, log=${report.contains("### Log")}")
+        // Android 13 and up shows its own confirmation when something is copied.
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+            android.widget.Toast.makeText(app, R.string.msg_diag_report_copied, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
