@@ -26,6 +26,8 @@ object TaskFps {
     const val KEY_PACKAGE = "pkg"
     const val KEY_AGE_MS = "ageMs"
     const val KEY_DISPLAY_ID = "displayId"
+    /** Ms since the callback was registered for this task; -1 when it isn't (no task, or registration failed). */
+    const val KEY_TRACKED_MS = "trackedMs"
 
     private val windowManager: Any? by lazy {
         runCatching {
@@ -42,6 +44,7 @@ object TaskFps {
     @Volatile private var lastFps = -1f
     @Volatile private var lastAtMs = 0L
     private var registeredTaskId = -1
+    private var registeredAtMs = 0L
     // Not retried every poll: a task WMS rejects once (gone, or the call is blocked) stays rejected.
     private var failedTaskId = -1
 
@@ -64,14 +67,15 @@ object TaskFps {
         val task = resolveGameTask(preferredDisplayId)
         if (task == null) {
             stop()
-            return result(-1f, null, -1L)
+            return result(-1f, null, -1L, -1L)
         }
         if (task.taskId != registeredTaskId && (task.taskId == failedTaskId || !register(task))) {
-            return result(-1f, task, -1L)
+            return result(-1f, task, -1L, -1L)
         }
+        val now = SystemClock.elapsedRealtime()
         val fps = lastFps
-        val age = if (lastAtMs == 0L) -1L else SystemClock.elapsedRealtime() - lastAtMs
-        return result(fps, task, age)
+        val age = if (lastAtMs == 0L) -1L else now - lastAtMs
+        return result(fps, task, age, now - registeredAtMs)
     }
 
     @Synchronized
@@ -95,6 +99,7 @@ object TaskFps {
             wm.javaClass.getMethod("registerTaskFpsCallback", Int::class.javaPrimitiveType, ITaskFpsCallback::class.java)
                 .invoke(wm, task.taskId, callback)
             registeredTaskId = task.taskId
+            registeredAtMs = SystemClock.elapsedRealtime()
             Log.i(TAG, "registered for task ${task.taskId} (${task.pkg}) on display ${task.displayId}")
             true
         }.getOrElse {
@@ -170,11 +175,12 @@ object TaskFps {
             .recoverCatching { info.javaClass.getField("topActivityType").getInt(info) }
             .getOrDefault(ClearTasksPolicy.ACTIVITY_TYPE_UNDEFINED)
 
-    private fun result(fps: Float, task: GameTask?, ageMs: Long) = Bundle().apply {
+    private fun result(fps: Float, task: GameTask?, ageMs: Long, trackedMs: Long) = Bundle().apply {
         putFloat(KEY_FPS, fps)
         putInt(KEY_TASK_ID, task?.taskId ?: -1)
         putString(KEY_PACKAGE, task?.pkg)
         putInt(KEY_DISPLAY_ID, task?.displayId ?: -1)
         putLong(KEY_AGE_MS, ageMs)
+        putLong(KEY_TRACKED_MS, trackedMs)
     }
 }

@@ -49,7 +49,7 @@ interface IRootHelper {
      * Per-task FPS of the game task via IWindowManager.registerTaskFpsCallback (v4). The task is the focused root
      * task if it is a visible standard one, else the top one on [displayId], else the top one on any other display.
      * Keys: "fps" (float, -1 if none), "taskId" (int), "pkg" (String), "displayId" (int), "ageMs" (long, -1 before
-     * the first report).
+     * the first report), "trackedMs" (long, ms since the callback was registered for the task, -1 when it isn't).
      */
     Bundle taskFps(int displayId);
 

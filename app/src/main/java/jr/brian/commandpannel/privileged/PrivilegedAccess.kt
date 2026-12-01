@@ -20,8 +20,18 @@ import javax.inject.Singleton
 @Singleton
 class PrivilegedAccess @Inject constructor() {
 
-    /** One per-task FPS reading from the helper; [fps] is -1 when no standard task is on the display. */
-    data class TaskFpsSample(val fps: Float, val taskId: Int, val packageName: String?, val displayId: Int, val ageMs: Long)
+    /**
+     * One per-task FPS reading from the helper; [fps] is -1 when no standard task is on the display. [trackedMs] is
+     * how long the callback has been registered for [taskId], -1 when it isn't (or the helper predates the key).
+     */
+    data class TaskFpsSample(
+        val fps: Float,
+        val taskId: Int,
+        val packageName: String?,
+        val displayId: Int,
+        val ageMs: Long,
+        val trackedMs: Long = -1L,
+    )
 
     data class InitResult(
         val hiddenApi: Boolean,
@@ -146,6 +156,7 @@ class PrivilegedAccess @Inject constructor() {
                     packageName = b.getString(TaskFps.KEY_PACKAGE),
                     displayId = b.getInt(TaskFps.KEY_DISPLAY_ID, -1),
                     ageMs = b.getLong(TaskFps.KEY_AGE_MS, -1L),
+                    trackedMs = b.getLong(TaskFps.KEY_TRACKED_MS, -1L),
                 )
             }.onFailure { Log.w("PrivilegedAccess", "taskFps failed", it) }.getOrNull()
         }

@@ -84,19 +84,107 @@ object TelemetryReader {
         return raw.coerceIn(0, cap)
     }
 
-    /** A per-task reading older than this means the callback stopped (task gone, helper restarted). */
+    /** A per-task reading older than this means the callback stopped (task gone, helper restarted, game paused). */
     const val TASK_FPS_MAX_AGE_MS = 2_000L
+
+    /**
+     * How long a freshly tracked game task may go without its first report before it counts as not drawing (#135).
+     * FpsReporter reports about every 500 ms while the task presents, so a running game reports well inside this;
+     * it matches [TASK_FPS_MAX_AGE_MS] so "not drawing" means the same thing before and after the first report.
+     * Inside the window the panel keeps showing the compositor count rather than flashing 0 on a game just brought up.
+     */
+    const val TASK_FPS_FIRST_REPORT_GRACE_MS = TASK_FPS_MAX_AGE_MS
+
+    /**
+     * The AYN Thor's top AMOLED (MIPI command mode) refreshes a little under its nominal rate while the OS still
+     * reports the nominal VSYNC period, so a game locked to the refresh rate reads under 120 or 60 (#134). The ratio
+     * of real to nominal depends on the refresh mode and differs between units, so each mode uses the slowest seen,
+     * with a little margin: a faster panel's locked reading lands on the plateau in [correctTaskFps] all the same.
+     *
+     * 120 Hz mode: one unit measured 117.85 Hz (ratio 0.9821) from SurfaceFlinger present timestamps.
+     */
+    const val THOR_TOP_PANEL_CLOCK_RATIO_120 = 0.981f
+
+    /**
+     * 60 Hz mode (see [THOR_TOP_PANEL_CLOCK_RATIO_120]): one unit measured 59.49 Hz (ratio 0.9914) from present
+     * timestamps; a user reported 59.21 Hz (ratio 0.9867), the slowest seen.
+     */
+    const val THOR_TOP_PANEL_CLOCK_RATIO_60 = 0.9867f
+
+    /** Width of the ramp under each target's real rate, as a fraction of the target (4.8 FPS under 120). */
+    private const val TASK_FPS_RAMP_FRACTION = 0.04f
+
+    /** Refresh divisors corrected: full, half, third and quarter rate (120, 60, 40, 30 at 120 Hz). */
+    private const val TASK_FPS_TARGET_DIVISORS = 4
+
+    /**
+     * Panel clock ratio for a game on [displayId] with the panel's nominal peak [cap]: the Thor's top screen
+     * (display 0) only, picked by refresh mode (120 Hz for a cap of 90 or more, else 60 Hz); 1 (no correction) on
+     * any other device or display. With the peak at 120 and the panel dropped to 60 Hz mode, a 60 Hz lock reads at
+     * most 60 x 0.9867, which is still on the 120 Hz ratio's half-rate plateau (from 60 x 0.981).
+     */
+    fun panelClockRatio(isThor: Boolean, displayId: Int, cap: Int): Float = when {
+        !isThor || displayId != 0 -> 1f
+        cap >= 90 -> THOR_TOP_PANEL_CLOCK_RATIO_120
+        else -> THOR_TOP_PANEL_CLOCK_RATIO_60
+    }
+
+    /**
+     * Maps a per-task FPS reading to the number shown, correcting a panel that refreshes at [clockRatio] times its
+     * nominal rate (#134). For each target `cap / k` (k = 1..4), with `real = target * clockRatio`:
+     * - a reading from `real` up to the target is shown as the target: a game locked to the refresh (or to every
+     *   k-th refresh) reads `real`, and a game holding its own wall-clock cap at the target reads the target itself;
+     * - a reading in a ramp just under `real` is stretched linearly onto the range up to the target, so one or two
+     *   dropped frames step down smoothly instead of jumping from the target to a number several frames lower;
+     * - any other reading is rounded as is (a game capped at 90 by its own clock still shows 90).
+     * With [clockRatio] 1 (unknown device, bottom screen) this is plain rounding. Always within 0..[cap]; NaN and
+     * negative readings give 0.
+     */
+    fun correctTaskFps(raw: Float, cap: Int, clockRatio: Float): Int {
+        if (raw.isNaN() || raw <= 0f || cap <= 0) return 0
+        if (raw >= cap) return cap
+        if (clockRatio > 0.9f && clockRatio < 1f) {
+            for (k in 1..TASK_FPS_TARGET_DIVISORS) {
+                val target = cap.toFloat() / k
+                val real = target * clockRatio
+                val rampStart = real - target * TASK_FPS_RAMP_FRACTION
+                when {
+                    raw > target -> {}
+                    raw >= real -> return Math.round(target).coerceIn(0, cap)
+                    raw >= rampStart -> {
+                        val stretched = rampStart + (raw - rampStart) * (target - rampStart) / (real - rampStart)
+                        return Math.round(stretched).coerceIn(0, cap)
+                    }
+                }
+            }
+        }
+        return Math.round(raw).coerceIn(0, cap)
+    }
 
     /** An FPS value and where it came from: the game task's own frames, or every frame the compositor showed. */
     data class FpsReading(val fps: Int, val compositor: Boolean)
 
     /**
-     * Per-task FPS when the sample is fresh, else the global composite FPS (flagged [FpsReading.compositor] so the
-     * panel can say so); capped at the panel's refresh rate. The task value is already an average, so it is rounded.
+     * Per-task FPS when the sample is fresh (corrected by [correctTaskFps] with [clockRatio]). When a game task is
+     * being tracked ([taskId] > 0 and the callback registered [trackedMs] ago) but has no fresh report, the game has
+     * stopped drawing, so it shows 0 rather than the screen-wide count (#135), except within
+     * [TASK_FPS_FIRST_REPORT_GRACE_MS] of registering, before its first report can be expected. Otherwise (no game,
+     * helper down, registration failed) it is the global composite FPS, flagged [FpsReading.compositor] so the
+     * panel can say so. Always capped at the panel's refresh rate.
      */
-    fun chooseFps(taskFps: Float?, taskAgeMs: Long?, globalFps: Int, cap: Int): FpsReading {
+    fun chooseFps(
+        taskFps: Float?,
+        taskAgeMs: Long?,
+        globalFps: Int,
+        cap: Int,
+        taskId: Int = -1,
+        trackedMs: Long = -1L,
+        clockRatio: Float = 1f,
+    ): FpsReading {
         val fresh = taskFps != null && taskFps >= 0f && taskAgeMs != null && taskAgeMs in 0..TASK_FPS_MAX_AGE_MS
-        val fps = if (fresh) Math.round(taskFps!!) else globalFps
-        return FpsReading(fps.coerceIn(0, cap), compositor = !fresh)
+        if (fresh) return FpsReading(correctTaskFps(taskFps!!, cap, clockRatio), compositor = false)
+        val tracked = taskId > 0 && trackedMs >= 0L
+        if (tracked && trackedMs > TASK_FPS_FIRST_REPORT_GRACE_MS) return FpsReading(0, compositor = false)
+        return FpsReading(globalFps.coerceIn(0, cap), compositor = true)
     }
 }

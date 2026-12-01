@@ -108,6 +108,133 @@ class TelemetryReaderTest {
         }
     }
 
+    // #134: the Thor's top panel refreshes under nominal: 117.85 Hz measured at 120, 59.49 / 59.21 Hz at 60.
+    private val thor120 = TelemetryReader.THOR_TOP_PANEL_CLOCK_RATIO_120
+    private val thor60 = TelemetryReader.THOR_TOP_PANEL_CLOCK_RATIO_60
+
+    @Test
+    fun lockedToTheRefreshShowsTheNominalRate() {
+        assertEquals(120, TelemetryReader.correctTaskFps(117.85f, cap = 120, clockRatio = thor120)) // measured unit
+        assertEquals(120, TelemetryReader.correctTaskFps(117.83f, cap = 120, clockRatio = thor120)) // its FpsReporter
+        assertEquals(120, TelemetryReader.correctTaskFps(118.4f, cap = 120, clockRatio = thor120)) // a faster unit
+        assertEquals(120, TelemetryReader.correctTaskFps(120f, cap = 120, clockRatio = thor120))
+    }
+
+    @Test
+    fun everySecondRefreshAt120ShowsSixty() {
+        assertEquals(60, TelemetryReader.correctTaskFps(58.93f, cap = 120, clockRatio = thor120)) // half of 117.85
+        assertEquals(60, TelemetryReader.correctTaskFps(59.48f, cap = 120, clockRatio = thor120)) // panel in 60 Hz mode
+        assertEquals(60, TelemetryReader.correctTaskFps(59.21f, cap = 120, clockRatio = thor120))
+        assertEquals(40, TelemetryReader.correctTaskFps(39.28f, cap = 120, clockRatio = thor120)) // every third
+    }
+
+    @Test
+    fun aGamesOwnSixtyCapStaysSixty() {
+        assertEquals(60, TelemetryReader.correctTaskFps(60.0f, cap = 120, clockRatio = thor120))
+        assertEquals(60, TelemetryReader.correctTaskFps(60.3f, cap = 120, clockRatio = thor120)) // never 61
+        assertEquals(60, TelemetryReader.correctTaskFps(60.0f, cap = 60, clockRatio = thor60))
+    }
+
+    @Test
+    fun lockedIn60HzModeShowsSixty() {
+        assertEquals(60, TelemetryReader.correctTaskFps(59.48f, cap = 60, clockRatio = thor60)) // measured unit
+        assertEquals(60, TelemetryReader.correctTaskFps(59.21f, cap = 60, clockRatio = thor60)) // reported unit
+    }
+
+    @Test
+    fun droppedFramesStepDownSmoothly() {
+        // A 120 Hz game dropping about one frame a second.
+        assertEquals(119, TelemetryReader.correctTaskFps(116.9f, cap = 120, clockRatio = thor120))
+        // One frame dropped per 500 ms report: 2 FPS under the locked 117.85.
+        assertEquals(117, TelemetryReader.correctTaskFps(115.85f, cap = 120, clockRatio = thor120))
+        assertEquals(58, TelemetryReader.correctTaskFps(57.2f, cap = 120, clockRatio = thor120)) // half rate, one dropped
+        // Well away from a target it is plain rounding: a game's own 90 cap stays 90.
+        assertEquals(90, TelemetryReader.correctTaskFps(90f, cap = 120, clockRatio = thor120))
+    }
+
+    @Test
+    fun correctionIsMonotonicAndReachesEveryNumber() {
+        for ((cap, ratio) in listOf(60 to thor60, 120 to thor120)) {
+            val shown = (0..cap * 100).map { TelemetryReader.correctTaskFps(it / 100f, cap, ratio) }
+            shown.zipWithNext().forEach { (a, b) -> assertTrue("cap $cap: $a then $b", b >= a && b - a <= 1) }
+            assertEquals((0..cap).toSet(), shown.toSet())
+        }
+    }
+
+    @Test
+    fun ratioIsPickedPerRefreshModeOnTheThorTopScreenOnly() {
+        assertEquals(thor120, TelemetryReader.panelClockRatio(isThor = true, displayId = 0, cap = 120))
+        assertEquals(thor60, TelemetryReader.panelClockRatio(isThor = true, displayId = 0, cap = 60))
+        assertEquals(1f, TelemetryReader.panelClockRatio(isThor = false, displayId = 0, cap = 120))
+        assertEquals(1f, TelemetryReader.panelClockRatio(isThor = true, displayId = 4, cap = 120)) // Thor bottom screen
+    }
+
+    @Test
+    fun unknownDeviceIsPlainRounding() {
+        assertEquals(118, TelemetryReader.correctTaskFps(117.85f, cap = 120, clockRatio = 1f))
+        assertEquals(59, TelemetryReader.correctTaskFps(59.2f, cap = 120, clockRatio = 1f))
+    }
+
+    @Test
+    fun garbageReadingsAreClamped() {
+        assertEquals(0, TelemetryReader.correctTaskFps(Float.NaN, cap = 120, clockRatio = thor120))
+        assertEquals(0, TelemetryReader.correctTaskFps(-5f, cap = 120, clockRatio = thor120))
+        assertEquals(120, TelemetryReader.correctTaskFps(500f, cap = 120, clockRatio = thor120))
+        assertEquals(120, TelemetryReader.correctTaskFps(Float.POSITIVE_INFINITY, cap = 120, clockRatio = thor120))
+        assertEquals(0, TelemetryReader.correctTaskFps(60f, cap = 0, clockRatio = thor120))
+    }
+
+    @Test
+    fun chooseFpsCorrectsOnlyTheTaskSource() {
+        val task = TelemetryReader.chooseFps(taskFps = 117.85f, taskAgeMs = 300, globalFps = 118, cap = 120, clockRatio = thor120)
+        assertEquals(120, task.fps)
+        assertFalse(task.compositor)
+        val global = TelemetryReader.chooseFps(taskFps = null, taskAgeMs = null, globalFps = 118, cap = 120, clockRatio = thor120)
+        assertEquals(118, global.fps) // the global 1013 count is not corrected
+    }
+
+    // #135: a tracked game that stopped drawing shows 0, not the screen-wide count.
+
+    @Test
+    fun trackedAndFreshShowsTheTask() {
+        val r = TelemetryReader.chooseFps(taskFps = 45f, taskAgeMs = 400, globalFps = 120, cap = 120, taskId = 42, trackedMs = 5_000)
+        assertEquals(45, r.fps)
+        assertFalse(r.compositor)
+    }
+
+    @Test
+    fun trackedAndStaleShowsZero() {
+        val r = TelemetryReader.chooseFps(taskFps = 60f, taskAgeMs = 5_000, globalFps = 90, cap = 120, taskId = 42, trackedMs = 9_000)
+        assertEquals(0, r.fps)
+        assertFalse(r.compositor)
+        // Registered long ago and never reported: a game that isn't drawing at all.
+        val never = TelemetryReader.chooseFps(taskFps = -1f, taskAgeMs = -1, globalFps = 90, cap = 120, taskId = 42, trackedMs = 3_000)
+        assertEquals(0, never.fps)
+        assertFalse(never.compositor)
+    }
+
+    @Test
+    fun trackedWithNoReportYetWaitsOutTheGrace() {
+        for (tracked in listOf(0L, 1_500L, TelemetryReader.TASK_FPS_FIRST_REPORT_GRACE_MS)) {
+            val r = TelemetryReader.chooseFps(taskFps = -1f, taskAgeMs = -1, globalFps = 90, cap = 120, taskId = 42, trackedMs = tracked)
+            assertEquals(90, r.fps)
+            assertTrue(r.compositor)
+        }
+    }
+
+    @Test
+    fun untrackedFallsBackToGlobalWithTheCompositorFlag() {
+        val cases = listOf(
+            TelemetryReader.chooseFps(taskFps = -1f, taskAgeMs = -1, globalFps = 90, cap = 120, taskId = -1, trackedMs = -1), // no game
+            TelemetryReader.chooseFps(taskFps = -1f, taskAgeMs = -1, globalFps = 90, cap = 120, taskId = 42, trackedMs = -1), // registration failed
+            TelemetryReader.chooseFps(taskFps = 30f, taskAgeMs = 5_000, globalFps = 90, cap = 120, taskId = 42, trackedMs = -1), // old helper, no key
+        )
+        cases.forEach {
+            assertEquals(90, it.fps)
+            assertTrue(it.compositor)
+        }
+    }
+
     @Test
     fun chooseFpsIsCapped() {
         assertEquals(60, TelemetryReader.chooseFps(taskFps = 75f, taskAgeMs = 100, globalFps = 0, cap = 60).fps)

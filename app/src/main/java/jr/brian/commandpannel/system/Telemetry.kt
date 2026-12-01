@@ -2,8 +2,11 @@ package jr.brian.commandpannel.system
 
 import android.app.ActivityManager
 import android.content.Context
+import android.util.Log
 import android.view.Display
+import jr.brian.commandpannel.BuildConfig
 import jr.brian.commandpannel.privileged.PrivilegedAccess
+import jr.brian.commandpannel.privileged.ThorRgbController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,7 +43,8 @@ data class Telemetry(
  * Polls the stock telemetry sources every [intervalMs] while started: sysfs nodes read directly (the probe showed
  * the app's own uid can read them), the fan via [FanProvider], RAM via [ActivityManager], and FPS from
  * the game task through the root helper's task FPS callback (frames that task actually presented, on whichever
- * display it is on). When that has no fresh reading (no game up, helper down, the callback unsupported), FPS falls
+ * display it is on). A tracked game with no fresh reading has stopped drawing and shows 0 (#135). When there is no
+ * tracked game (no game up, helper down, the callback unsupported), FPS falls
  * back to SurfaceFlinger's global composite counter (transaction 1013, which the app's uid is refused but root
  * allows), read over the helper binder or, without the helper, `service call` through the root shell as stock does.
  * That counter includes both screens and the overlay's own animations, so the reading is flagged
@@ -75,6 +79,9 @@ class TelemetryMonitor(
 
         /** Pref for per-game FPS from the task callback, with the "compositor FPS" label on fallback (#4). */
         const val PREF_TASK_FPS = "experimental_task_fps"
+
+        /** Debug builds log each per-game FPS sample under this tag (device checks for #134 / #135). */
+        private const val FPS_LOG_TAG = "CpTaskFps"
     }
 
     private val _state = MutableStateFlow(Telemetry())
@@ -146,7 +153,21 @@ class TelemetryMonitor(
         if (!taskFps.sample()) return TelemetryReader.FpsReading(globalFps, compositor = false)
         // The game is usually on the top screen; the helper also checks the focused task and the bottom screen.
         val task = privileged.taskFps(Display.DEFAULT_DISPLAY)
-        return TelemetryReader.chooseFps(task?.fps, task?.ageMs, globalFps, cap)
+        // The panel clock correction (#134) applies to the Thor's top screen only, where the game's frames are shown.
+        val ratio = task?.let { TelemetryReader.panelClockRatio(ThorRgbController.isAynThor, it.displayId, cap) } ?: 1f
+        val reading = TelemetryReader.chooseFps(
+            task?.fps, task?.ageMs, globalFps, cap,
+            taskId = task?.taskId ?: -1, trackedMs = task?.trackedMs ?: -1L, clockRatio = ratio,
+        )
+        if (BuildConfig.DEBUG) {
+            Log.d(
+                FPS_LOG_TAG,
+                "raw=${task?.fps} age=${task?.ageMs} tracked=${task?.trackedMs} task=${task?.taskId} " +
+                    "pkg=${task?.packageName} display=${task?.displayId} ratio=$ratio cap=$cap global=$globalFps " +
+                    "shown=${reading.fps} compositor=${reading.compositor}",
+            )
+        }
+        return reading
     }
 
     private suspend fun sampleGlobalFps(cap: Int): Int {
