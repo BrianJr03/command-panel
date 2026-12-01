@@ -51,7 +51,7 @@ data class Telemetry(
  * [Telemetry.fpsCompositor] and the panel labels it.
  *
  * The per-task source and that label are on by default ([TASK_FPS_DEFAULT], #4) and can be turned off from the
- * companion's Experimental section: [taskFpsEnabled] reads the `experimental_task_fps` pref every sample. With it
+ * companion's General section (#137): [taskFpsEnabled] reads the `experimental_task_fps` pref every sample. With it
  * off, FPS is the global counter alone, unlabeled.
  */
 class TelemetryMonitor(

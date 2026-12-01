@@ -1131,6 +1131,13 @@ private fun General(state: SettingsState, vm: SettingsViewModel) {
         state.keepOnScreen, vm::setKeepOnScreen,
         Modifier.tourTarget(TourSpot.OVERLAY_EXTRAS),
     )
+    // On by default since #4; moved out of Experimental (#137).
+    SwitchCard(
+        stringResource(R.string.settings_task_fps),
+        stringResource(R.string.settings_task_fps_desc),
+        state.taskFps, vm::setTaskFps,
+        Modifier.tourTarget(TourSpot.OVERLAY_EXTRAS),
+    )
     SwitchCard(
         stringResource(R.string.settings_show_new_dots),
         stringResource(R.string.settings_show_new_dots_desc),
@@ -2073,11 +2080,6 @@ private fun GradientsCard(
 
 @Composable
 private fun Experimental(state: SettingsState, vm: SettingsViewModel) {
-    SwitchCard(
-        stringResource(R.string.settings_task_fps),
-        stringResource(R.string.settings_task_fps_desc),
-        state.taskFps, vm::setTaskFps,
-    )
     SwitchCard(
         stringResource(R.string.settings_animated_backgrounds),
         stringResource(R.string.settings_animated_backgrounds_desc),
