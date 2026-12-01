@@ -6,10 +6,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
-- **More accurate In-game FPS** (#134, #135, #136)
-  - Where: panel: Frame rate card (with Experimental > In-game FPS on)
+- **In-game FPS, on by default** (#4, #134, #135, #136)
+  - Where: panel: Frame rate card (switch: Experimental > In-game FPS)
   - Spot: none
-  - Callout: With In-game FPS on in Experimental, the panel's Frame rate card counts the game's own frames: a game holding the refresh rate shows a steady 120 or 60, and a game that stops drawing shows 0.
+  - Callout: The panel's Frame rate card now counts the game's own frames: a game holding the refresh rate shows a steady 120 or 60, and a game that stops drawing shows 0. Turn off In-game FPS in Experimental for the old screen-wide count.
 
 ## v0.16.1
 

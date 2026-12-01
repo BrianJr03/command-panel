@@ -311,7 +311,7 @@
     <string name="sibling_open">Open %1$s</string>
     <string name="settings_battery_estimate">Battery Estimate</string>
     <string name="settings_task_fps">In-game FPS</string>
-    <string name="settings_task_fps_desc">Count the frames the game itself draws, not everything both screens show. With no game reading, the counter says compositor FPS. Still being tested, so readings may be off.</string>
+    <string name="settings_task_fps_desc">Count the frames the game itself draws, not everything both screens show. With no game reading, the counter says compositor FPS. Turn off to go back to the screen-wide count.</string>
     <string name="settings_animated_backgrounds">Animated backgrounds</string>
     <string name="settings_animated_backgrounds_desc">Play GIF and animated WebP background images and let gradient backgrounds move (both set in Appearance). An animated background uses more battery while the panel is open. While this is off, an animated image shows its first frame and a gradient shows still.</string>
     <string name="settings_battery_estimate_desc">Show the estimated time to empty (or to full / the 80% limit while charging) after the battery percentage in the overlay status bar.</string>

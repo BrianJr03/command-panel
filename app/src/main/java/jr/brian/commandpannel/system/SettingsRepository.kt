@@ -73,7 +73,7 @@ class SettingsRepository(
     private val telemetry = TelemetryMonitor(
         context, privileged,
         refreshRateCap = { if (uiState.value.is120Hz) 120 else 60 },
-        taskFpsEnabled = { prefs.getBoolean(TelemetryMonitor.PREF_TASK_FPS, false) },
+        taskFpsEnabled = { prefs.getBoolean(TelemetryMonitor.PREF_TASK_FPS, TelemetryMonitor.TASK_FPS_DEFAULT) },
     )
     private val batteryEstimate = BatteryEstimateMonitor(context, settings, enabled = { prefs.getBoolean(PREF_BATTERY_ESTIMATE, false) })
 

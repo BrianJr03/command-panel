@@ -50,9 +50,9 @@ data class Telemetry(
  * That counter includes both screens and the overlay's own animations, so the reading is flagged
  * [Telemetry.fpsCompositor] and the panel labels it.
  *
- * The per-task source and that label are opt-in from the companion's Experimental section until they've had more
- * QA (#4): [taskFpsEnabled] reads the `experimental_task_fps` pref every sample. With it off, FPS is the global
- * counter alone, unlabeled, as before.
+ * The per-task source and that label are on by default ([TASK_FPS_DEFAULT], #4) and can be turned off from the
+ * companion's Experimental section: [taskFpsEnabled] reads the `experimental_task_fps` pref every sample. With it
+ * off, FPS is the global counter alone, unlabeled.
  */
 class TelemetryMonitor(
     private val context: Context,
@@ -79,6 +79,9 @@ class TelemetryMonitor(
 
         /** Pref for per-game FPS from the task callback, with the "compositor FPS" label on fallback (#4). */
         const val PREF_TASK_FPS = "experimental_task_fps"
+
+        /** [PREF_TASK_FPS] when it was never set: on since the device checks of #134 to #136 (#4). */
+        const val TASK_FPS_DEFAULT = true
 
         /** Debug builds log each per-game FPS sample under this tag (device checks for #134 / #135). */
         private const val FPS_LOG_TAG = "CpTaskFps"

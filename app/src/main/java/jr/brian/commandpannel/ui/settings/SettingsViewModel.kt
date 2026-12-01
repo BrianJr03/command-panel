@@ -266,7 +266,7 @@ class SettingsViewModel @Inject constructor(
     private fun load() = SettingsState(
         replaceStock = prefs.getBoolean("replace_stock_assistant", false),
         batteryEstimate = prefs.getBoolean("battery_estimate", false),
-        taskFps = prefs.getBoolean(jr.brian.commandpannel.system.TelemetryMonitor.PREF_TASK_FPS, false),
+        taskFps = prefs.getBoolean(jr.brian.commandpannel.system.TelemetryMonitor.PREF_TASK_FPS, jr.brian.commandpannel.system.TelemetryMonitor.TASK_FPS_DEFAULT),
         hideNetSpeed = prefs.getBoolean("hide_net_speed", false),
         mediaControls = prefs.getBoolean("header_media_controls", false),
         hideTileLabels = prefs.getBoolean("qs_hide_labels", false),
