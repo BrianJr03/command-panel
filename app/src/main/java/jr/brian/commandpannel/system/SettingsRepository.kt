@@ -575,7 +575,7 @@ class SettingsRepository(
 
     override fun setTopVolume(fraction: Float, committed: Boolean) {
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val index = (fraction.coerceIn(0f, 1f) * max).toInt()
+        val index = topVolumeIndex(fraction, max)
         if (index != audio.getStreamVolume(AudioManager.STREAM_MUSIC)) audio.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0)
         if (committed) {
             topGuard.onRelease(now())

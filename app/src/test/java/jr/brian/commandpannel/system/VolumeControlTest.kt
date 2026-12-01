@@ -18,6 +18,16 @@ class VolumeControlTest {
         assertEquals(15, bottomVolumeLevel(1.4f))
     }
 
+    @Test fun topRoundsLikeBottomSoDualLandsBothOnOneStep() {
+        // 86% was 12.9: the top rounded down to 12 while the bottom went to 13, so the top slid back after a drag.
+        for (f in listOf(0f, 0.1f, 0.33f, 0.5f, 0.86f, 0.97f, 1f)) {
+            assertEquals("fraction $f", bottomVolumeLevel(f), topVolumeIndex(f, BOTTOM_VOLUME_MAX))
+        }
+        assertEquals(13, topVolumeIndex(0.86f, 15))
+        assertEquals(0, topVolumeIndex(-1f, 15))
+        assertEquals(15, topVolumeIndex(2f, 15))
+    }
+
     @Test fun firstDragWritesRightAway() {
         val t = SteppedWriteThrottle(100)
         assertEquals(5, t.onDrag(5, now = 0))

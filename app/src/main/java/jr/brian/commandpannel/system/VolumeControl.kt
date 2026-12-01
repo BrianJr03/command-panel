@@ -9,6 +9,12 @@ const val BOTTOM_VOLUME_MAX = 15
 fun bottomVolumeLevel(fraction: Float): Int = (fraction.coerceIn(0f, 1f) * BOTTOM_VOLUME_MAX).roundToInt()
 
 /**
+ * The top (music) volume index for a slider [fraction] out of [max], rounded like [bottomVolumeLevel] so the Dual Screen
+ * slider puts both screens on the same step. Rounding down left the top one step short, so it slid back after a drag.
+ */
+fun topVolumeIndex(fraction: Float, max: Int): Int = (fraction.coerceIn(0f, 1f) * max).roundToInt()
+
+/**
  * Decides when a dragged stepped slider writes its level. Each write is a privileged `settings put`, so a drag only
  * writes when the level changes, and at most once per [minIntervalMs]. A level held back by the interval is kept as
  * [pending] for a trailing [flush], and the release ([onCommit]) always writes the final level if it isn't written yet.

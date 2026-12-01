@@ -14,6 +14,7 @@ Replay Buffer gets much lighter on memory, and now shows you what it uses.
 
 ### Fixes
 - **Dual Screen volume.** The panel's Volume card has a Dual Screen slider above Top Screen that sets both screens' volume together, like Dual Screen brightness.
+- **Top screen volume lands where you leave it.** After a Dual Screen or Top Screen drag, the top screen's volume no longer slips back a step.
 - **The ClusterTune tile's letter is bold** like the other tile icons, so the live profile reads at a glance.
 
 See the [v0.16.0 notes](https://github.com/BrianJr03/command-panel/releases/tag/v0.16.0) for the previous release.
