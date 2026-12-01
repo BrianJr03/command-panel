@@ -16,7 +16,6 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
-import android.util.LruCache
 import android.view.Display
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -29,6 +28,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -48,6 +48,8 @@ import jr.brian.commandpannel.overlay.LocalOverlayPanelSettled
 import jr.brian.commandpannel.system.BackgroundImage
 import jr.brian.commandpannel.system.BackgroundImageRules
 import jr.brian.commandpannel.system.BackgroundImageStore
+import jr.brian.commandpannel.system.GpuCacheFlush
+import jr.brian.commandpannel.system.MemoryTrim
 import jr.brian.commandpannel.system.PxSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -104,10 +106,21 @@ fun LookBackgroundImageLayer(image: BackgroundImage?, fillColor: Color, modifier
             }
         }
     } else {
+        // While a still image is on screen the cache keeps it; once the panel hides it lets go after a while (#130).
+        DisposableEffect(Unit) {
+            StillBackgroundCache.acquire()
+            onDispose { StillBackgroundCache.release() }
+        }
         LaunchedEffect(image, target) {
-            if (layoutSize == IntSize.Zero) return@LaunchedEffect
+            // The size this effect was started for, not the latest one: that one starts its own effect. (Checking the
+            // latest let the first, unmeasured pass decode and cache a useless 0x0 image, #130.)
+            if (target.width == 0 || target.height == 0) return@LaunchedEffect
+            val t0 = SystemClock.uptimeMillis()
             // A first frame left from playing stays until the still one lands.
             frame.value = withContext(Dispatchers.IO) { StillBackgroundCache.load(context, image, target) }
+            // The next frame draws it: logs the time from asking for the image to the frame that shows it.
+            withFrameNanos { }
+            Log.i(TAG, "still shown ${target.width}x${target.height} ${SystemClock.uptimeMillis() - t0} ms after load start")
         }
     }
     val settled = LocalOverlayPanelSettled.current?.value
@@ -195,16 +208,56 @@ private fun decodeCover(
     return if (asDrawable) ImageDecoder.decodeDrawable(source, listener) else ImageDecoder.decodeBitmap(source, listener)
 }
 
-/** Still images by file and size, so reopening the panel doesn't decode again. */
+/**
+ * Still images by file and size, so reopening the panel doesn't decode again. Each is a hardware bitmap (about 5 MB of
+ * GPU memory at panel size), so the cache gives them back (#130): at once when Android asks for memory ([MemoryTrim]),
+ * and [IDLE_DROP_MS] after the panel (or another screen drawing one) goes away. A dropped image is decoded again on the
+ * next load, a few tens of ms when the panel opens; one still on screen stays there, since the screen holds its own
+ * reference.
+ */
 private object StillBackgroundCache {
-    private val cache = LruCache<String, ImageBitmap>(2)
+    private const val IDLE_DROP_MS = 60_000L
+    /** After a trim while the panel was open: how soon after it hides its image is let go. */
+    private const val AFTER_TRIM_DROP_MS = 2_000L
+    private const val GC_SETTLE_MS = 500L
+    private val main = Handler(Looper.getMainLooper())
+
+    private val cache = IdleDropCache<ImageBitmap>(
+        capacity = 2,
+        idleDropMs = IDLE_DROP_MS,
+        afterTrimDropMs = AFTER_TRIM_DROP_MS,
+        scheduler = { delayMs, action -> main.postDelayed(action, delayMs) },
+        onDropped = { reason, count ->
+            Log.i(TAG, "still cache dropped $count ($reason)")
+            // The hardware bitmap's graphics buffer goes back in two steps, and neither happens by itself while the
+            // panel is hidden: a GC collects the bitmap (an idle service can go hours without one), then the render
+            // thread's GPU cache lets go of the buffer on its next frame (GpuCacheFlush draws one off screen). Off the
+            // main thread, and only after a drop (rare: a trim, or a minute after the panel hides).
+            Thread({
+                Runtime.getRuntime().gc()
+                // The bitmap's native side is freed by a cleaner shortly after the GC.
+                Thread.sleep(GC_SETTLE_MS)
+                GpuCacheFlush.flush()
+            }, "bg-cache-gc").start()
+        },
+    )
+
+    init {
+        MemoryTrim.register { cache.trim() }
+    }
+
+    fun acquire() = cache.acquire()
+
+    fun release() = cache.release()
 
     fun load(context: Context, image: BackgroundImage, target: PxSize): ImageBitmap? {
         val key = "${image.fileName}@${target.width}x${target.height}"
         cache.get(key)?.let { return it }
         val file = BackgroundImageStore.file(context, image)
         if (!file.isFile) return null
+        val t0 = SystemClock.uptimeMillis()
         return runCatching { (decodeCover(file, target, asDrawable = false) as Bitmap).asImageBitmap() }
+            .onSuccess { Log.i(TAG, "still decoded ${target.width}x${target.height} in ${SystemClock.uptimeMillis() - t0} ms") }
             .onFailure { Log.w(TAG, "decode failed: ${image.fileName}", it) }
             .getOrNull()?.also { cache.put(key, it) }
     }
