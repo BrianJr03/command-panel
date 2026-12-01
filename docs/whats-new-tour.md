@@ -6,6 +6,8 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+## v0.16.2
+
 - **In-game FPS, on by default** (#4, #134, #135, #136, #137)
   - Where: General, In-game FPS switch (reading shows on the panel's Frame rate card)
   - Spot: OVERLAY_EXTRAS

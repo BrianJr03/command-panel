@@ -255,9 +255,9 @@ internal val TOUR_STEPS: List<TourStep> = run {
 
 /**
  * The version the newest what's-new tour belongs to, pinned at "ship it" to the release that brought those changes.
- * The next release's tour goes under its own key. Pinned to the shipped v0.16.1.
+ * The next release's tour goes under its own key. Pinned to the shipped v0.16.2.
  */
-internal const val WHATS_NEW_TOUR_VERSION = "0.16.1"
+internal const val WHATS_NEW_TOUR_VERSION = "0.16.2"
 
 /** The opening step of a what's-new tour: "What's new in <version>", with no section or spotlight. */
 private fun whatsNewIntro(version: String) =
@@ -274,6 +274,12 @@ private val whatsNewDone = TourStep(null, null, R.string.tour_whats_new_done_tit
 internal val WHATS_NEW_TOURS: Map<String, List<TourStep>> = mapOf(
     WHATS_NEW_TOUR_VERSION to listOf(
         whatsNewIntro(WHATS_NEW_TOUR_VERSION),
+        // In-game FPS on by default (#4) with its accuracy fixes (#134 to #136), now a General switch (#137).
+        TourStep(SettingsCategory.GENERAL, TourSpot.OVERLAY_EXTRAS, R.string.settings_task_fps, R.string.tour_new_ingame_fps_body),
+        whatsNewDone,
+    ),
+    "0.16.1" to listOf(
+        whatsNewIntro("0.16.1"),
         // The memory work (#128 to #130) has no card of its own: a text step, then the Performance card (#132) and
         // the Diagnostics report (#133).
         TourStep(null, null, R.string.tour_new_memory_v0161_title, R.string.tour_new_memory_v0161_body),

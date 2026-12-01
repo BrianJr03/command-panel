@@ -46,7 +46,7 @@ Thor Command Panel ships **16 overlay themes** (plus the stock look). The whole 
 
 ## Theme Studio
 
-**Design your own overlay look on the device. No code, no rebuild.** The companion's **Themes** section has a full-screen editor with a live preview of the real overlay pinned beside it. Every change shows up immediately, and **Save and apply** restyles the overlay on the spot.
+**Design your own overlay look on the device. No code, no rebuild.** Open it from the companion's **Studio** section or from **Themes**: a full-screen editor with a live preview of the real overlay pinned beside it. Every change shows up immediately, and **Save and apply** restyles the overlay on the spot.
 
 | Build it | Custom parts | Share and follow |
 |:---:|:---:|:---:|
@@ -82,8 +82,8 @@ Thor Command Panel ships **16 overlay themes** (plus the stock look). The whole 
 ### Everything the stock assistant does
 - **Bottom-screen overlay** answering the AYN hardware button, as a persistent service.
 - **Screen modes**: dual screen, top-only, bottom-only (with real screen blanking).
-- **Brightness & volume** for each screen.
-- **60/120 Hz toggle** with a live FPS readout.
+- **Brightness & volume** for each screen, plus a **Dual Screen** volume slider that sets both screens together.
+- **60/120 Hz toggle** with a live FPS readout that counts your game's own frames (see **In-game FPS** below).
 - **Quick-setting tiles**: focus lock, performance mode, fan control (with stock's Custom 50 to 100% speed slider), clean memory, controller style, direct power, vibration, ambient LED, force landscape, theme.
 - **Hardware telemetry**: temperature, fan, and CPU / GPU / power / RAM gauges.
 - **Task** (recent apps) and **Settings** dialogs.
@@ -92,6 +92,7 @@ Thor Command Panel ships **16 overlay themes** (plus the stock look). The whole 
 > The reason to run this instead of the stock app.
 
 - 🖌️ **[Theme Studio](#theme-studio)**: mix parts from any look or build one from scratch (Custom parts, shapes, colors, your own fonts) with a live preview; share looks as packs or follow GitHub theme repos for updates.
+- ✨ **Studio section**: Theme Studio, Gradient Studio and Replay Studio in one place in the companion, each with a preview and one press away.
 - 🔗 **Shared look for Jarn**: Jarn (the Jarngreipr frontend) can match your current look's colors and fonts, including fonts you imported. Turn it on in Jarn's Look settings.
 - 🎨 **16 overlay themes**: Aurora Glass, Tactical HUD, Terminal, Segment LCD, Comic Panel, Cockpit, Neon Arcade, Bloom, Jelly, Y2K Chrome, E-Ink, and more. Each restyles cards, tiles, gauges, sliders and fonts.
 - 🌄 **Backgrounds**: put your own PNG, JPG or WebP behind the panel on any look, or pick an **animated gradient**: 14 presets, or build your own in **Gradient Studio** (up to six colors, a style, a motion and a speed). Animated GIF/WebP images and moving gradients are under **Experimental**, play only while the panel is open, and a **Performance** page shows what they cost.
@@ -103,6 +104,7 @@ Thor Command Panel ships **16 overlay themes** (plus the stock look). The whole 
 - 💡 **Ambient LED colors**: the overlay accent follows the Thor's stick LED color. Turn on **System colors from Ambient LED** and Android's own colors, like quick settings and the Settings app, follow it too.
 - 🚀 **Quick Launch and app dock**: a one-tap app launcher button in the nav bar. Turn on **Swipe to app dock** and pick up to 5 apps, then swipe the nav bar sideways to open one. **Open on** and **After launching** apply to dock apps too. Turn on **Hide button names** to show only icons, which also makes them bigger.
 - ⏯️ **Media controls**: turn on **Media Controls** in General for previous, play/pause and next buttons in the middle of the panel's status bar. They control whatever is playing, and step aside while System Shade's media card shows.
+- 🎯 **In-game FPS**: the panel's FPS counts only your game's frames, so a game locked at 120 or 60 shows 120 or 60 and a paused game shows 0. On by default; turn it off in General for the screen-wide count.
 - 🔔 **System Shade**: turn it on in **Extras** and allow notification access, then swipe right on the panel to see your notifications and what's playing. Tap a notification to open it on the top screen, tap X to dismiss it, or **Clear all**. Notifications you can't dismiss fold into **Ongoing**. A media card shows the art, title and artist with previous, play and next. Pick notifications, media or both. Private notifications hide their content while the Thor is locked.
 - 🔋 **Battery time estimate** and an option to **hide the network-speed** readout.
 - 💾 **Settings backup & restore.**
