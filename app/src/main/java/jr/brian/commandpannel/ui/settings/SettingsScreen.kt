@@ -84,6 +84,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Dashboard
@@ -172,6 +173,7 @@ private val RailGroup.icon: ImageVector
     get() = when (this) {
         RailGroup.PANEL -> Icons.Rounded.Dashboard
         RailGroup.LOOK -> Icons.Rounded.ColorLens
+        RailGroup.STUDIO_GROUP -> Icons.Rounded.Draw
         RailGroup.EXTRAS -> Icons.Rounded.Extension
         RailGroup.ADVANCED -> Icons.Rounded.Build
     }

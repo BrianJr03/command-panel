@@ -5,6 +5,7 @@ import jr.brian.commandpannel.ui.settings.RailGroup.ADVANCED
 import jr.brian.commandpannel.ui.settings.RailGroup.EXTRAS
 import jr.brian.commandpannel.ui.settings.RailGroup.LOOK
 import jr.brian.commandpannel.ui.settings.RailGroup.PANEL
+import jr.brian.commandpannel.ui.settings.RailGroup.STUDIO_GROUP
 import jr.brian.commandpannel.ui.settings.RailExpanded
 import jr.brian.commandpannel.ui.settings.RailLayout
 import jr.brian.commandpannel.ui.settings.RailRow
@@ -107,7 +108,7 @@ class RailOrderTest {
     @Test
     fun `nothing saved is the default layout, in the old default order`() {
         assertEquals(RailLayout.DEFAULT, layout())
-        assertEquals(listOf(PANEL, LOOK, EXTRAS, ADVANCED), layout().groups)
+        assertEquals(listOf(PANEL, LOOK, STUDIO_GROUP, EXTRAS, ADVANCED), layout().groups)
         assertEquals(SettingsCategory.entries, layout().flat)
     }
 
@@ -115,8 +116,8 @@ class RailOrderTest {
     fun `a legacy order migrates groups by their first section and keeps order inside each group`() {
         // Diagnostics up top, Themes above Appearance, Keyboard above Replay, General moved down.
         val l = layout("rail_order" to "diagnostics,themes,nav_bar,general,keyboard,appearance,tiles,replay,experimental")
-        assertEquals(listOf(ADVANCED, LOOK, PANEL, EXTRAS), l.groups)
-        assertEquals(listOf(THEMES, STUDIO, APPEARANCE), l.sectionsOf(LOOK))
+        assertEquals(listOf(ADVANCED, LOOK, STUDIO_GROUP, PANEL, EXTRAS), l.groups)
+        assertEquals(listOf(THEMES, APPEARANCE), l.sectionsOf(LOOK))
         assertEquals(listOf(NAV_BAR, QUICK_TOGGLES), l.sectionsOf(PANEL))
         assertEquals(listOf(KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE, REPLAY), l.sectionsOf(EXTRAS))
         assertEquals(listOf(DIAGNOSTICS, EXPERIMENTAL), l.sectionsOf(ADVANCED))
@@ -128,14 +129,14 @@ class RailOrderTest {
     fun `a split group goes where its first section was`() {
         // Experimental first, Diagnostics last: Advanced leads, with Experimental above Diagnostics.
         val l = RailLayout.migrate("experimental,general,nav_bar,tiles,appearance,themes,replay,keyboard,diagnostics")
-        assertEquals(listOf(ADVANCED, PANEL, LOOK, EXTRAS), l.groups)
+        assertEquals(listOf(ADVANCED, PANEL, LOOK, STUDIO_GROUP, EXTRAS), l.groups)
         assertEquals(listOf(EXPERIMENTAL, DIAGNOSTICS), l.sectionsOf(ADVANCED))
     }
 
     @Test
     fun `a legacy order saved before Keyboard existed puts it after Replay`() {
         val l = RailLayout.migrate("replay,general,nav_bar,tiles,appearance,themes,diagnostics,experimental")
-        assertEquals(listOf(EXTRAS, PANEL, LOOK, ADVANCED), l.groups)
+        assertEquals(listOf(EXTRAS, PANEL, LOOK, STUDIO_GROUP, ADVANCED), l.groups)
         assertEquals(listOf(REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE), l.sectionsOf(EXTRAS))
     }
 
@@ -152,10 +153,10 @@ class RailOrderTest {
             .withSectionOrder(LOOK, listOf("themes", "appearance"))
         val back = RailLayout.read { saved.prefs()[it] }
         assertEquals(saved, back)
-        assertEquals(listOf(EXTRAS, ADVANCED, PANEL, LOOK), back.groups)
+        assertEquals(listOf(EXTRAS, ADVANCED, PANEL, LOOK, STUDIO_GROUP), back.groups)
         // The flat legacy order is kept in step, so an older build sees the same rail.
         assertEquals(
-            "general,replay,keyboard,clustertune,system_shade,diagnostics,experimental,nav_bar,tiles,themes,studio,appearance",
+            "general,replay,keyboard,clustertune,system_shade,diagnostics,experimental,nav_bar,tiles,themes,appearance,studio",
             saved.prefs()["rail_order"],
         )
         // A stale legacy order doesn't override a two-level save.
@@ -171,10 +172,10 @@ class RailOrderTest {
             "rail_sections_panel" to "tiles,themes,nav_bar,tiles",
         )
         // Groups missing from the save go after the one before them by default.
-        assertEquals(listOf(PANEL, ADVANCED, LOOK, EXTRAS), l.groups)
+        assertEquals(listOf(PANEL, ADVANCED, LOOK, STUDIO_GROUP, EXTRAS), l.groups)
         assertEquals(listOf(QUICK_TOGGLES, NAV_BAR), l.sectionsOf(PANEL))
         // A group with nothing saved keeps its default section order.
-        assertEquals(listOf(APPEARANCE, THEMES, STUDIO), l.sectionsOf(LOOK))
+        assertEquals(listOf(APPEARANCE, THEMES), l.sectionsOf(LOOK))
     }
 
     @Test
@@ -182,14 +183,14 @@ class RailOrderTest {
         // Saved when Extras held only Replay (before Keyboard).
         val l = layout("rail_group_order" to "advanced,extras,panel,look", "rail_sections_extras" to "replay")
         assertEquals(listOf(REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE), l.sectionsOf(EXTRAS))
-        assertEquals(listOf(ADVANCED, EXTRAS, PANEL, LOOK), l.groups)
+        assertEquals(listOf(ADVANCED, EXTRAS, PANEL, LOOK, STUDIO_GROUP), l.groups)
     }
 
     @Test
     fun `reorders stay inside their level`() {
         val l = RailLayout.DEFAULT.withSectionOrder(PANEL, listOf("themes", "tiles", "nav_bar"))
         assertEquals(listOf(QUICK_TOGGLES, NAV_BAR), l.sectionsOf(PANEL))
-        assertEquals(listOf(APPEARANCE, THEMES, STUDIO), l.sectionsOf(LOOK))
+        assertEquals(listOf(APPEARANCE, THEMES), l.sectionsOf(LOOK))
     }
 
     @Test
@@ -200,7 +201,7 @@ class RailOrderTest {
         // After clearing, the restored legacy order is what the rail reads. Diagnostics, missing from it, follows
         // Keyboard as before, so Advanced comes second.
         val restored = mapOf("rail_order" to "keyboard,general")
-        assertEquals(listOf(EXTRAS, ADVANCED, PANEL, LOOK), RailLayout.read { restored[it] }.groups)
+        assertEquals(listOf(EXTRAS, ADVANCED, PANEL, LOOK, STUDIO_GROUP), RailLayout.read { restored[it] }.groups)
     }
 
     // ---- grouped rail rows and focus (#29) ----
@@ -210,17 +211,17 @@ class RailOrderTest {
         val rows = RailLayout.DEFAULT.withGroupOrder(listOf("look", "extras", "advanced", "panel")).visibleRows(setOf(PANEL))
         assertEquals(
             listOf(
-                RailRow.Section(GENERAL), RailRow.Header(LOOK), RailRow.Header(EXTRAS), RailRow.Header(ADVANCED),
+                RailRow.Section(GENERAL), RailRow.Header(LOOK), RailRow.Header(STUDIO_GROUP), RailRow.Header(EXTRAS), RailRow.Header(ADVANCED),
                 RailRow.Header(PANEL), RailRow.Section(NAV_BAR), RailRow.Section(QUICK_TOGGLES),
             ),
             rows,
         )
-        // All collapsed: General plus four headers.
-        assertEquals(5, RailLayout.DEFAULT.visibleRows(emptySet()).size)
+        // All collapsed: General plus five headers.
+        assertEquals(6, RailLayout.DEFAULT.visibleRows(emptySet()).size)
         // Row ids never collide (they key the composables).
         val all = RailLayout.DEFAULT.visibleRows(RailGroup.entries.toSet())
         assertEquals(all.size, all.map { it.id }.distinct().size)
-        assertEquals(16, all.size)
+        assertEquals(17, all.size)
     }
 
     @Test
@@ -272,10 +273,10 @@ class RailOrderTest {
             .withSectionOrder(LOOK, listOf("themes", "appearance"))
             .withSectionOrder(ADVANCED, listOf("experimental", "diagnostics"))
         val after = before.withGroupOrder(listOf("advanced", "look", "panel", "extras"))
-        assertEquals(listOf(ADVANCED, LOOK, PANEL, EXTRAS), after.groups)
+        assertEquals(listOf(ADVANCED, LOOK, STUDIO_GROUP, PANEL, EXTRAS), after.groups)
         assertEquals(before.sections, after.sections)
         assertEquals(
-            listOf(GENERAL, EXPERIMENTAL, DIAGNOSTICS, THEMES, STUDIO, APPEARANCE, NAV_BAR, QUICK_TOGGLES, REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE),
+            listOf(GENERAL, EXPERIMENTAL, DIAGNOSTICS, THEMES, APPEARANCE, STUDIO, NAV_BAR, QUICK_TOGGLES, REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE),
             after.flat,
         )
     }
@@ -286,14 +287,14 @@ class RailOrderTest {
         val back = RailLayout.read { moved.prefs()[it] }
         assertEquals(moved, back)
         assertEquals(GENERAL, back.flat.first())
-        assertEquals("extras,panel,advanced,look", moved.prefs()["rail_group_order"])
+        assertEquals("extras,panel,advanced,look,studios", moved.prefs()["rail_group_order"])
     }
 
     @Test
     fun `while a group is lifted only headers show, in the group order`() {
         val l = RailLayout.DEFAULT.withGroupOrder(listOf("look", "advanced", "panel", "extras"))
         assertEquals(
-            listOf(RailRow.Section(GENERAL), RailRow.Header(LOOK), RailRow.Header(ADVANCED), RailRow.Header(PANEL), RailRow.Header(EXTRAS)),
+            listOf(RailRow.Section(GENERAL), RailRow.Header(LOOK), RailRow.Header(STUDIO_GROUP), RailRow.Header(ADVANCED), RailRow.Header(PANEL), RailRow.Header(EXTRAS)),
             l.visibleRows(emptySet()),
         )
     }
@@ -301,6 +302,6 @@ class RailOrderTest {
     @Test
     fun `a group order naming General or a section ignores those keys`() {
         val l = RailLayout.DEFAULT.withGroupOrder(listOf("general", "advanced", "themes", "panel"))
-        assertEquals(listOf(ADVANCED, PANEL, LOOK, EXTRAS), l.groups)
+        assertEquals(listOf(ADVANCED, PANEL, LOOK, STUDIO_GROUP, EXTRAS), l.groups)
     }
 }

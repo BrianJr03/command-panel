@@ -20,7 +20,8 @@ import jr.brian.commandpannel.ui.settings.SettingsCategory.THEMES
  */
 enum class RailGroup(val key: String, @StringRes val titleRes: Int, val sections: List<SettingsCategory>) {
     PANEL("panel", R.string.settings_group_panel, listOf(NAV_BAR, QUICK_TOGGLES)),
-    LOOK("look", R.string.settings_group_look, listOf(APPEARANCE, THEMES, STUDIO)),
+    LOOK("look", R.string.settings_group_look, listOf(APPEARANCE, THEMES)),
+    STUDIO_GROUP("studios", R.string.settings_group_studio, listOf(STUDIO)),
     EXTRAS("extras", R.string.settings_group_extras, listOf(REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE)),
     ADVANCED("advanced", R.string.settings_group_advanced, listOf(DIAGNOSTICS, EXPERIMENTAL));
 
