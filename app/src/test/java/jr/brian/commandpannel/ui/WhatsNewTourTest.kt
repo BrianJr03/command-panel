@@ -56,6 +56,16 @@ class WhatsNewTourTest {
     @Test
     fun `the pinned tour covers its notes`() {
         val steps = whatsNewTourFor(WHATS_NEW_TOUR_VERSION)!!
+        // Intro, the memory work (a text step), the Replay Buffer Performance card, the Diagnostics report, done.
+        assertEquals(5, steps.size)
+        assertEquals(SettingsCategory.DIAGNOSTICS, steps.single { it.spot == TourSpot.PRIVILEGED }.section)
+        assertNull(steps.single { it.titleRes == R.string.tour_new_memory_v0161_title }.spot)
+        assertEquals(SettingsCategory.REPLAY, steps.single { it.spot == TourSpot.REPLAY }.section)
+    }
+
+    @Test
+    fun `the 0_16_0 tour still covers its notes`() {
+        val steps = whatsNewTourFor("0.16.0")!!
         // Intro, System Shade section and panel page, ClusterTune setup, page, limits, per-app, app dock, system colors,
         // fixes, done.
         assertEquals(11, steps.size)

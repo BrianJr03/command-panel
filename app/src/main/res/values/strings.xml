@@ -1298,6 +1298,11 @@
     <string name="tour_new_system_shade_panel_body">Swipe right on the panel to see your notifications and what\'s playing. Tap one to open it on the top screen, tap X to dismiss it, or Clear all. Ones you can\'t dismiss fold into Ongoing. Play, pause and skip from the media card.</string>
     <string name="tour_new_fixes_v016_title">Fixes</string>
     <string name="tour_new_fixes_v016_body">A keyboard screen pin now holds through lock, unlock and restarts, and the panel\'s GPU ring fills again. If ClusterTune stops answering, its section offers Reconnect.</string>
+    <string name="tour_new_memory_v0161_title">Lighter on memory</string>
+    <string name="tour_new_memory_v0161_body">Replay Buffer now grows with the clip it keeps instead of setting aside its full size, and saving a clip needs no extra memory. A still background image gives its memory back a minute after you close the panel.</string>
+    <string name="tour_new_diag_report_title">Diagnostics report</string>
+    <string name="tour_new_diag_report_body">Run check now says why a check failed. Copy the report, or open a GitHub issue with it filled in, so a problem can be tracked down.</string>
+    <string name="tour_new_replay_perf_body">Open Performance at the bottom of Replay Buffer to see how much memory it\'s using right now, plus your last clip\'s size, length and save time and the average over recent clips.</string>
     <plurals name="msg_restored_settings">
         <item quantity="one">Restored %1$d setting</item>
         <item quantity="other">Restored %1$d settings</item>

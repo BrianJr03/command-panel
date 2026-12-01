@@ -6,6 +6,16 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+## v0.16.1
+
+- **Diagnostics report** (#133)
+  - Where: Diagnostics, Privileged layer card (after Run check)
+  - Spot: PRIVILEGED
+  - Callout: Run check now says why a check failed. Copy the report, or open a GitHub issue with it filled in, so a problem can be tracked down.
+- **Lighter on memory** (#128, #129, #130)
+  - Where: Replay Buffer (whole feature), and panel: still background image
+  - Spot: none
+  - Callout: Replay Buffer now grows with the clip it keeps instead of setting aside its full size, and saving needs no extra memory. A still background image gives its memory back a minute after you close the panel.
 - **Replay Buffer Performance** (#132)
   - Where: Replay Buffer section, Performance card (last in the section)
   - Spot: REPLAY
