@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.TextUnit
@@ -36,7 +37,7 @@ sealed interface TileIcon {
     data class App(val component: ComponentName) : TileIcon
     /** A Panel plugin's service icon (its `android:icon`, falling back to its app's). */
     data class Plugin(val service: ComponentName) : TileIcon
-    /** A letter drawn as the icon (the ClusterTune tile's live profile), in the look's display font, tinted like a glyph. */
+    /** A letter drawn as the icon (the ClusterTune tile's live profile), bold in the look's display font, tinted like a glyph. */
     data class Letter(val letter: String) : TileIcon
 
     /** Keeps its own colors (an app or plugin icon), so it's drawn untinted. */
@@ -96,7 +97,10 @@ private class LetterPainter(
     override fun DrawScope.onDraw() {
         val layout = measurer.measure(
             letter,
-            style.copy(color = Color.White, fontSize = (size.height * LETTER_HEIGHT).toSp(), lineHeight = TextUnit.Unspecified),
+            style.copy(
+                color = Color.White, fontSize = (size.height * LETTER_HEIGHT).toSp(), fontWeight = FontWeight.Bold,
+                lineHeight = TextUnit.Unspecified,
+            ),
         )
         val topLeft = Offset((size.width - layout.size.width) / 2f, (size.height - layout.size.height) / 2f)
         drawIntoCanvas { canvas ->

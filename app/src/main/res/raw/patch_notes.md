@@ -11,6 +11,9 @@ Replay Buffer gets much lighter on memory, and now shows you what it uses.
 - **Saving a clip needs no extra memory.** Clips are written straight from the buffer instead of from a second copy.
 - **Background images give their memory back.** A still background image is let go about a minute after you close the panel, or sooner when Android needs memory. It loads again the next time you open the panel.
 
+### Fixes
+- **The ClusterTune tile's letter is bold** like the other tile icons, so the live profile reads at a glance.
+
 See the [v0.16.0 notes](https://github.com/BrianJr03/command-panel/releases/tag/v0.16.0) for the previous release.
 
 > **About `tcp-sc-0.16.1.apk`:** an optional helper app, TCP SC. It's a shortcut for Replay Buffer: open it from a home screen shortcut, a gesture app or an app like Back Button Hero to save a clip. You only need it for that, and Command Panel can install it for you from its Replay Buffer section. If you install it by hand, install it after Command Panel.
