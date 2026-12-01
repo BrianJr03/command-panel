@@ -5,6 +5,7 @@ Replay Buffer gets much lighter on memory, and now shows you what it uses.
 ### New
 - **Replay Buffer Performance card.** Open Performance at the bottom of Replay Buffer to see how much memory it's using right now, plus your last clip's size, length and save time and the average over recent clips.
 - **Diagnostics report.** Run check now says why a check failed. Copy the report, or open a GitHub issue with it filled in, so a problem can be tracked down.
+- **Studio section.** A new Studio section in the companion has Theme Studio, Gradient Studio and Replay Studio, each one press away.
 
 ### Lighter on memory
 - **Replay Buffer uses only what your clip needs.** It used to set aside its full size while it ran. Now it grows with the clip it keeps, so it uses much less memory, most of all on quieter screens.

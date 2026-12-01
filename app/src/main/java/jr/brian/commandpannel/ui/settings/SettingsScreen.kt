@@ -82,6 +82,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ColorLens
@@ -155,6 +156,7 @@ private enum class NavItem(val category: SettingsCategory, val icon: ImageVector
     QUICK_TOGGLES(SettingsCategory.QUICK_TOGGLES, Icons.Rounded.ViewAgenda, R.string.settings_cat_quick_toggles_desc),
     APPEARANCE(SettingsCategory.APPEARANCE, Icons.Rounded.Palette, R.string.settings_cat_appearance_desc),
     THEMES(SettingsCategory.THEMES, Icons.Rounded.Brush, R.string.settings_cat_themes_desc),
+    STUDIO(SettingsCategory.STUDIO, Icons.Rounded.AutoAwesome, R.string.settings_cat_studio_desc),
     REPLAY(SettingsCategory.REPLAY, Icons.Rounded.Videocam, R.string.settings_cat_replay_desc),
     KEYBOARD(SettingsCategory.KEYBOARD, Icons.Rounded.Keyboard, R.string.settings_cat_keyboard_desc),
     CLUSTERTUNE(SettingsCategory.CLUSTERTUNE, Icons.Rounded.Speed, R.string.settings_cat_clustertune_desc),
@@ -195,6 +197,7 @@ internal fun SettingsContent(
     openThemes: (ThemeLibraryTab) -> Unit,
     openReplayStudio: () -> Unit,
     openGradients: () -> Unit,
+    openGradientStudio: (jr.brian.commandpannel.system.GradientSpec) -> Unit,
 ) {
     // Saveable, so coming back from Theme Studio or the Themes library lands on the same section (and scroll).
     var nav by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(NavItem.GENERAL) }
@@ -270,6 +273,15 @@ internal fun SettingsContent(
         returnToReplayStudio = false
         repeat(2) { androidx.compose.runtime.withFrameNanos { } }
         runCatching { replayStudioFocus.requestFocus() }
+    }
+    // Back from a studio opened in the Studio section, focus goes back to that card's Open button.
+    val studioFocus = remember { List(STUDIO_CARDS) { FocusRequester() } }
+    var returnToStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
+    LaunchedEffect(Unit) {
+        val card = returnToStudio.takeIf { it in studioFocus.indices } ?: return@LaunchedEffect
+        returnToStudio = -1
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        runCatching { studioFocus[card].requestFocus() }
     }
     // Back from the gradient library, focus goes back to the card's Open button.
     val gradientsFocus = remember { FocusRequester() }
@@ -392,6 +404,12 @@ internal fun SettingsContent(
                     returnToDeck = true
                     openThemes(ThemeLibraryTab.LOCAL)
                 }
+                SettingsCategory.STUDIO -> StudioSection(
+                    state, studioFocus,
+                    openThemeStudio = { returnToStudio = 0; openStudio(it) },
+                    openGradientStudio = { returnToStudio = 1; openGradientStudio(it) },
+                    openReplayStudio = { returnToStudio = 2; openReplayStudio() },
+                )
                 SettingsCategory.REPLAY -> ReplayBufferCard(state, vm, Modifier.focusRequester(replayStudioFocus)) {
                     returnToReplayStudio = true
                     openReplayStudio()

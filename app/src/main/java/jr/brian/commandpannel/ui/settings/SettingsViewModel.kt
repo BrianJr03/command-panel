@@ -53,6 +53,7 @@ enum class SettingsCategory(val key: String, @StringRes val titleRes: Int) {
     QUICK_TOGGLES("tiles", R.string.settings_cat_quick_toggles),
     APPEARANCE("appearance", R.string.settings_cat_appearance),
     THEMES("themes", R.string.settings_cat_themes),
+    STUDIO("studio", R.string.settings_cat_studio),
     REPLAY("replay", R.string.settings_cat_replay),
     KEYBOARD("keyboard", R.string.virtual_keyboard_text),
     CLUSTERTUNE("clustertune", R.string.settings_cat_clustertune),

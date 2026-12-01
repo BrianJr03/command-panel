@@ -83,7 +83,7 @@ internal fun CompanionNavHost(state: SettingsState, vm: SettingsViewModel) {
         popExitTransition = { if (motion) fadeOut(tween(160)) else ExitTransition.None },
     ) {
         composable(CompanionRoutes.SETTINGS) {
-            SettingsContent(state, vm, openStudio, openThemes, openReplayStudio, openGradients)
+            SettingsContent(state, vm, openStudio, openThemes, openReplayStudio, openGradients, openGradientStudio)
         }
         composable(
             CompanionRoutes.THEMES,

@@ -101,7 +101,7 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     RAIL(false),
     /** The header of the group holding the selected section. */
     RAIL_GROUP(false),
-    RAIL_GENERAL(false), RAIL_NAV_BAR(false), RAIL_TILES(false), RAIL_APPEARANCE(false), RAIL_THEMES(false), RAIL_REPLAY(false), RAIL_KEYBOARD(false), RAIL_CLUSTERTUNE(false), RAIL_SYSTEM_SHADE(false), RAIL_DIAGNOSTICS(false), RAIL_EXPERIMENTAL(false),
+    RAIL_GENERAL(false), RAIL_NAV_BAR(false), RAIL_TILES(false), RAIL_APPEARANCE(false), RAIL_THEMES(false), RAIL_STUDIO(false), RAIL_REPLAY(false), RAIL_KEYBOARD(false), RAIL_CLUSTERTUNE(false), RAIL_SYSTEM_SHADE(false), RAIL_DIAGNOSTICS(false), RAIL_EXPERIMENTAL(false),
     REPLACE_STOCK, OVERLAY_EXTRAS, SHOW_NEW_DOTS, BACKUP, UPDATES, PREVIEW,
     /** The Replay Studio card that leads Replay, with the "Play on the recorded screen" card under it. */
     REPLAY_STUDIO, REPLAY, SAVE_CLIP,
@@ -136,6 +136,7 @@ internal enum class TourSpot(val inPane: Boolean = true) {
             SettingsCategory.QUICK_TOGGLES -> RAIL_TILES
             SettingsCategory.APPEARANCE -> RAIL_APPEARANCE
             SettingsCategory.THEMES -> RAIL_THEMES
+            SettingsCategory.STUDIO -> RAIL_STUDIO
             SettingsCategory.REPLAY -> RAIL_REPLAY
             SettingsCategory.KEYBOARD -> RAIL_KEYBOARD
             SettingsCategory.CLUSTERTUNE -> RAIL_CLUSTERTUNE
@@ -172,6 +173,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
     val tiles = SettingsCategory.QUICK_TOGGLES
     val appearance = SettingsCategory.APPEARANCE
     val themes = SettingsCategory.THEMES
+    val studio = SettingsCategory.STUDIO
     val replay = SettingsCategory.REPLAY
     val keyboard = SettingsCategory.KEYBOARD
     val clusterTune = SettingsCategory.CLUSTERTUNE
@@ -223,6 +225,8 @@ internal val TOUR_STEPS: List<TourStep> = run {
         TourStep(themes, TourSpot.REPOS, R.string.theme_repos, R.string.tour_repos_body),
         TourStep(themes, TourSpot.DEFAULT_REPO, R.string.tour_default_repo_title, R.string.tour_default_repo_body),
         TourStep(themes, TourSpot.BUILTIN, R.string.theme_builtin, R.string.tour_builtin_body),
+
+        sectionIntro(studio, R.string.tour_studio_body),
 
         sectionIntro(replay, R.string.tour_replay_section_body),
         TourStep(replay, TourSpot.REPLAY_STUDIO, R.string.settings_replay_studio, R.string.tour_replay_studio_body),
