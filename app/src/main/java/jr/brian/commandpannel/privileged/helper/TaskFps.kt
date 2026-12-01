@@ -17,6 +17,11 @@ import jr.brian.commandpannel.privileged.ClearTasksPolicy
  * task-stack listener is needed. The game may be on either screen (the Thor's top is display 0, the bottom is 4), so
  * the task is found on whichever display it is on: the focused root task first (the one taking gamepad input), then
  * the top standard task on the preferred display, then on every other display.
+ *
+ * FpsReporter sometimes sends 0 for seconds at a time while the game presents steadily (#136), so each sample also
+ * counts the game's frames itself from SurfaceFlinger's present timestamps on the task package's buffer layers
+ * (see [LayerFrames]), and measures the panel's real refresh rate from the same intervals. The app prefers that
+ * count and keeps the callback as a fallback.
  */
 object TaskFps {
     private const val TAG = "TaskFps"
@@ -28,6 +33,17 @@ object TaskFps {
     const val KEY_DISPLAY_ID = "displayId"
     /** Ms since the callback was registered for this task; -1 when it isn't (no task, or registration failed). */
     const val KEY_TRACKED_MS = "trackedMs"
+    /** FPS counted from the game's layer presents over the last second; -1 when no layer could be read (v12). */
+    const val KEY_LAYER_FPS = "layerFps"
+    /** Presents that count covered; -1 with no layer reading (v12). */
+    const val KEY_LAYER_FRAMES = "layerFrames"
+    /** The game's display's real refresh rate measured from present intervals, Hz; -1 until measured (v12). */
+    const val KEY_PANEL_HZ = "panelHz"
+    /** The nominal refresh rate of the mode that measurement is for, Hz; -1 until measured (v12). */
+    const val KEY_NOMINAL_HZ = "nominalHz"
+
+    /** The game's layer list is re-read this often, so a surface the game recreates is picked up. */
+    private const val RELIST_MS = 10_000L
 
     private val windowManager: Any? by lazy {
         runCatching {
@@ -47,6 +63,11 @@ object TaskFps {
     private var registeredAtMs = 0L
     // Not retried every poll: a task WMS rejects once (gone, or the call is blocked) stays rejected.
     private var failedTaskId = -1
+
+    private var layerTaskId = -1
+    private var layers: List<String> = emptyList()
+    private var layersAtMs = 0L
+    private val period = LayerFrames.PeriodAccumulator()
 
     private val callback = object : ITaskFpsCallback.Stub() {
         override fun onFpsReported(fps: Float) {
@@ -69,13 +90,63 @@ object TaskFps {
             stop()
             return result(-1f, null, -1L, -1L)
         }
+        // Counted from the layers whether or not the callback registers: it needs neither.
+        val layer = measureLayers(task)
         if (task.taskId != registeredTaskId && (task.taskId == failedTaskId || !register(task))) {
-            return result(-1f, task, -1L, -1L)
+            return result(-1f, task, -1L, -1L, layer)
         }
         val now = SystemClock.elapsedRealtime()
         val fps = lastFps
         val age = if (lastAtMs == 0L) -1L else now - lastAtMs
-        return result(fps, task, age, now - registeredAtMs)
+        return result(fps, task, age, now - registeredAtMs, layer)
+    }
+
+    /**
+     * The game's FPS counted from its buffer layers' presents (the busiest of up to [LayerFrames.MAX_CANDIDATES]),
+     * feeding the panel period measurement; null when no layer of the task's package is found or the dump fails.
+     * One `--latency` dump per sample while the first layer is drawing; the list is re-read every [RELIST_MS], on a
+     * new task, or when none of the known layers has any presents (the game recreated its surface).
+     */
+    private fun measureLayers(task: GameTask): LayerFrames.LayerRate? {
+        val pkg = task.pkg ?: return null
+        val now = SystemClock.elapsedRealtime()
+        if (task.taskId != layerTaskId || layers.isEmpty() || now - layersAtMs > RELIST_MS) relist(task, pkg, now)
+        var reading = readLayers(task) ?: return null
+        if (reading.second.isEmpty()) {
+            relist(task, pkg, now)
+            reading = readLayers(task) ?: return null
+        }
+        return reading.first
+    }
+
+    private fun relist(task: GameTask, pkg: String, now: Long) {
+        layerTaskId = task.taskId
+        layersAtMs = now
+        layers = SurfaceFlingerDump.dump("--list")?.let { LayerFrames.layerCandidates(it, pkg) }.orEmpty()
+    }
+
+    /** The busiest layer's rate and its presents (empty when no layer has any); null with no layers or a failed dump. */
+    private fun readLayers(task: GameTask): Pair<LayerFrames.LayerRate, List<Long>>? {
+        if (layers.isEmpty()) return null
+        var best: LayerFrames.LayerRate? = null
+        var bestLatency: LayerFrames.Latency? = null
+        var anyPresents = emptyList<Long>()
+        for (name in layers) {
+            val out = SurfaceFlingerDump.dump("--latency", name) ?: return null
+            val nowNs = System.nanoTime() // CLOCK_MONOTONIC, the clock SurfaceFlinger stamps presents with
+            val latency = LayerFrames.parseLatency(out) ?: continue
+            if (latency.presentsNs.isNotEmpty()) anyPresents = latency.presentsNs
+            val rate = LayerFrames.rate(latency.presentsNs, nowNs)
+            if (best == null || rate.fps > best.fps) {
+                best = rate
+                bestLatency = latency
+            }
+            if (rate.fps > 0f) break
+        }
+        val rate = best ?: return null
+        val latency = bestLatency
+        if (rate.fps > 0f && latency != null) period.add(latency.nominalPeriodNs, latency.presentsNs, task.displayId)
+        return rate to anyPresents
     }
 
     @Synchronized
@@ -90,6 +161,8 @@ object TaskFps {
         registeredTaskId = -1
         lastFps = -1f
         lastAtMs = 0L
+        layerTaskId = -1
+        layers = emptyList()
     }
 
     private fun register(task: GameTask): Boolean {
@@ -175,12 +248,24 @@ object TaskFps {
             .recoverCatching { info.javaClass.getField("topActivityType").getInt(info) }
             .getOrDefault(ClearTasksPolicy.ACTIVITY_TYPE_UNDEFINED)
 
-    private fun result(fps: Float, task: GameTask?, ageMs: Long, trackedMs: Long) = Bundle().apply {
+    private fun result(
+        fps: Float,
+        task: GameTask?,
+        ageMs: Long,
+        trackedMs: Long,
+        layer: LayerFrames.LayerRate? = null,
+    ) = Bundle().apply {
         putFloat(KEY_FPS, fps)
         putInt(KEY_TASK_ID, task?.taskId ?: -1)
         putString(KEY_PACKAGE, task?.pkg)
         putInt(KEY_DISPLAY_ID, task?.displayId ?: -1)
         putLong(KEY_AGE_MS, ageMs)
         putLong(KEY_TRACKED_MS, trackedMs)
+        putFloat(KEY_LAYER_FPS, layer?.fps ?: -1f)
+        putInt(KEY_LAYER_FRAMES, layer?.frames ?: -1)
+        // The measurement is for the display the game is on (the accumulator restarts when that changes).
+        val measured = layer != null
+        putFloat(KEY_PANEL_HZ, if (measured) period.realHz() else -1f)
+        putFloat(KEY_NOMINAL_HZ, if (measured && period.realHz() > 0f) period.nominalHz() else -1f)
     }
 }

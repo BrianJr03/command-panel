@@ -153,16 +153,22 @@ class TelemetryMonitor(
         if (!taskFps.sample()) return TelemetryReader.FpsReading(globalFps, compositor = false)
         // The game is usually on the top screen; the helper also checks the focused task and the bottom screen.
         val task = privileged.taskFps(Display.DEFAULT_DISPLAY)
-        // The panel clock correction (#134) applies to the Thor's top screen only, where the game's frames are shown.
-        val ratio = task?.let { TelemetryReader.panelClockRatio(ThorRgbController.isAynThor, it.displayId, cap) } ?: 1f
+        // Panel clock correction (#134): the rate the helper measured on the game's display (#136), else the fixed
+        // per-mode ratio for the Thor's top screen.
+        val ratio = task?.let {
+            TelemetryReader.measuredClockRatio(it.panelHz, it.nominalHz)
+                ?: TelemetryReader.panelClockRatio(ThorRgbController.isAynThor, it.displayId, cap)
+        } ?: 1f
         val reading = TelemetryReader.chooseFps(
             task?.fps, task?.ageMs, globalFps, cap,
             taskId = task?.taskId ?: -1, trackedMs = task?.trackedMs ?: -1L, clockRatio = ratio,
+            layerFps = task?.layerFps ?: -1f,
         )
         if (BuildConfig.DEBUG) {
             Log.d(
                 FPS_LOG_TAG,
-                "raw=${task?.fps} age=${task?.ageMs} tracked=${task?.trackedMs} task=${task?.taskId} " +
+                "raw=${task?.fps} layer=${task?.layerFps} frames=${task?.layerFrames} panelHz=${task?.panelHz} " +
+                    "nominalHz=${task?.nominalHz} age=${task?.ageMs} tracked=${task?.trackedMs} task=${task?.taskId} " +
                     "pkg=${task?.packageName} display=${task?.displayId} ratio=$ratio cap=$cap global=$globalFps " +
                     "shown=${reading.fps} compositor=${reading.compositor}",
             )

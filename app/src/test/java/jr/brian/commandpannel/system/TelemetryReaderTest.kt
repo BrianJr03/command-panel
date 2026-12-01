@@ -193,6 +193,75 @@ class TelemetryReaderTest {
         assertEquals(118, global.fps) // the global 1013 count is not corrected
     }
 
+    // #136: the helper's own count from the game's layer presents, and the panel rate measured from them.
+
+    @Test
+    fun measuredRatioIsUsedWhenPlausible() {
+        assertEquals(117.85f / 120f, TelemetryReader.measuredClockRatio(117.85f, 120f)!!, 0.0001f)
+        assertEquals(59.49f / 60f, TelemetryReader.measuredClockRatio(59.49f, 60f)!!, 0.0001f)
+        assertEquals(1f, TelemetryReader.measuredClockRatio(60.4f, 60f)!!, 0f) // at or above nominal: no correction
+        assertNull(TelemetryReader.measuredClockRatio(-1f, 120f)) // not measured yet
+        assertNull(TelemetryReader.measuredClockRatio(117.85f, -1f))
+        assertNull(TelemetryReader.measuredClockRatio(59.49f, 120f)) // a mode switch mid-measurement
+        assertNull(TelemetryReader.measuredClockRatio(Float.NaN, 120f))
+    }
+
+    @Test
+    fun measuredRatioMapsTheCountedRateOntoTheNominalNumber() {
+        val r120 = TelemetryReader.measuredClockRatio(117.85f, 120f)!!
+        assertEquals(120, TelemetryReader.correctTaskFps(117.85f, cap = 120, clockRatio = r120))
+        assertEquals(60, TelemetryReader.correctTaskFps(58.93f, cap = 120, clockRatio = r120))
+        assertEquals(60, TelemetryReader.correctTaskFps(59.43f, cap = 120, clockRatio = r120)) // own 60 cap, counted
+        assertEquals(119, TelemetryReader.correctTaskFps(116.9f, cap = 120, clockRatio = r120))
+        val r60 = TelemetryReader.measuredClockRatio(59.49f, 60f)!!
+        assertEquals(60, TelemetryReader.correctTaskFps(59.49f, cap = 60, clockRatio = r60))
+        assertEquals(60, TelemetryReader.correctTaskFps(60.0f, cap = 60, clockRatio = r60))
+        val bottom = TelemetryReader.measuredClockRatio(60f, 60f)!! // an exact panel: plain rounding
+        assertEquals(59, TelemetryReader.correctTaskFps(59.2f, cap = 60, clockRatio = bottom))
+    }
+
+    @Test
+    fun layerCountBeatsAFalseZeroFromTheReporter() {
+        val r = TelemetryReader.chooseFps(
+            taskFps = 0f, taskAgeMs = 300, globalFps = 118, cap = 120,
+            taskId = 42, trackedMs = 9_000, clockRatio = thor120, layerFps = 117.85f,
+        )
+        assertEquals(120, r.fps)
+        assertFalse(r.compositor)
+    }
+
+    @Test
+    fun reporterCoversALayerTheHelperDidNotPick() {
+        val r = TelemetryReader.chooseFps(
+            taskFps = 117.8f, taskAgeMs = 300, globalFps = 118, cap = 120,
+            taskId = 42, trackedMs = 9_000, clockRatio = thor120, layerFps = 0f,
+        )
+        assertEquals(120, r.fps)
+    }
+
+    @Test
+    fun layerCountShowsAStoppedGameAsZero() {
+        // Stale reporter, layer count 0: not drawing, even inside the first-report grace.
+        for (tracked in listOf(500L, 9_000L)) {
+            val r = TelemetryReader.chooseFps(
+                taskFps = -1f, taskAgeMs = -1, globalFps = 118, cap = 120,
+                taskId = 42, trackedMs = tracked, clockRatio = thor120, layerFps = 0f,
+            )
+            assertEquals(0, r.fps)
+            assertFalse(r.compositor)
+        }
+    }
+
+    @Test
+    fun withoutALayerReadingTheReporterRulesStillApply() {
+        // An older helper or no layer found: layerFps -1 falls back to #135's behavior.
+        val stale = TelemetryReader.chooseFps(taskFps = 60f, taskAgeMs = 5_000, globalFps = 90, cap = 120, taskId = 42, trackedMs = 9_000, layerFps = -1f)
+        assertEquals(0, stale.fps)
+        val untracked = TelemetryReader.chooseFps(taskFps = -1f, taskAgeMs = -1, globalFps = 90, cap = 120, layerFps = -1f)
+        assertEquals(90, untracked.fps)
+        assertTrue(untracked.compositor)
+    }
+
     // #135: a tracked game that stopped drawing shows 0, not the screen-wide count.
 
     @Test

@@ -23,6 +23,8 @@ class PrivilegedAccess @Inject constructor() {
     /**
      * One per-task FPS reading from the helper; [fps] is -1 when no standard task is on the display. [trackedMs] is
      * how long the callback has been registered for [taskId], -1 when it isn't (or the helper predates the key).
+     * [layerFps] is the FPS the helper counted from the game's layer presents (-1 without a reading, #136), and
+     * [panelHz] / [nominalHz] the game display's measured and nominal refresh rates (-1 until measured).
      */
     data class TaskFpsSample(
         val fps: Float,
@@ -31,6 +33,10 @@ class PrivilegedAccess @Inject constructor() {
         val displayId: Int,
         val ageMs: Long,
         val trackedMs: Long = -1L,
+        val layerFps: Float = -1f,
+        val layerFrames: Int = -1,
+        val panelHz: Float = -1f,
+        val nominalHz: Float = -1f,
     )
 
     data class InitResult(
@@ -157,6 +163,10 @@ class PrivilegedAccess @Inject constructor() {
                     displayId = b.getInt(TaskFps.KEY_DISPLAY_ID, -1),
                     ageMs = b.getLong(TaskFps.KEY_AGE_MS, -1L),
                     trackedMs = b.getLong(TaskFps.KEY_TRACKED_MS, -1L),
+                    layerFps = b.getFloat(TaskFps.KEY_LAYER_FPS, -1f),
+                    layerFrames = b.getInt(TaskFps.KEY_LAYER_FRAMES, -1),
+                    panelHz = b.getFloat(TaskFps.KEY_PANEL_HZ, -1f),
+                    nominalHz = b.getFloat(TaskFps.KEY_NOMINAL_HZ, -1f),
                 )
             }.onFailure { Log.w("PrivilegedAccess", "taskFps failed", it) }.getOrNull()
         }

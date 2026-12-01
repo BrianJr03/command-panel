@@ -111,6 +111,22 @@ object TelemetryReader {
      */
     const val THOR_TOP_PANEL_CLOCK_RATIO_60 = 0.9867f
 
+    /** A measured panel ratio outside this range is a bad measurement (a mode switch mid-sample, a VRR panel). */
+    private const val MEASURED_RATIO_MIN = 0.95f
+    private const val MEASURED_RATIO_MAX = 1.02f
+
+    /**
+     * Real over nominal refresh measured from the game's present intervals on its own display (#136), so the
+     * correction fits this unit and this mode instead of the slowest panel seen. Null when there is no measurement
+     * or it is implausible; a panel at or above nominal gives 1 (no correction).
+     */
+    fun measuredClockRatio(panelHz: Float, nominalHz: Float): Float? {
+        if (!(panelHz > 0f) || !(nominalHz > 0f)) return null
+        val ratio = panelHz / nominalHz
+        if (ratio < MEASURED_RATIO_MIN || ratio > MEASURED_RATIO_MAX) return null
+        return ratio.coerceAtMost(1f)
+    }
+
     /** Width of the ramp under each target's real rate, as a fraction of the target (4.8 FPS under 120). */
     private const val TASK_FPS_RAMP_FRACTION = 0.04f
 
@@ -165,7 +181,8 @@ object TelemetryReader {
     data class FpsReading(val fps: Int, val compositor: Boolean)
 
     /**
-     * Per-task FPS when the sample is fresh (corrected by [correctTaskFps] with [clockRatio]). When a game task is
+     * The game's FPS counted from its layer presents ([layerFps], #136) when the helper has one, else the per-task
+     * FPS when the sample is fresh (either corrected by [correctTaskFps] with [clockRatio]). When a game task is
      * being tracked ([taskId] > 0 and the callback registered [trackedMs] ago) but has no fresh report, the game has
      * stopped drawing, so it shows 0 rather than the screen-wide count (#135), except within
      * [TASK_FPS_FIRST_REPORT_GRACE_MS] of registering, before its first report can be expected. Otherwise (no game,
@@ -180,8 +197,16 @@ object TelemetryReader {
         taskId: Int = -1,
         trackedMs: Long = -1L,
         clockRatio: Float = 1f,
+        layerFps: Float = -1f,
     ): FpsReading {
         val fresh = taskFps != null && taskFps >= 0f && taskAgeMs != null && taskAgeMs in 0..TASK_FPS_MAX_AGE_MS
+        // The helper's own count from the game's layer presents (#136) is always current. FpsReporter drops to 0 for
+        // seconds while a game draws, but never counts frames that weren't shown, so the higher of the two wins: it
+        // also covers a game drawing on a layer the helper didn't pick. A stopped game reads 0 on both.
+        if (layerFps >= 0f) {
+            val best = if (fresh) maxOf(layerFps, taskFps!!) else layerFps
+            return FpsReading(correctTaskFps(best, cap, clockRatio), compositor = false)
+        }
         if (fresh) return FpsReading(correctTaskFps(taskFps!!, cap, clockRatio), compositor = false)
         val tracked = taskId > 0 && trackedMs >= 0L
         if (tracked && trackedMs > TASK_FPS_FIRST_REPORT_GRACE_MS) return FpsReading(0, compositor = false)

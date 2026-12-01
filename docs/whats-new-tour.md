@@ -6,10 +6,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
-- **More accurate In-game FPS** (#134, #135)
+- **More accurate In-game FPS** (#134, #135, #136)
   - Where: panel: Frame rate card (with Experimental > In-game FPS on)
   - Spot: none
-  - Callout: With In-game FPS on in Experimental, a game holding the refresh rate now shows 120 or 60 on the panel's Frame rate card, and a game that stops drawing shows 0.
+  - Callout: With In-game FPS on in Experimental, the panel's Frame rate card counts the game's own frames: a game holding the refresh rate shows a steady 120 or 60, and a game that stops drawing shows 0.
 
 ## v0.16.1
 
