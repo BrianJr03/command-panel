@@ -33,6 +33,8 @@ data class OverlayUiState(
     val bottomBrightness: Float = 0.5f,
     val topVolume: Float = 0.5f,
     val bottomVolume: Float = 0.73f,
+    /** Where the Dual Screen volume slider was last left; it moves both screens' volume together. */
+    val dualVolume: Float = 0.5f,
 
     val is120Hz: Boolean = false,
     val fps: Int = 49,

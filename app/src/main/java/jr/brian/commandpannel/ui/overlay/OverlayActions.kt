@@ -11,6 +11,8 @@ interface OverlayActions {
     fun setDualBrightness(fraction: Float, committed: Boolean)
     fun setTopVolume(fraction: Float, committed: Boolean)
     fun setBottomVolume(fraction: Float, committed: Boolean)
+    /** Sets both screens' volume together (the Volume card's Dual Screen slider). */
+    fun setDualVolume(fraction: Float, committed: Boolean)
     fun toggleRefreshRate()
     fun onTileClick(id: String)
 
@@ -127,6 +129,7 @@ interface OverlayActions {
         override fun setDualBrightness(fraction: Float, committed: Boolean) {}
         override fun setTopVolume(fraction: Float, committed: Boolean) {}
         override fun setBottomVolume(fraction: Float, committed: Boolean) {}
+        override fun setDualVolume(fraction: Float, committed: Boolean) {}
         override fun toggleRefreshRate() {}
         override fun onTileClick(id: String) {}
         override fun setFocusLock(value: Int) {}

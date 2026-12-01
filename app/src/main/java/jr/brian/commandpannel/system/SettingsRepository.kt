@@ -364,6 +364,7 @@ class SettingsRepository(
                 topBrightness = settings.getInt(Keys.SCREEN_BRIGHTNESS, 128) / 255f,
                 bottomBrightness = (privileged.getDisplayBrightness(4) ?: it.bottomBrightness).coerceIn(0f, 1f),
                 topVolume = topVolumeFor(it.topVolume),
+                dualVolume = prefs.getFloat(PREF_DUAL_VOLUME, topVolumeFor(it.topVolume)).coerceIn(0f, 1f),
                 tiles = buildTiles(mode, focus, background),
                 layout = OverlayLayout.decode(prefs.getString("overlay_layout", null)),
                 look = activeLook.first,
@@ -604,6 +605,15 @@ class SettingsRepository(
             main.removeCallbacks(bottomFlush)
             bottomThrottle.flushDelay(t)?.let { main.postDelayed(bottomFlush, it) }
         }
+    }
+
+    override fun setDualVolume(fraction: Float, committed: Boolean) {
+        val f = fraction.coerceIn(0f, 1f)
+        setTopVolume(f, committed)
+        setBottomVolume(f, committed)
+        // No system setting holds a dual volume (unlike dual brightness), so the slider's spot is kept in our prefs.
+        if (committed) prefs.edit().putFloat(PREF_DUAL_VOLUME, f).apply()
+        _uiState.update { it.copy(dualVolume = f) }
     }
 
     /** Writes the bottom level through the root shell, off the main thread and in the order requested. */
@@ -1052,6 +1062,8 @@ class SettingsRepository(
         /** How long a play/pause press holds the icon while the player starts or stops (#88). */
         const val MUSIC_HOLD_MS = 3000L
         const val PREF_BATTERY_ESTIMATE = "battery_estimate"
+        /** The Dual Screen volume slider's last spot, 0..1. */
+        const val PREF_DUAL_VOLUME = "dual_volume"
         private const val GLOBAL_BLUETOOTH_ON = "bluetooth_on"
         private const val GLOBAL_ZEN_MODE = "zen_mode"
         // AudioManager's hidden VOLUME_CHANGED_ACTION and its stream extra.

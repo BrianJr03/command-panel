@@ -83,6 +83,7 @@ internal fun VolumeCard(state: OverlayUiState, actions: OverlayActions, modifier
             modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
             verticalArrangement = Arrangement.SpaceEvenly,
         ) {
+            TccSliderRow(stringResource(R.string.slider_dual_screen), state.dualVolume, volumeIcon(state.dualVolume), dimmed = true) { f, c -> actions.setDualVolume(f, c) }
             TccSliderRow(stringResource(R.string.slider_top_screen), state.topVolume, volumeIcon(state.topVolume)) { f, c -> actions.setTopVolume(f, c) }
             TccSliderRow(stringResource(R.string.slider_bottom_screen), state.bottomVolume, volumeIcon(state.bottomVolume)) { f, c -> actions.setBottomVolume(f, c) }
         }

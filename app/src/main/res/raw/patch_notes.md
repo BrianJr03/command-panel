@@ -12,6 +12,7 @@ Replay Buffer gets much lighter on memory, and now shows you what it uses.
 - **Background images give their memory back.** A still background image is let go about a minute after you close the panel, or sooner when Android needs memory. It loads again the next time you open the panel.
 
 ### Fixes
+- **Dual Screen volume.** The panel's Volume card has a Dual Screen slider above Top Screen that sets both screens' volume together, like Dual Screen brightness.
 - **The ClusterTune tile's letter is bold** like the other tile icons, so the live profile reads at a glance.
 
 See the [v0.16.0 notes](https://github.com/BrianJr03/command-panel/releases/tag/v0.16.0) for the previous release.
