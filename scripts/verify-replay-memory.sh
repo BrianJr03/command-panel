@@ -11,7 +11,9 @@
 # During that save (#129) it samples meminfo about every 200 ms and PASSes when the peak Dalvik heap alloc rises by
 # no more than about 3 chunks over just before the save, and well under the clip's size (the old save copied it all).
 # PASS when the Java heap's growth stays near that live data (plus a few 4 MB chunks) and well under the cap. Then it
-# turns Replay Buffer off, forces a GC and checks the memory comes back down. --high sets the quality to High and the
+# turns Replay Buffer off, forces a GC and checks the memory comes back down. After the save (#131) it reads
+# ReplayBuffer's "replay stats:" line and checks the logged size matches the pulled file, the logged length matches
+# ffprobe, and the logged buffer memory is close to the Java PSS growth. --high sets the quality to High and the
 # window to 90 s first (a bigger cap, where the old ring used the most memory). The prefs go back at the end.
 #
 # No key events are sent. Everything goes to the debug package; the release app is never touched.
@@ -203,6 +205,22 @@ if $save; then
     else
       fail "the clip doesn't decode cleanly (see $OUT_DIR/decode-errors.txt)"
     fi
+    # #131: the stats line the save logged.
+    stats="$(log_tail | grep -o 'replay stats:.*' | tail -1)"
+    if [ -n "$stats" ]; then
+      note "$stats"
+      stat_val() { echo "$stats" | grep -oE " $1=[0-9]+" | head -1 | cut -d= -f2; }
+      s_size="$(stat_val size)"; s_buffer="$(stat_val buffer)"; s_len="$(stat_val lengthUs)"; s_n="$(stat_val n)"
+      check "stats size ${s_size:-?} = the pulled file's $bytes bytes" [ "${s_size:-x}" = "$bytes" ]
+      check "stats sample count ${s_n:-?} >= 1" [ "${s_n:-0}" -ge 1 ]
+      if [ -n "$dur" ] && [ -n "$s_len" ]; then
+        check "stats length $(awk -v u="$s_len" 'BEGIN { printf "%.2f", u / 1e6 }')s ~ ffprobe ${dur}s (within 1 s)" \
+          awk -v u="$s_len" -v d="$dur" 'BEGIN { x = u / 1e6 - d; if (x < 0) x = -x; exit !(x <= 1) }'
+      fi
+      stats_buffer_kb=$(( ${s_buffer:-0} / 1024 ))
+    else
+      fail "no \"replay stats:\" line after the save"
+    fi
     # The clip starts at the keyframe at or before the window start, so it runs from window to window + 1 s.
     check "clip length ~ the ${window}s window (got ${dur:-?}s)" awk -v d="${dur:-0}" -v w="$window" 'BEGIN { exit !(d >= w - 0.5 && d <= w + 1.5) }'
     if [ -n "$dur" ]; then
@@ -215,6 +233,12 @@ if $save; then
 fi
 
 step "Memory while armed"
+if [ -n "${stats_buffer_kb:-}" ] && [ "$stats_buffer_kb" -gt 0 ]; then
+  # The logged buffer memory is the ring's chunks; Java PSS growth adds the encoder's buffers and sampling noise.
+  diff_kb=$((growth_kb - stats_buffer_kb)); [ "$diff_kb" -lt 0 ] && diff_kb=$((-diff_kb))
+  check "stats buffer $((stats_buffer_kb / 1024)) MB ~ Java PSS growth $((growth_kb / 1024)) MB (within 2 chunks + 4 MB)" \
+    [ "$diff_kb" -le $((2 * CHUNK_KB + 4096)) ]
+fi
 if [ -n "$live_kb" ]; then
   # Live data, the partly filled tail chunk, the partly evicted head chunk and one spare, plus 4 MB for the
   # encoder's own buffers and sampling noise.

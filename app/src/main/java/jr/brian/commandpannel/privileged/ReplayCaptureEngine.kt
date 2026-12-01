@@ -19,6 +19,8 @@ import kotlin.concurrent.thread
 class ReplayCaptureEngine(
     private val context: Context,
     private val privileged: PrivilegedAccess,
+    /** Whether this capture's buffer memory shows as [ReplayStatsStore.liveBufferBytes] (not for debug captures). */
+    private val publishLive: Boolean = true,
 ) {
     private companion object {
         const val TAG = "ReplayCapture"
@@ -33,7 +35,8 @@ class ReplayCaptureEngine(
     private val topology = jr.brian.commandpannel.system.DisplayTopology(context)
     private var codec: MediaCodec? = null
     private var compositor: StackedMirrorCompositor? = null
-    private var ring: ReplayRingBuffer? = null
+    /** Volatile so [allocatedBytes] can be read from any thread; the drain loop reads it once. */
+    @Volatile private var ring: ReplayRingBuffer? = null
     private var audio: ReplayAudioEncoder? = null
     private var drainThread: Thread? = null
     @Volatile private var running = false
@@ -111,6 +114,7 @@ class ReplayCaptureEngine(
             this.target = target
             running = true
             drainThread = thread(name = "replay-drain") { drainLoop() }
+            if (publishLive) ReplayStatsStore.attachLive(liveReader)
             Log.i(TAG, "replay capture armed: $target audio=${audio != null} ${layout.width}x${layout.height} @ ${bitRate / 1_000_000}Mbps, cap=${capacity / 1024 / 1024}MB")
             true
         } catch (t: Throwable) {
@@ -172,9 +176,18 @@ class ReplayCaptureEngine(
     fun bufferedDurationUs(): Long = ring?.bufferedDurationUs() ?: 0L
     fun usedBytes(): Long = ring?.usedBytes() ?: 0L
 
+    /** The ring's buffer memory (live chunks plus the spare), or 0 when not running. */
+    fun allocatedBytes(): Long = ring?.allocatedBytes() ?: 0L
+
+    /** The most buffer memory the ring has had since it was armed, or 0 when not running. */
+    fun peakAllocatedBytes(): Long = ring?.peakAllocatedBytes() ?: 0L
+
+    private val liveReader: () -> Long = ::allocatedBytes
+
     @Synchronized
     fun stop() {
         running = false
+        ReplayStatsStore.detachLive(liveReader)
         audio?.stop()
         audio = null
         ReplaySoundStatus.update(videoOnly = false)

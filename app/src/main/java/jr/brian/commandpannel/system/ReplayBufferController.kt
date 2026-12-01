@@ -8,9 +8,12 @@ import jr.brian.commandpannel.privileged.ReplayBitratePreset
 import jr.brian.commandpannel.privileged.ReplayCaptureEngine
 import jr.brian.commandpannel.privileged.ReplayTarget
 import jr.brian.commandpannel.privileged.ReplayClipWriter
+import jr.brian.commandpannel.privileged.ReplayClipStats
 import jr.brian.commandpannel.privileged.ReplayClipsLocation
 import jr.brian.commandpannel.privileged.ReplayVolumes
 import jr.brian.commandpannel.privileged.ReplayRingBuffer
+import jr.brian.commandpannel.privileged.ReplayStats
+import jr.brian.commandpannel.privileged.ReplayStatsStore
 import jr.brian.commandpannel.privileged.RootShell
 import jr.brian.commandpannel.privileged.ScreenRecorderEngine
 import jr.brian.commandpannel.replay.studio.ClipAutoDelete
@@ -26,10 +29,16 @@ import java.io.File
 class ReplayBufferController(
     private val context: Context,
     private val privileged: PrivilegedAccess,
+    /** Whether saves go into [ReplayStatsStore] (#131). Off for the debug receiver's own controller. */
+    private val recordStats: Boolean = true,
 ) {
     private val tag = "ReplayBuffer"
     private val prefs = Prefs.of(context)
-    private val engine = ReplayCaptureEngine(context, privileged)
+    private val engine = ReplayCaptureEngine(context, privileged, publishLive = recordStats)
+
+    init {
+        if (recordStats) ReplayStatsStore.init(prefs)
+    }
 
     /**
      * Held while a save cuts its clip from the running capture, so [disarmAfterSave] (the screen going off, #91) waits
@@ -119,14 +128,20 @@ class ReplayBufferController(
 
     /** Saves the buffered clip (it waits on audio and the root copy). Returns the saved path, or `error:<code>`. */
     suspend fun save(): String {
+        val startedMs = android.os.SystemClock.elapsedRealtime()
         // Everything read from the running capture is read here, under [cutLock]; the rest works on the cut clip.
-        val (slice, format, audioFormat, mode) = cutLock.withLock {
+        val cut = cutLock.withLock {
             if (!engine.isRunning) return "error:${ScreenRecorderEngine.REPLAY_ERR_NOT_ARMED}"
             val format = engine.videoFormat ?: return "error:${ScreenRecorderEngine.REPLAY_ERR_START_FAILED}"
             // A save right after arming would otherwise beat the first audio packet and come out video only.
             engine.awaitAudio(AUDIO_READY_TIMEOUT_MS)
-            Cut(engine.slice(), format, engine.audioFormat, engine.target.mode)
+            Cut(
+                engine.slice(), format, engine.audioFormat, engine.target.mode,
+                engine.allocatedBytes(), engine.peakAllocatedBytes(),
+                ReplayStats.configKey(preset(), windowSeconds(), engine.target),
+            )
         }
+        val (slice, format, audioFormat, mode) = cut
         when (slice) {
             null, is ReplayRingBuffer.Slice.Failure -> {
                 val code = (slice as? ReplayRingBuffer.Slice.Failure)?.error?.let {
@@ -184,9 +199,21 @@ class ReplayBufferController(
                 Log.i(tag, "saved replay clip -> $path")
                 // Auto-delete old clips (#50), in the background so the save reports right away.
                 ClipAutoDelete.afterSave(context, privileged, path, bytes)
+                if (recordStats) recordStats(cut, bytes, slice.durationUs, android.os.SystemClock.elapsedRealtime() - startedMs)
                 return path
             }
         }
+    }
+
+    /** Records a successful save's stats (#131) and logs them for scripts/verify-replay-memory.sh. */
+    private fun recordStats(cut: Cut, fileBytes: Long, lengthUs: Long, saveMs: Long) {
+        val clip = ReplayClipStats(cut.bufferBytes, cut.peakBytes, fileBytes, lengthUs, saveMs, System.currentTimeMillis())
+        val stats = ReplayStatsStore.record(cut.configKey, clip)
+        Log.i(
+            tag,
+            "replay stats: buffer=${clip.bufferBytes} peak=${clip.peakBytes} size=$fileBytes lengthUs=$lengthUs " +
+                "saveMs=$saveMs avg=${stats.averageBufferBytes ?: 0} n=${stats.sampleCount} config=${cut.configKey}",
+        )
     }
 
     /** What [save] reads from the running capture before it lets go of [cutLock]. */
@@ -195,6 +222,10 @@ class ReplayBufferController(
         val format: android.media.MediaFormat,
         val audioFormat: android.media.MediaFormat?,
         val mode: Int,
+        /** The ring's buffer memory and its peak when the clip was cut (#131). */
+        val bufferBytes: Long,
+        val peakBytes: Long,
+        val configKey: String,
     )
 
     companion object {

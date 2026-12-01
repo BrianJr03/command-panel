@@ -119,7 +119,7 @@ class ReplayStudioDebugReceiver private constructor(
             Log.i(TAG, "END")
             return@withLock
         }
-        val controller = ReplayBufferController(app, PrivilegedAccess())
+        val controller = ReplayBufferController(app, PrivilegedAccess(), recordStats = false)
         try {
             if (!controller.arm()) {
                 Log.i(TAG, "FORCE_SAVE error:arm_failed")
