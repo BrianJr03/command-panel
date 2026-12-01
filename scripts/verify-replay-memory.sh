@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Verifies that the Replay Buffer only uses the memory its clip needs (#128), on the debug build.
+# Verifies that the Replay Buffer only uses the memory its clip needs (#128) and that saving doesn't copy it (#129),
+# on the debug build.
 #   scripts/verify-replay-memory.sh [--no-build] [--high] [--minutes 3] [--no-save]
 #
 # Backs up the debug app's prefs, hides the panel, and samples `dumpsys meminfo` (TOTAL PSS, Java heap PSS, Dalvik
@@ -7,6 +8,8 @@
 # "replay capture armed" line (resolution, target bitrate, cap), and samples every 15 s for --minutes (default 3).
 # Unless --no-save, it saves one clip with the REPLAY_SAVE broadcast, pulls it, checks with ffprobe that it plays and
 # covers the whole window, and deletes it; its size / duration gives the real bitrate, so the live data is known.
+# During that save (#129) it samples meminfo about every 200 ms and PASSes when the peak Dalvik heap alloc rises by
+# no more than about 3 chunks over just before the save, and well under the clip's size (the old save copied it all).
 # PASS when the Java heap's growth stays near that live data (plus a few 4 MB chunks) and well under the cap. Then it
 # turns Replay Buffer off, forces a GC and checks the memory comes back down. --high sets the quality to High and the
 # window to 90 s first (a bigger cap, where the old ring used the most memory). The prefs go back at the end.
@@ -153,15 +156,48 @@ note "Java PSS growth: $((growth_kb / 1024)) MB, arena cap: ${cap_mb:-?} MB, tar
 live_kb=""
 if $save; then
   step "Save one clip and check it covers the window"
+  # #129: memory just before the save, then sampled as fast as meminfo allows (~200 ms apart) while it runs.
+  SAVE_CSV="$OUT_DIR/save-samples.csv"
+  echo "phase,ms,total_pss_kb,java_pss_kb,dalvik_alloc_kb" > "$SAVE_CSV"
+  now_ms() { perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; }
+  for i in 1 2 3 4 5; do echo "before,$(now_ms),$(mem_row | tr ' ' ',')" >> "$SAVE_CSV"; perl -e 'select(undef,undef,undef,0.2)'; done
+  STOP_FILE="$OUT_DIR/save-sampler.stop"; rm -f "$STOP_FILE"
+  ( while [ ! -f "$STOP_FILE" ]; do
+      echo "save,$(now_ms),$(mem_row | tr ' ' ',')" >> "$SAVE_CSV"
+      perl -e 'select(undef,undef,undef,0.2)'
+    done ) &
+  sampler=$!
   adb logcat -c
   sh_dev am broadcast -a "$ACTION_PREFIX.REPLAY_SAVE" -p "$PKG" >/dev/null
   wait_for 30 'log_tail | grep -qE "saved replay clip -> |replay save: error"'
+  touch "$STOP_FILE"; wait "$sampler" 2>/dev/null
   path="$(log_tail | grep -oE 'saved replay clip -> .*' | tail -1 | sed 's/^saved replay clip -> //')"
+  # Peaks in kB: before (Java PSS, Dalvik alloc) and during the save, and how many samples the save got.
+  read -r pre_java pre_alloc save_java save_alloc save_n <<< "$(awk -F, '
+    $1 == "before" { if ($4 > bj) bj = $4; if ($5 > ba) ba = $5 }
+    $1 == "save" { n++; if ($4 > sj) sj = $4; if ($5 > sa) sa = $5 }
+    END { printf "%d %d %d %d %d", bj, ba, sj, sa, n }' "$SAVE_CSV")"
   if [ -n "$path" ]; then
     made+=("$path")
     adb pull "$path" "$OUT_DIR/clip.mp4" >/dev/null 2>&1
     dur="$("$FFPROBE" -v error -show_entries format=duration -of csv=p=0 "$OUT_DIR/clip.mp4" 2>/dev/null)"
     bytes="$(wc -c < "$OUT_DIR/clip.mp4" | tr -d ' ')"
+    clip_kb=$((bytes / 1024))
+    alloc_inc=$((save_alloc - pre_alloc)); java_inc=$((save_java - pre_java))
+    note "save: $save_n samples; Dalvik alloc peak +$((alloc_inc / 1024)) MB, Java PSS peak +$((java_inc / 1024)) MB over just before; clip $((clip_kb / 1024)) MB"
+    # The old slice() copied the whole clip into the Java heap. Now a save costs a chunk copied on write, a new tail
+    # chunk and the chunks evicted while it muxes: about 3 chunks, plus 2 MB of noise.
+    save_bound_kb=$((3 * CHUNK_KB + 2048))
+    if [ "$save_n" -lt 2 ]; then
+      skip "the save finished before the sampler caught it (only $save_n samples): see $SAVE_CSV"
+    else
+      check "save-time Dalvik alloc increase $((alloc_inc / 1024)) MB <= $((save_bound_kb / 1024)) MB (3 chunks + 2 MB)" [ "$alloc_inc" -le "$save_bound_kb" ]
+      if [ "$clip_kb" -gt "$save_bound_kb" ]; then
+        check "save-time increase is well under the clip size ($((clip_kb / 1024)) MB)" [ "$alloc_inc" -lt $((clip_kb * 3 / 4)) ]
+      else
+        skip "the clip ($((clip_kb / 1024)) MB) is too small to tell a copy from a few chunks; try --high"
+      fi
+    fi
     if [ -n "$dur" ] && "$FFMPEG" -v error -i "$OUT_DIR/clip.mp4" -f null - 2>"$OUT_DIR/decode-errors.txt" && [ ! -s "$OUT_DIR/decode-errors.txt" ]; then
       pass "the clip decodes cleanly (${dur}s, $((bytes / 1024)) kB)"
     else

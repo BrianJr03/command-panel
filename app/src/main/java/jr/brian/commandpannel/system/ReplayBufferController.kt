@@ -137,7 +137,13 @@ class ReplayBufferController(
             }
             is ReplayRingBuffer.Slice.Clip -> {
                 val tmp = File(context.cacheDir, "replay_tmp.mp4")
-                if (!ReplayClipWriter.write(slice, format, audioFormat, tmp)) return "error:${ScreenRecorderEngine.REPLAY_ERR_WRITE_FAILED}"
+                // The clip points into the ring's chunks: release them as soon as it's muxed, whatever happened.
+                val written = try {
+                    ReplayClipWriter.write(slice, format, audioFormat, tmp)
+                } finally {
+                    slice.release()
+                }
+                if (!written) return "error:${ScreenRecorderEngine.REPLAY_ERR_WRITE_FAILED}"
                 lastSaveFellBack = false
                 val mounted = ReplayStorage.mountedIds(context)
                 val location = clipsLocation(mounted)

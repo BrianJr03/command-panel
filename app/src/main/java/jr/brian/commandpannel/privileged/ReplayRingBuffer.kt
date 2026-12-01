@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import jr.brian.commandpannel.R
 import java.nio.ByteBuffer
+import java.util.IdentityHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Bitrate preset for the Replay Buffer, as a fraction of the normal Screen Record bitrate. */
 enum class ReplayBitratePreset(val key: String, @StringRes val labelRes: Int, val bitRateScale: Float) {
@@ -37,8 +39,15 @@ enum class ReplayBitratePreset(val key: String, @StringRes val labelRes: Int, va
  *   or before `newest - window` (so the clip is never shorter than the window when enough is
  *   buffered), falling back to the first keyframe after it, drops audio before that keyframe,
  *   and rebases every timestamp so the clip starts at 0.
+ * - A [Slice.Clip] doesn't copy the clip: its packets point straight into the chunks, which the
+ *   clip pins until [Slice.Clip.release]. While a chunk is pinned the ring never writes into it
+ *   again: a fully evicted pinned chunk is detached (dropped from the ring, never made the spare),
+ *   and a write into a pinned chunk that still holds live packets first gives the ring its own
+ *   copy of that chunk (copy on write). So a save costs at most a couple of chunk copies plus the
+ *   chunks evicted while it is written, not a second copy of the clip. Only packets larger than a
+ *   chunk are copied, each into its own buffer.
  *
- * Thread-safe; [slice] copies under the lock so capture never stops while a clip is written.
+ * Thread-safe; capture never stops while a clip is written.
  * Codec config (CSD) is not stored here: encoders report it via their output `MediaFormat`.
  */
 class ReplayRingBuffer(
@@ -65,8 +74,10 @@ class ReplayRingBuffer(
         val isKeyFrame: Boolean
     )
 
-    data class Packet(
+    /** One clip packet: its bytes are [buffer] at [offset] until [size]; [buffer]'s position and limit are not used. */
+    class Packet(
         val isVideo: Boolean,
+        val buffer: ByteBuffer,
         val offset: Int,
         val size: Int,
         val ptsUs: Long,
@@ -77,9 +88,21 @@ class ReplayRingBuffer(
     enum class SliceError { EMPTY, NO_KEYFRAME }
 
     sealed class Slice {
-        /** Packets in original interleaved order; [data] holds their bytes at each packet's offset. */
-        class Clip(val packets: List<Packet>, val data: ByteBuffer, val durationUs: Long) : Slice() {
+        /**
+         * Packets in original interleaved order. Their buffers stay valid until [release], which
+         * must be called once the clip is written (extra calls are ignored).
+         */
+        class Clip internal constructor(
+            val packets: List<Packet>,
+            val durationUs: Long,
+            private val onRelease: () -> Unit
+        ) : Slice() {
+            private val released = AtomicBoolean(false)
             val hasAudio: Boolean get() = packets.any { !it.isVideo }
+
+            fun release() {
+                if (released.compareAndSet(false, true)) onRelease()
+            }
         }
 
         data class Failure(val error: SliceError) : Slice()
@@ -97,6 +120,12 @@ class ReplayRingBuffer(
     private var usedBytes: Long = 0L
     private var newestPtsUs: Long = Long.MIN_VALUE
     private var peakAllocatedBytes: Long = 0L
+
+    /** Chunk buffers that live clips point into, with how many clips pin each (by identity). */
+    private val pins = IdentityHashMap<ByteBuffer, Int>()
+
+    /** Bytes of oversized-packet copies held by clips not yet released. */
+    private var sliceCopyBytes: Long = 0L
 
     /**
      * Appends one encoded packet. Returns `false` (and stores nothing) when the packet alone is
@@ -187,22 +216,39 @@ class ReplayRingBuffer(
     private fun chunkLength(chunk: Int): Int =
         minOf(chunkBytes.toLong(), capacityBytes.toLong() - chunk.toLong() * chunkBytes).toInt()
 
-    /** Returns chunk [chunk]'s backing buffer, allocating it (or reusing the spare) on first use, and counts one more packet in it. */
+    /**
+     * Returns chunk [chunk]'s backing buffer for a write, allocating it (or reusing the spare) on first use, and
+     * counts one more packet in it. A chunk a clip has pinned is never written: the ring switches to its own copy.
+     */
     private fun acquireChunkLocked(chunk: Int): ByteBuffer {
-        val buffer = chunks[chunk] ?: run {
-            val length = chunkLength(chunk)
-            val spare = spareChunk
-            val fresh = if (spare != null && spare.capacity() == length) {
-                spareChunk = null
-                spare
-            } else {
-                ByteBuffer.allocateDirect(length)
+        val existing = chunks[chunk]
+        val buffer = when {
+            existing == null -> newChunkLocked(chunk).also { chunks[chunk] = it }
+            pins.containsKey(existing) -> {
+                // Copy on write: the clip keeps the original, the ring carries on in a copy with the same live bytes.
+                val copy = newChunkLocked(chunk)
+                val src = existing.duplicate()
+                src.clear()
+                copy.duplicate().put(src)
+                chunks[chunk] = copy
+                copy
             }
-            chunks[chunk] = fresh
-            fresh
+            else -> existing
         }
         chunkRefs[chunk]++
         return buffer
+    }
+
+    private fun newChunkLocked(chunk: Int): ByteBuffer {
+        val length = chunkLength(chunk)
+        val spare = spareChunk
+        // The spare is never pinned (see evictHeadLocked and release); the check keeps a clip safe regardless.
+        return if (spare != null && spare.capacity() == length && !pins.containsKey(spare)) {
+            spareChunk = null
+            spare
+        } else {
+            ByteBuffer.allocateDirect(length)
+        }
     }
 
     private fun evictHeadLocked() {
@@ -212,15 +258,29 @@ class ReplayRingBuffer(
             if (--chunkRefs[chunk] == 0) {
                 val released = chunks[chunk]
                 chunks[chunk] = null
-                // Keep one full-size chunk to reuse; drop the rest so memory shrinks after a spike.
-                if (spareChunk == null && released != null && released.capacity() == chunkBytes) spareChunk = released
+                // Keep one full-size chunk to reuse; drop the rest so memory shrinks after a spike. A pinned chunk is
+                // only detached: the clip still reads it, and the next write to this slot gets a fresh chunk.
+                if (released != null && !pins.containsKey(released)) offerSpareLocked(released)
             }
         }
     }
 
+    private fun offerSpareLocked(buffer: ByteBuffer) {
+        if (spareChunk == null && buffer.capacity() == chunkBytes) spareChunk = buffer
+    }
+
+    private fun isInRingLocked(buffer: ByteBuffer): Boolean = chunks.any { it === buffer }
+
     private fun allocatedBytesLocked(): Long =
         chunks.sumOf { it?.capacity()?.toLong() ?: 0L } + (spareChunk?.capacity()?.toLong() ?: 0L)
 
+    private fun sliceHeldBytesLocked(): Long =
+        pins.keys.sumOf { if (isInRingLocked(it)) 0L else it.capacity().toLong() } + sliceCopyBytes
+
+    /**
+     * Drops the ring's packets and memory. Clips cut before keep their pinned chunks (the ring forgets them) and
+     * stay valid until they are released.
+     */
     fun clear() {
         synchronized(lock) {
             entries.clear()
@@ -241,6 +301,21 @@ class ReplayRingBuffer(
     /** Most backing memory allocated at once since creation or the last [clear]. */
     fun peakAllocatedBytes(): Long = synchronized(lock) { peakAllocatedBytes }
 
+    /**
+     * Memory kept only for clips that aren't released yet: pinned chunks the ring has already let go of (evicted,
+     * replaced by a copy on write, or cleared) plus oversized-packet copies. Copies on write the ring now uses are
+     * counted in [allocatedBytes].
+     */
+    fun sliceHeldBytes(): Long = synchronized(lock) { sliceHeldBytesLocked() }
+
+    /** Number of distinct chunks pinned by unreleased clips. */
+    @VisibleForTesting
+    internal fun pinnedChunkCount(): Int = synchronized(lock) { pins.size }
+
+    /** Whether the ring would write into a chunk a clip still reads: the spare is pinned (must never happen). */
+    @VisibleForTesting
+    internal fun spareIsPinned(): Boolean = synchronized(lock) { spareChunk?.let { pins.containsKey(it) } ?: false }
+
     /** Arena offset and size of every buffered packet, oldest first. */
     @VisibleForTesting
     internal fun packetSpans(): List<Pair<Int, Int>> = synchronized(lock) { entries.map { it.offset to it.size } }
@@ -254,6 +329,10 @@ class ReplayRingBuffer(
         (newest.ptsUs - oldest.ptsUs).coerceAtLeast(0L)
     }
 
+    /**
+     * Cuts a clip of the last [windowUs] without copying it: the packets point into the ring's chunks, which stay
+     * pinned until [Slice.Clip.release]. The caller must release the clip once it is written, success or not.
+     */
     fun slice(windowUs: Long = this.windowUs): Slice {
         synchronized(lock) {
             val list = entries.toList()
@@ -273,24 +352,56 @@ class ReplayRingBuffer(
             val selected = list.filterIndexed { i, e ->
                 if (e.isVideo) i >= keyIndex else e.ptsUs >= basePts
             }
-            val total = selected.sumOf { it.size.toLong() }.toInt()
-            val data = ByteBuffer.allocateDirect(total.coerceAtLeast(1))
             val packets = ArrayList<Packet>(selected.size)
-            var cursor = 0
+            // One view per pinned chunk, shared by its packets (the muxer only reads at each packet's offset).
+            val views = IdentityHashMap<ByteBuffer, ByteBuffer>()
+            var copyBytes = 0L
             for (e in selected) {
-                data.position(cursor)
-                forEachPiece(e.offset, e.size) { chunk, chunkOffset, length ->
-                    val src = chunks[chunk]!!.duplicate()
-                    src.limit(chunkOffset + length)
-                    src.position(chunkOffset)
-                    data.put(src)
+                val chunk = e.offset / chunkBytes
+                val chunkOffset = e.offset - chunk * chunkBytes
+                val packetBuffer: ByteBuffer
+                val packetOffset: Int
+                if (chunkOffset + e.size <= chunkBytes) {
+                    val backing = chunks[chunk]!!
+                    packetBuffer = views.getOrPut(backing) { backing.duplicate() }
+                    packetOffset = chunkOffset
+                } else {
+                    // Larger than a chunk: spans chunks, so it gets its own copy.
+                    val copy = ByteBuffer.allocateDirect(e.size)
+                    forEachPiece(e.offset, e.size) { c, off, length ->
+                        val src = chunks[c]!!.duplicate()
+                        src.limit(off + length)
+                        src.position(off)
+                        copy.put(src)
+                    }
+                    copy.clear()
+                    copyBytes += e.size
+                    packetBuffer = copy
+                    packetOffset = 0
                 }
-                packets.add(Packet(e.isVideo, cursor, e.size, e.ptsUs - basePts, e.flags, e.isKeyFrame))
-                cursor += e.size
+                packets.add(Packet(e.isVideo, packetBuffer, packetOffset, e.size, e.ptsUs - basePts, e.flags, e.isKeyFrame))
             }
-            data.clear()
+            val pinned = views.keys.toList()
+            for (backing in pinned) pins[backing] = (pins[backing] ?: 0) + 1
+            sliceCopyBytes += copyBytes
             val duration = (selected.maxOf { it.ptsUs } - basePts).coerceAtLeast(0L)
-            return Slice.Clip(packets, data, duration)
+            return Slice.Clip(packets, duration) { release(pinned, copyBytes) }
+        }
+    }
+
+    private fun release(pinned: List<ByteBuffer>, copyBytes: Long) {
+        synchronized(lock) {
+            sliceCopyBytes -= copyBytes
+            for (backing in pinned) {
+                val count = pins[backing] ?: continue
+                if (count > 1) {
+                    pins[backing] = count - 1
+                } else {
+                    pins.remove(backing)
+                    // A chunk the ring already let go of can be the spare again now no clip reads it.
+                    if (!isInRingLocked(backing)) offerSpareLocked(backing)
+                }
+            }
         }
     }
 }

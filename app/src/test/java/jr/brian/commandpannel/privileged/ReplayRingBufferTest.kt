@@ -116,7 +116,7 @@ class ReplayRingBufferTest {
         assertTrue(c.packets.size > 40)
         for (p in c.packets) {
             for (i in 0 until p.size) {
-                assertEquals(expectedByte(i, p.size, p.isVideo), c.data.get(p.offset + i))
+                assertEquals(expectedByte(i, p.size, p.isVideo), p.buffer.get(p.offset + i))
             }
         }
     }
@@ -146,7 +146,7 @@ class ReplayRingBufferTest {
         }
         for (p in c.packets) {
             for (i in 0 until p.size) {
-                assertEquals(expectedByte(i, p.size, p.isVideo), c.data.get(p.offset + i))
+                assertEquals(expectedByte(i, p.size, p.isVideo), p.buffer.get(p.offset + i))
             }
         }
     }
@@ -244,6 +244,177 @@ class ReplayRingBufferTest {
         assertEquals(0L, ring.peakAllocatedBytes())
         ring.fillFrom(0L, seconds = 5, videoSize = 10_000)
         assertClipIntactAndOrdered(clip(ring))
+    }
+
+    // --- zero-copy slices (#129) ---------------------------------------------------------------------------------
+
+    /**
+     * Bytes unique to each packet: its original timestamp (8 bytes, big endian) then a pattern seeded by it, so a
+     * packet overwritten by a later one of the same size is caught.
+     */
+    private fun stampedByte(ptsUs: Long, i: Int): Byte = (ptsUs * 131 + i * 7 + (ptsUs ushr 16)).toByte()
+
+    private fun stamped(ptsUs: Long, size: Int): ByteBuffer {
+        val buf = ByteBuffer.allocate(size)
+        buf.putLong(0, ptsUs)
+        for (i in 8 until size) buf.put(i, stampedByte(ptsUs, i))
+        return buf
+    }
+
+    /** 30 fps stamped video (keyframe every second) and 50/s stamped audio from [fromUs] for [seconds]. */
+    private fun ReplayRingBuffer.stampFrom(fromUs: Long, seconds: Int, videoSize: Int, audioSize: Int = 40) {
+        var audioPts = fromUs + 7 // audio timestamps never equal video ones
+        for (f in 0 until seconds * 30) {
+            val pts = fromUs + f * 33_333L
+            val key = f % 30 == 0
+            assertTrue(append(true, stamped(pts, videoSize), 0, videoSize, pts, if (key) keyFlag else 0, key))
+            while (audioPts <= pts) {
+                assertTrue(append(false, stamped(audioPts, audioSize), 0, audioSize, audioPts, 0, false))
+                audioPts += 20_000L
+            }
+        }
+    }
+
+    /** Every packet still holds its own bytes, and its rebased timestamp matches the stamp. */
+    private fun assertStampedIntact(c: ReplayRingBuffer.Slice.Clip) {
+        val first = c.packets.first { it.isVideo }
+        assertTrue(first.isKeyFrame)
+        val base = first.buffer.getLong(first.offset)
+        for (p in c.packets) {
+            val original = p.buffer.getLong(p.offset)
+            assertEquals("timestamp stamp", p.ptsUs, original - base)
+            for (i in 8 until p.size) {
+                if (stampedByte(original, i) != p.buffer.get(p.offset + i)) {
+                    throw AssertionError("packet at ${p.ptsUs} us corrupted at byte $i")
+                }
+            }
+        }
+    }
+
+    private fun clipBytes(c: ReplayRingBuffer.Slice.Clip): Long = c.packets.sumOf { it.size.toLong() }
+
+    @Test
+    fun `a slice stays intact while the ring wraps and evicts around it`() {
+        // 8 chunks of 64 KiB, byte cap driven (~1.5 s fits), so the ring is wrapped and the tail writes into the
+        // free gap in front of the head: the same chunk that holds the clip's oldest packets.
+        val chunk = 64 * 1024
+        val ring = ReplayRingBuffer(capacityBytes = 8 * chunk, windowUs = 60_000_000L, chunkBytes = chunk)
+        ring.stampFrom(0L, seconds = 6, videoSize = 9_000)
+        val c = clip(ring) // everything buffered, so the clip starts near the head
+        assertTrue(c.packets.size > 30)
+        assertStampedIntact(c)
+        assertTrue(ring.pinnedChunkCount() >= 2)
+        // Several full wraps while the clip is "being written"
+        ring.stampFrom(6_000_000L, seconds = 10, videoSize = 9_000)
+        assertFalse(ring.spareIsPinned())
+        assertStampedIntact(c)
+        // The ring itself is still consistent
+        assertStampedIntact(clip(ring, 1_000_000L))
+    }
+
+    @Test
+    fun `pinned chunks are never reused as the spare`() {
+        // Time-bound ring (window 1 s + 0.5 s slack, ~11 chunks live in a 64-chunk arena): the head frees whole
+        // chunks behind the tail, which is where a pinned chunk could wrongly become the spare.
+        val chunk = 16 * 1024
+        val ring = ReplayRingBuffer(capacityBytes = 64 * chunk, windowUs = 1_000_000L, slackUs = 500_000L, chunkBytes = chunk)
+        ring.stampFrom(0L, seconds = 4, videoSize = 4_000)
+        val c = clip(ring)
+        // Checked after every packet: the spare is taken again within a few packets of being set
+        for (f in 0 until 600) {
+            val pts = 4_000_000L + f * 33_333L
+            assertTrue(ring.append(true, stamped(pts, 4_000), 0, 4_000, pts, if (f % 30 == 0) keyFlag else 0, f % 30 == 0))
+            assertFalse("frame $f", ring.spareIsPinned())
+        }
+        assertStampedIntact(c)
+        c.release()
+        // Once released, a detached chunk may become the spare again
+        ring.stampFrom(24_000_000L, seconds = 3, videoSize = 4_000)
+        assertFalse(ring.spareIsPinned())
+        assertEquals(0, ring.pinnedChunkCount())
+    }
+
+    @Test
+    fun `release frees the pins and a second release is harmless`() {
+        val chunk = 64 * 1024
+        val ring = ReplayRingBuffer(capacityBytes = 8 * chunk, windowUs = 60_000_000L, chunkBytes = chunk)
+        ring.stampFrom(0L, seconds = 4, videoSize = 9_000)
+        val a = clip(ring)
+        val b = clip(ring, 1_000_000L) // overlaps a's chunks
+        a.release()
+        a.release()
+        assertTrue("b still pins its chunks", ring.pinnedChunkCount() >= 1)
+        ring.stampFrom(4_000_000L, seconds = 8, videoSize = 9_000)
+        assertStampedIntact(b)
+        b.release()
+        b.release()
+        assertEquals(0, ring.pinnedChunkCount())
+        assertEquals(0L, ring.sliceHeldBytes())
+        assertTrue(ring.allocatedBytes() <= 8L * chunk + chunk)
+    }
+
+    @Test
+    fun `a save costs a few chunks, not a copy of the clip`() {
+        // ~300 KB/s for a 30 s window: the clip is ~9.4 MB; 1 MiB chunks.
+        val mib = 1024 * 1024
+        val ring = ReplayRingBuffer(capacityBytes = 64 * mib, windowUs = 30_000_000L, chunkBytes = mib)
+        ring.stampFrom(0L, seconds = 60, videoSize = 10_000)
+        val before = ring.allocatedBytes() + ring.sliceHeldBytes()
+        val c = clip(ring)
+        assertTrue("clip=${clipBytes(c)}", clipBytes(c) > 8L * mib)
+        assertEquals("slicing itself allocates nothing", before, ring.allocatedBytes() + ring.sliceHeldBytes())
+        // Capture keeps running for 2 s while the clip is muxed
+        ring.stampFrom(60_000_000L, seconds = 2, videoSize = 10_000)
+        val extra = ring.allocatedBytes() + ring.sliceHeldBytes() - before
+        assertTrue("extra=$extra", extra <= 3L * mib)
+        assertStampedIntact(c)
+        c.release()
+        assertEquals(0L, ring.sliceHeldBytes())
+    }
+
+    @Test
+    fun `clear with a live slice keeps the clip readable`() {
+        val chunk = 64 * 1024
+        val ring = ReplayRingBuffer(capacityBytes = 8 * chunk, windowUs = 60_000_000L, chunkBytes = chunk)
+        ring.stampFrom(0L, seconds = 3, videoSize = 9_000)
+        val c = clip(ring)
+        ring.clear()
+        assertEquals(0L, ring.allocatedBytes())
+        assertTrue(ring.sliceHeldBytes() > 0L)
+        ring.stampFrom(10_000_000L, seconds = 8, videoSize = 9_000)
+        assertFalse(ring.spareIsPinned())
+        assertStampedIntact(c)
+        c.release()
+        c.release()
+        assertEquals(0, ring.pinnedChunkCount())
+        assertEquals(0L, ring.sliceHeldBytes())
+    }
+
+    @Test
+    fun `oversized packets in a slice get their own copies`() {
+        val chunk = 1024
+        val ring = ReplayRingBuffer(capacityBytes = 24 * chunk, windowUs = 60_000_000L, chunkBytes = chunk)
+        for (f in 0 until 60) {
+            val pts = f * 33_333L
+            val key = f % 10 == 0
+            val size = if (key) 2_600 else 300
+            assertTrue(ring.append(true, stamped(pts, size), 0, size, pts, if (key) keyFlag else 0, key))
+        }
+        val c = clip(ring)
+        val big = c.packets.filter { it.size > chunk }
+        assertTrue(big.isNotEmpty())
+        assertTrue(big.all { it.offset == 0 && it.buffer.capacity() == it.size })
+        assertTrue(ring.sliceHeldBytes() >= big.sumOf { it.size.toLong() })
+        for (f in 60 until 400) {
+            val pts = f * 33_333L
+            val key = f % 10 == 0
+            val size = if (key) 2_600 else 300
+            ring.append(true, stamped(pts, size), 0, size, pts, if (key) keyFlag else 0, key)
+        }
+        assertStampedIntact(c)
+        c.release()
+        assertEquals(0L, ring.sliceHeldBytes())
+        assertEquals(0, ring.pinnedChunkCount())
     }
 
     @Test
