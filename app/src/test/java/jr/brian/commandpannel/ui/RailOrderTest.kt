@@ -211,17 +211,17 @@ class RailOrderTest {
         val rows = RailLayout.DEFAULT.withGroupOrder(listOf("look", "extras", "advanced", "panel")).visibleRows(setOf(PANEL))
         assertEquals(
             listOf(
-                RailRow.Section(GENERAL), RailRow.Header(LOOK), RailRow.Header(STUDIO_GROUP), RailRow.Header(EXTRAS), RailRow.Header(ADVANCED),
+                RailRow.Section(GENERAL), RailRow.Header(LOOK), RailRow.Section(STUDIO), RailRow.Header(EXTRAS), RailRow.Header(ADVANCED),
                 RailRow.Header(PANEL), RailRow.Section(NAV_BAR), RailRow.Section(QUICK_TOGGLES),
             ),
             rows,
         )
-        // All collapsed: General plus five headers.
+        // All collapsed: General, the four headers and Studio (a one-section group, shown as its section).
         assertEquals(6, RailLayout.DEFAULT.visibleRows(emptySet()).size)
         // Row ids never collide (they key the composables).
         val all = RailLayout.DEFAULT.visibleRows(RailGroup.entries.toSet())
         assertEquals(all.size, all.map { it.id }.distinct().size)
-        assertEquals(17, all.size)
+        assertEquals(16, all.size)
     }
 
     @Test
@@ -294,7 +294,7 @@ class RailOrderTest {
     fun `while a group is lifted only headers show, in the group order`() {
         val l = RailLayout.DEFAULT.withGroupOrder(listOf("look", "advanced", "panel", "extras"))
         assertEquals(
-            listOf(RailRow.Section(GENERAL), RailRow.Header(LOOK), RailRow.Header(STUDIO_GROUP), RailRow.Header(ADVANCED), RailRow.Header(PANEL), RailRow.Header(EXTRAS)),
+            listOf(RailRow.Section(GENERAL), RailRow.Header(LOOK), RailRow.Section(STUDIO), RailRow.Header(ADVANCED), RailRow.Header(PANEL), RailRow.Header(EXTRAS)),
             l.visibleRows(emptySet()),
         )
     }

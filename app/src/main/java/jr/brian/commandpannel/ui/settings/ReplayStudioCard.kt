@@ -45,10 +45,10 @@ import jr.brian.commandpannel.ui.theme.lookLabel
 import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
 
 /** Preview width, matching the active-look preview at the top of Themes. */
-private val STUDIO_PREVIEW_WIDTH = 250.dp
+internal val STUDIO_PREVIEW_WIDTH = 250.dp
 
 /** The look preview's corner at this width (ScaledPreview rounds 10 dp of a 538 dp overlay, scaled down). */
-private val STUDIO_PREVIEW_CORNER = 10.dp * (250f / 538f)
+internal val STUDIO_PREVIEW_CORNER = 10.dp * (250f / 538f)
 
 /**
  * First card in Replay Buffer settings, styled like the active look at the top of Themes: the newest clip's thumbnail,
@@ -84,7 +84,7 @@ internal fun ReplayStudioCard(
             .newCard(SettingsCategory.REPLAY, NewItems.CARD_REPLAY_STUDIO).newCornerDot(isNew, p.accent, p.bg),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StudioPreview(summary)
+            ReplayClipPreview(summary)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(
@@ -114,7 +114,7 @@ internal fun ReplayStudioCard(
 
 /** The newest clip's thumbnail at 16:9, or the Replay Buffer icon on the card surface while there's none. */
 @Composable
-private fun StudioPreview(summary: ReplayStudioSummary) {
+internal fun ReplayClipPreview(summary: ReplayStudioSummary) {
     Box(
         Modifier.width(STUDIO_PREVIEW_WIDTH).aspectRatio(16f / 9f)
             .clip(RoundedCornerShape(STUDIO_PREVIEW_CORNER))

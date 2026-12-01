@@ -25,6 +25,12 @@ enum class RailGroup(val key: String, @StringRes val titleRes: Int, val sections
     EXTRAS("extras", R.string.settings_group_extras, listOf(REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE)),
     ADVANCED("advanced", R.string.settings_group_advanced, listOf(DIAGNOSTICS, EXPERIMENTAL));
 
+    /**
+     * The group's only section, when it has just one. Such a group shows on the rail as that section's row, like
+     * General: no header and nothing to open or close, but it still moves among the groups.
+     */
+    val single: SettingsCategory? get() = sections.singleOrNull()
+
     /** Pref holding this group's own section order (a CSV of section keys). */
     val sectionOrderKey: String get() = "rail_sections_$key"
 
@@ -168,6 +174,7 @@ object RailExpanded {
 fun RailLayout.visibleRows(expanded: Set<RailGroup>): List<RailRow> = buildList {
     add(RailRow.Section(RailGroup.PINNED))
     for (g in groups) {
+        g.single?.let { add(RailRow.Section(it)); continue }
         add(RailRow.Header(g))
         if (g in expanded) sectionsOf(g).forEach { add(RailRow.Section(it)) }
     }
@@ -176,5 +183,5 @@ fun RailLayout.visibleRows(expanded: Set<RailGroup>): List<RailRow> = buildList 
 /** Where rail focus goes for the [selected] section: the section itself, or its group's header while collapsed. */
 fun railFocusTarget(selected: SettingsCategory, expanded: Set<RailGroup>): RailRow {
     val group = RailGroup.of(selected)
-    return if (group == null || group in expanded) RailRow.Section(selected) else RailRow.Header(group)
+    return if (group == null || group.single != null || group in expanded) RailRow.Section(selected) else RailRow.Header(group)
 }

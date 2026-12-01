@@ -666,6 +666,15 @@ private fun RailGroupBlock(
     openPane: () -> Unit,
     edgeScroll: (String) -> Unit,
 ) {
+    // A one-section group is just that section's row, moved as the group (like General, but not pinned).
+    g.single?.let { only ->
+        val item = navItemOf(only)
+        RailItem(
+            item, item == selected, requesters.getValue(item), groupReorder, navShape, onSelect, openPane,
+            dimmed = dimmed, reorderKey = g.key,
+        ) { edgeScroll(only.key) }
+        return
+    }
     val header = RailRow.Header(g).id
     // Opening a group from its header moves focus to its first section, so it takes one press less to get there.
     var focusFirst by remember { mutableStateOf(false) }
@@ -906,9 +915,11 @@ private fun RailItem(
     dimmed: Boolean = false,
     indent: Boolean = false,
     onLeft: (() -> Unit)? = null,
+    /** The key [reorder] knows this row by: the section's, or its group's for a one-section group. */
+    reorderKey: String = item.category.key,
     onFocused: () -> Unit,
 ) {
-    val key = item.category.key
+    val key = reorderKey
     val isNew = LocalNewBadges.current.state.sectionNew(item.category)
     val f = focusState()
     val lifted = reorder?.isLifted(key) == true
