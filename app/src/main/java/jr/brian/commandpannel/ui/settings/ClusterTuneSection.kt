@@ -107,7 +107,7 @@ internal fun ClusterTuneSection(state: SettingsState, vm: SettingsViewModel) {
             if (on) vm.clusterTune.refresh()
         }
         // Shown with the tile off too while ClusterTune isn't installed, with Get ClusterTune (#113).
-        ClusterTuneSetupStatus.shown(enabled, ui.status, ui.installed)?.let { status ->
+        ClusterTuneSetupStatus.shown(enabled, ui.status, ui.installed, ui.needsUpdate)?.let { status ->
             Spacer(Modifier.height(6.dp))
             ClusterTuneStatusLine(status, vm.clusterTune)
         }
@@ -171,6 +171,7 @@ private fun ClusterTuneStatusLine(status: ClusterTuneSectionStatus, model: Clust
     )
     val action: Pair<Int, () -> Unit>? = when (status) {
         ClusterTuneSectionStatus.NotInstalled -> R.string.settings_clustertune_get to model::openReleases
+        ClusterTuneSectionStatus.NeedsUpdate -> R.string.settings_clustertune_update to model::openReleases
         ClusterTuneSectionStatus.AccessPending,
         ClusterTuneSectionStatus.AccessDenied -> R.string.settings_clustertune_open_app to model::openClusterTune
         ClusterTuneSectionStatus.NoExecutionMethod -> R.string.settings_clustertune_open_app to model::openClusterTune
@@ -207,6 +208,7 @@ internal fun clusterTuneStatusText(status: ClusterTuneSectionStatus): String = w
     ClusterTuneSectionStatus.NotAnswering, ClusterTuneSectionStatus.AccessStalled ->
         stringResource(R.string.settings_clustertune_status_not_answering)
     ClusterTuneSectionStatus.NotInstalled -> stringResource(R.string.settings_clustertune_status_not_installed)
+    ClusterTuneSectionStatus.NeedsUpdate -> stringResource(R.string.settings_clustertune_status_update)
     ClusterTuneSectionStatus.AccessPending -> stringResource(R.string.settings_clustertune_status_pending)
     ClusterTuneSectionStatus.AccessDenied -> stringResource(R.string.settings_clustertune_status_denied)
     ClusterTuneSectionStatus.NoExecutionMethod -> stringResource(R.string.settings_clustertune_status_no_method)

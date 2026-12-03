@@ -10,6 +10,8 @@ import androidx.annotation.StringRes
 import jr.brian.commandpannel.CompanionPresence
 import jr.brian.commandpannel.R
 import jr.brian.commandpannel.system.ClusterTuneContract
+import jr.brian.commandpannel.system.ClusterTuneInstall
+import jr.brian.commandpannel.system.CtPresence
 import jr.brian.commandpannel.system.ClusterTuneRepository
 import jr.brian.commandpannel.system.ClusterTuneStatus
 import jr.brian.commandpannel.system.ClusterTuneUi
@@ -49,6 +51,8 @@ sealed interface ClusterTuneSectionStatus {
     /** Nothing heard from ClusterTune yet. */
     data object Checking : ClusterTuneSectionStatus
     data object NotInstalled : ClusterTuneSectionStatus
+    /** Installed, but too old to have the API (#140). */
+    data object NeedsUpdate : ClusterTuneSectionStatus
     /** ClusterTune is showing its access prompt (`access_pending`). */
     data object AccessPending : ClusterTuneSectionStatus
     data object AccessDenied : ClusterTuneSectionStatus
@@ -87,6 +91,7 @@ data class ClusterTuneSourceState(
                 ClusterTuneStatus.Ready ->
                     ClusterTuneSectionStatus.Ready(ui.profiles?.executionMethod ?: ui.state?.executionMethod)
                 ClusterTuneStatus.NotInstalled -> ClusterTuneSectionStatus.NotInstalled
+                ClusterTuneStatus.NeedsUpdate -> ClusterTuneSectionStatus.NeedsUpdate
                 ClusterTuneStatus.AccessDenied -> ClusterTuneSectionStatus.AccessDenied
                 is ClusterTuneStatus.Unavailable -> when (s.reason) {
                     ClusterTuneContract.REASON_NO_EXECUTION_METHOD -> ClusterTuneSectionStatus.NoExecutionMethod
@@ -166,6 +171,8 @@ data class ClusterTuneSectionUi(
     val message: String? = null,
     /** Whether ClusterTune's API provider is on the device, from the package manager (no call to ClusterTune, #113). */
     val installed: Boolean = true,
+    /** ClusterTune is installed, but without the API provider: too old (#140). */
+    val needsUpdate: Boolean = false,
 )
 
 /**
@@ -177,9 +184,14 @@ data class ClusterTuneSectionUi(
  * ClusterTune before turning on a tile for it.
  */
 object ClusterTuneSetupStatus {
-    fun shown(tileOn: Boolean, status: ClusterTuneSectionStatus, installed: Boolean): ClusterTuneSectionStatus? = when {
+    fun shown(
+        tileOn: Boolean,
+        status: ClusterTuneSectionStatus,
+        installed: Boolean,
+        needsUpdate: Boolean = false,
+    ): ClusterTuneSectionStatus? = when {
         !installed && (!tileOn || status == ClusterTuneSectionStatus.Checking || status == ClusterTuneSectionStatus.NotAnswering) ->
-            ClusterTuneSectionStatus.NotInstalled
+            if (needsUpdate) ClusterTuneSectionStatus.NeedsUpdate else ClusterTuneSectionStatus.NotInstalled
         tileOn -> status
         else -> null
     }
@@ -199,13 +211,13 @@ class ClusterTuneSectionModel(
 ) {
     private val local = MutableStateFlow(readLocal())
 
-    private data class Local(val cycleCsv: String?, val swipePage: Boolean, val message: String?, val installed: Boolean)
+    private data class Local(val cycleCsv: String?, val swipePage: Boolean, val message: String?, val presence: CtPresence)
 
     private fun readLocal() = Local(
         prefs.getString(ClusterTunePrefs.CYCLE, null),
         prefs.getBoolean(ClusterTunePrefs.SWIPE_PAGE, false),
         null,
-        isInstalled(),
+        presence(),
     )
 
     init {
@@ -220,22 +232,22 @@ class ClusterTuneSectionModel(
             cycle = ClusterTuneCycle.read(l.cycleCsv, s.profiles),
             swipePage = l.swipePage,
             message = l.message,
-            installed = l.installed,
+            installed = l.presence == CtPresence.PROVIDER,
+            needsUpdate = l.presence == CtPresence.NEEDS_UPDATE,
         )
     }.stateIn(scope, SharingStarted.Eagerly, ClusterTuneSectionUi())
 
     /**
-     * Looks for ClusterTune's API provider on the device (#113). Only the package manager: unlike [refresh], it never
-     * calls ClusterTune, so no access prompt comes up while the tile is off.
+     * Looks for ClusterTune's API provider on the device (#113), and for ClusterTune without it (too old, #140). Only
+     * the package manager: unlike [refresh], it never calls ClusterTune, so no access prompt comes up while the tile
+     * is off.
      */
     fun checkInstalled() {
-        val now = isInstalled()
-        if (now != local.value.installed) local.value = local.value.copy(installed = now)
+        val now = presence()
+        if (now != local.value.presence) local.value = local.value.copy(presence = now)
     }
 
-    private fun isInstalled(): Boolean = runCatching {
-        context.packageManager.resolveContentProvider(ClusterTuneContract.AUTHORITY, 0) != null
-    }.getOrDefault(true)
+    private fun presence(): CtPresence = ClusterTuneInstall.presence(context)
 
     /** Asks ClusterTune again (the switch turning on, the section opening, Check again). */
     fun refresh() = source.refresh()

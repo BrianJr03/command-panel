@@ -100,6 +100,7 @@ object ClusterTuneTile {
         }
         ClusterTuneStatus.Unknown -> CtTileTitle.Res(R.string.tile_clustertune_name)
         ClusterTuneStatus.NotInstalled -> CtTileTitle.Res(R.string.tile_clustertune_not_installed)
+        ClusterTuneStatus.NeedsUpdate -> CtTileTitle.Res(R.string.tile_clustertune_needs_update)
         ClusterTuneStatus.AccessPending, ClusterTuneStatus.AccessDenied -> CtTileTitle.Res(R.string.tile_clustertune_no_access)
         is ClusterTuneStatus.Unavailable, is ClusterTuneStatus.Failed -> {
             if (s is ClusterTuneStatus.Unavailable && s.reason == Ct.REASON_NO_EXECUTION_METHOD) {
@@ -120,6 +121,7 @@ object ClusterTuneTile {
         ClusterTuneStatus.Ready, is ClusterTuneStatus.Failed -> R.string.msg_clustertune_failed
         ClusterTuneStatus.Unknown -> R.string.msg_clustertune_loading
         ClusterTuneStatus.NotInstalled -> R.string.msg_clustertune_not_installed
+        ClusterTuneStatus.NeedsUpdate -> R.string.msg_clustertune_needs_update
         ClusterTuneStatus.AccessPending -> R.string.msg_clustertune_access_pending
         ClusterTuneStatus.AccessDenied -> R.string.msg_clustertune_access_denied
         is ClusterTuneStatus.Unavailable -> when (status.reason) {

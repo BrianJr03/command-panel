@@ -47,6 +47,8 @@
         </intent>
         <!-- ClusterTune's API provider (ClusterTuneRepository); without it, contentResolver.call can't find it. -->
         <provider android:authorities="com.aure.clustertune.api" />
+        <!-- ClusterTune itself, to tell a build too old for the API from no ClusterTune at all (#140). -->
+        <package android:name="com.aure.clustertune" />
     </queries>
 
     <application

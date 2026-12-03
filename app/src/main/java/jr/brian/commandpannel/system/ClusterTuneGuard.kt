@@ -333,7 +333,7 @@ object ClusterTuneKeep {
             null -> status
         }
         return when {
-            cause == ClusterTuneStatus.NotInstalled -> CtRevertResult.GONE
+            cause.noProvider -> CtRevertResult.GONE
             cause is ClusterTuneStatus.Unavailable && cause.reason == ClusterTuneContract.REASON_HOST_UNAVAILABLE -> CtRevertResult.RETRY
             cause == ClusterTuneStatus.Failed(Reply.CODE_TRANSPORT_FAILED) -> CtRevertResult.RETRY
             else -> CtRevertResult.FAILED

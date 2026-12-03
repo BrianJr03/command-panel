@@ -22,10 +22,18 @@ data class Reply(val ok: Boolean, val code: String, val message: String?, val da
         /** `contentResolver.call` threw `IllegalArgumentException` or returned null: no provider for the authority. */
         const val CODE_NOT_INSTALLED = "cp_not_installed"
 
+        /** Like [CODE_NOT_INSTALLED], but ClusterTune itself is installed: a build without the API (#140). */
+        const val CODE_NEEDS_UPDATE = "cp_needs_update"
+
         /** The binder call itself failed (ClusterTune died mid-call, …). Counts as [ClusterTuneStatus.Failed]. */
         const val CODE_TRANSPORT_FAILED = "cp_transport_failed"
 
         fun notInstalled() = Reply(false, CODE_NOT_INSTALLED, null, "{}")
+
+        fun needsUpdate() = Reply(false, CODE_NEEDS_UPDATE, null, "{}")
+
+        /** The reply for a call that found no provider, by what is on the device (#140). */
+        fun noProvider(presence: CtPresence) = if (presence == CtPresence.NEEDS_UPDATE) needsUpdate() else notInstalled()
     }
 }
 
@@ -41,6 +49,9 @@ sealed interface ClusterTuneStatus {
     data object Ready : ClusterTuneStatus
     data object NotInstalled : ClusterTuneStatus
 
+    /** ClusterTune is installed, but it has no API provider: a build from before the API (#140). */
+    data object NeedsUpdate : ClusterTuneStatus
+
     /** The user hasn't answered ClusterTune's access question yet, or it expired. */
     data object AccessPending : ClusterTuneStatus
     data object AccessDenied : ClusterTuneStatus
@@ -52,7 +63,11 @@ sealed interface ClusterTuneStatus {
     data class Failed(val code: String) : ClusterTuneStatus
 
     /** No call can succeed until the user acts (install, allow), so a refresh stops at the first of these. */
-    val blocksCalls: Boolean get() = this == NotInstalled || this == AccessPending || this == AccessDenied
+    val blocksCalls: Boolean
+        get() = this == NotInstalled || this == NeedsUpdate || this == AccessPending || this == AccessDenied
+
+    /** No API provider on the device (#140): nothing to call until ClusterTune is installed or updated. */
+    val noProvider: Boolean get() = this == NotInstalled || this == NeedsUpdate
 }
 
 // ---- models (nullable wherever the API says a value can be null) ----
@@ -185,6 +200,7 @@ object ClusterTuneParser {
     fun status(reply: Reply): ClusterTuneStatus = when {
         reply.ok -> ClusterTuneStatus.Ready
         reply.code == Reply.CODE_NOT_INSTALLED -> ClusterTuneStatus.NotInstalled
+        reply.code == Reply.CODE_NEEDS_UPDATE -> ClusterTuneStatus.NeedsUpdate
         reply.code == Ct.CODE_ACCESS_PENDING -> ClusterTuneStatus.AccessPending
         reply.code == Ct.CODE_ACCESS_DENIED -> ClusterTuneStatus.AccessDenied
         reply.code == Ct.CODE_UNAVAILABLE -> ClusterTuneStatus.Unavailable(parse(reply.dataJson) { it.str("reason") })
@@ -571,6 +587,83 @@ object CtActivation {
     }
 }
 
+/** Whether ClusterTune's API can be reached at all (#140), from the package manager. */
+enum class CtPresence {
+    /** The API provider (`com.aure.clustertune.api`) is on the device. */
+    PROVIDER,
+
+    /** ClusterTune is installed, but a build without the API provider. */
+    NEEDS_UPDATE,
+
+    MISSING;
+
+    /** The status to show while the provider is missing, or null when it's there. */
+    val missingStatus: ClusterTuneStatus?
+        get() = when (this) {
+            PROVIDER -> null
+            NEEDS_UPDATE -> ClusterTuneStatus.NeedsUpdate
+            MISSING -> ClusterTuneStatus.NotInstalled
+        }
+
+    companion object {
+        fun of(packageInstalled: Boolean, providerPresent: Boolean): CtPresence = when {
+            providerPresent -> PROVIDER
+            packageInstalled -> NEEDS_UPDATE
+            else -> MISSING
+        }
+    }
+}
+
+/** Looks ClusterTune's provider up and (un)registers the repository's change observer on it (#140). The test seam. */
+interface CtObserverRegistrar {
+    fun presence(): CtPresence
+
+    /** Registers the observer. Throws `SecurityException` (or `IllegalArgumentException`) when there's no provider. */
+    fun register()
+
+    fun unregister()
+}
+
+sealed interface CtLinkResult {
+    data object Linked : CtLinkResult
+
+    /** Not registered: [status] is what to show ([ClusterTuneStatus.noProvider]), [error] what registering threw. */
+    data class Missing(val status: ClusterTuneStatus, val error: Throwable?) : CtLinkResult
+}
+
+/**
+ * The change observer's registration (#140). Registering an observer on an authority with no provider throws a
+ * `SecurityException` for apps targeting O or later, and that crashed Command Panel on every start once the tile was
+ * on with ClusterTune missing or too old to have the API. This never throws: it checks the provider first and catches
+ * what registering throws anyway (the app removed in between). [link] again to retry once ClusterTune is there.
+ */
+class CtObserverLink(private val registrar: CtObserverRegistrar) {
+
+    /** Whether the observer is registered now. */
+    var linked: Boolean = false
+        private set
+
+    fun link(): CtLinkResult {
+        if (linked) return CtLinkResult.Linked
+        val presence = runCatching { registrar.presence() }.getOrDefault(CtPresence.PROVIDER)
+        presence.missingStatus?.let { return CtLinkResult.Missing(it, null) }
+        return try {
+            registrar.register()
+            linked = true
+            CtLinkResult.Linked
+        } catch (e: RuntimeException) {
+            // SecurityException for a missing provider on Android O and up, or anything else: never crash on it.
+            CtLinkResult.Missing(ClusterTuneStatus.NotInstalled, e)
+        }
+    }
+
+    fun unlink() {
+        if (!linked) return
+        linked = false
+        runCatching { registrar.unregister() }
+    }
+}
+
 /**
  * The "isn't answering" watchdog (#106): if ClusterTune still hasn't given a real answer [STALL_MS] after the
  * repository went active (or the screen came on, or a reconnect), with the screen on and someone holding the
@@ -678,6 +771,9 @@ class ClusterTuneClient(private val transport: ClusterTuneTransport) {
         if (!ClusterTuneJson.isValidPackage(pkg)) return invalid()
         return write(Ct.METHOD_APP_CLEAR, pkg)
     }
+
+    /** ClusterTune's provider is missing (#140): show [status] ([ClusterTuneStatus.noProvider]) without calling it. */
+    fun markMissing(status: ClusterTuneStatus) = block(status)
 
     /** Forgets everything read, the cached `device.get` included (the feature was switched off). */
     fun reset() {

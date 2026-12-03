@@ -26,8 +26,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The real transport: `ContentResolver.call` on ClusterTune's provider. Blocking; never call it on the main thread. */
-class ContentResolverTransport(private val resolver: ContentResolver) : ClusterTuneTransport {
+/**
+ * The real transport: `ContentResolver.call` on ClusterTune's provider. Blocking; never call it on the main thread.
+ * [presence] tells a missing ClusterTune from one too old to have the API (#140) when the provider isn't found.
+ */
+class ContentResolverTransport(
+    private val resolver: ContentResolver,
+    private val presence: () -> CtPresence = { CtPresence.MISSING },
+) : ClusterTuneTransport {
     private val uri = Uri.parse(Ct.URI)
 
     override fun call(method: String, arg: String?, ifRevision: String?): Reply {
@@ -44,7 +50,7 @@ class ContentResolverTransport(private val resolver: ContentResolver) : ClusterT
         } catch (e: RuntimeException) {
             Log.w(TAG, "$method failed", e)
             return Reply(false, Reply.CODE_TRANSPORT_FAILED, e.message, "{}")
-        } ?: return Reply.notInstalled()
+        } ?: return Reply.noProvider(runCatching(presence).getOrDefault(CtPresence.MISSING))
         val ok = bundle.getBoolean(Ct.KEY_OK)
         return Reply(
             ok = ok,
@@ -77,7 +83,8 @@ class ContentResolverTransport(private val resolver: ContentResolver) : ClusterT
 class ClusterTuneRepository private constructor(
     private val context: Context,
     private val prefs: SharedPreferences,
-    private val client: ClusterTuneClient = ClusterTuneClient(ContentResolverTransport(context.contentResolver)),
+    private val client: ClusterTuneClient =
+        ClusterTuneClient(ContentResolverTransport(context.contentResolver) { ClusterTuneInstall.presence(context) }),
 ) {
     val ui: StateFlow<ClusterTuneUi> = client.ui
 
@@ -139,6 +146,29 @@ class ClusterTuneRepository private constructor(
     /** A new observer per registration, so [reconnect] can drop the old one cleanly. */
     private var registeredObserver: ContentObserver? = null
 
+    /**
+     * The observer's registration (#140). While [active] but not [CtObserverLink.linked] (ClusterTune missing or too
+     * old for the API), nothing is read and the status says why; [relink] tries again.
+     */
+    private val link = CtObserverLink(object : CtObserverRegistrar {
+        override fun presence() = ClusterTuneInstall.presence(context)
+
+        override fun register() {
+            val o = newObserver()
+            context.contentResolver.registerContentObserver(Uri.parse(Ct.URI), true, o)
+            registeredObserver = o
+        }
+
+        override fun unregister() {
+            val o = registeredObserver ?: return
+            registeredObserver = null
+            context.contentResolver.unregisterContentObserver(o)
+        }
+    })
+
+    /** The last missing-provider status logged (#140), so a retry that fails the same way doesn't log again. */
+    private var loggedMissing: ClusterTuneStatus? = null
+
     private fun newObserver() = object : ContentObserver(null) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             val reads = CtRead.forPath(uri?.path, appsWatched)
@@ -162,6 +192,7 @@ class ClusterTuneRepository private constructor(
         serviceStarted = true
         syncScreen()
         syncActive()
+        relink()
         retryRestore()
         resumeKeep()
     }
@@ -176,6 +207,7 @@ class ClusterTuneRepository private constructor(
         holders++
         syncScreen()
         syncActive()
+        relink()
         retryRestore()
         resumeKeep()
     }
@@ -195,6 +227,11 @@ class ClusterTuneRepository private constructor(
         if (!on) dispatchKeep(CtKeepEvent.ScreenOff)
         if (!active) return
         if (on) {
+            // ClusterTune may have been installed or updated while the screen was off (#140).
+            if (!link.linked) {
+                relink()
+                return
+            }
             synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING) }
             scheduleFlush()
             if (CtWatchdog.waiting(client.ui.value.status)) armWatchdog()
@@ -236,14 +273,10 @@ class ClusterTuneRepository private constructor(
         if (want == active) return
         active = want
         if (want) {
-            register()
-            synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES, CtRead.DEVICE) }
-            if (appsWatched) synchronized(pending) { pending += CtRead.APPS }
-            Log.d(TAG, "active")
-            scheduleFlush(immediate = true)
-            armWatchdog()
+            if (linkObserver()) startReading()
         } else {
-            unregister()
+            link.unlink()
+            loggedMissing = null
             debounceJob?.cancel(); debounceJob = null
             backoffJob?.cancel(); backoffJob = null
             cancelRecheck()
@@ -254,16 +287,42 @@ class ClusterTuneRepository private constructor(
         }
     }
 
-    private fun register() {
-        unregister()
-        val o = newObserver()
-        context.contentResolver.registerContentObserver(Uri.parse(Ct.URI), true, o)
-        registeredObserver = o
+    /**
+     * Main thread. Registers the observer (#140). Without ClusterTune's provider it stays unregistered, the status
+     * turns NotInstalled or NeedsUpdate, and false comes back: no reads, no watchdog, so nothing spins meanwhile.
+     */
+    private fun linkObserver(): Boolean = when (val r = link.link()) {
+        CtLinkResult.Linked -> {
+            loggedMissing = null
+            true
+        }
+        is CtLinkResult.Missing -> {
+            if (loggedMissing != r.status) {
+                Log.w(TAG, "no API provider (${r.status}), not reading", r.error)
+                loggedMissing = r.status
+            }
+            val status = r.status
+            scope.launch { client.markMissing(status) }
+            false
+        }
     }
 
-    private fun unregister() {
-        registeredObserver?.let { context.contentResolver.unregisterContentObserver(it) }
-        registeredObserver = null
+    /** Main thread. Just registered: read everything and start the [CtWatchdog] wait. */
+    private fun startReading() {
+        synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES, CtRead.DEVICE) }
+        if (appsWatched) synchronized(pending) { pending += CtRead.APPS }
+        Log.d(TAG, "active")
+        scheduleFlush(immediate = true)
+        armWatchdog()
+    }
+
+    /**
+     * Main thread. Active but unregistered because ClusterTune's provider was missing (#140): tries again, so
+     * installing or updating ClusterTune works without a restart. Only a package manager lookup until it's there.
+     */
+    private fun relink() {
+        if (!active || link.linked) return
+        if (linkObserver()) startReading()
     }
 
     /**
@@ -296,7 +355,7 @@ class ClusterTuneRepository private constructor(
         tapInFlight.value = false
         if (active) {
             active = false
-            unregister()
+            link.unlink()
         }
         scope.launch { client.reset() }
         syncScreen()
@@ -306,7 +365,7 @@ class ClusterTuneRepository private constructor(
     /** Main thread. Starts the [CtWatchdog] wait from now. */
     private fun armWatchdog() {
         cancelWatchdog()
-        if (!active || !screenInteractive) return
+        if (!active || !screenInteractive || !link.linked) return
         val since = android.os.SystemClock.elapsedRealtime()
         watchSince = since
         watchdogJob = scope.launch(Dispatchers.Main.immediate) {
@@ -363,7 +422,8 @@ class ClusterTuneRepository private constructor(
     fun refresh() {
         syncScreen()
         when (CtActivation.onRefresh(active, isFeatureInUse(), serviceStarted, holders)) {
-            CtActivation.RefreshAction.READ -> {
+            // Unregistered (#140): look for the provider again instead of reading.
+            CtActivation.RefreshAction.READ -> if (!link.linked) relink() else {
                 synchronized(pending) { pending += setOf(CtRead.STATE, CtRead.TUNING, CtRead.PROFILES, CtRead.DEVICE) }
                 scheduleFlush(immediate = true)
             }
@@ -604,8 +664,8 @@ class ClusterTuneRepository private constructor(
         }
         client.refresh(setOf(CtRead.STATE, CtRead.PROFILES))
         val ui = client.ui.value
-        if (ui.status == ClusterTuneStatus.NotInstalled) {
-            clearSnapshot(raw) // uninstalled: nothing left to restore
+        if (ui.status.noProvider) {
+            clearSnapshot(raw) // uninstalled, or too old for the API (#140): nothing left to restore
             return
         }
         val ids = ui.profiles?.profiles?.map { it.id }?.toSet()
@@ -645,7 +705,8 @@ class ClusterTuneRepository private constructor(
 
     /** Main thread. Reads [pending] once changes have been quiet for [DEBOUNCE_MS] and the screen is on. */
     private fun scheduleFlush(immediate: Boolean = false) {
-        if (!active || !screenInteractive) return
+        // Unregistered (#140): every read would only say the provider is missing.
+        if (!active || !screenInteractive || !link.linked) return
         backoffJob?.cancel(); backoffJob = null
         debounceJob?.cancel()
         debounceJob = scope.launch(Dispatchers.Main.immediate) {
@@ -746,5 +807,16 @@ class ClusterTuneRepository private constructor(
             instance ?: context.applicationContext.let { app -> ClusterTuneRepository(app, Prefs.of(app)) }
                 .also { instance = it }
         }
+    }
+}
+
+/** Whether ClusterTune and its API provider are on the device (#140). Package manager only, never a call to it. */
+object ClusterTuneInstall {
+    fun presence(context: Context): CtPresence {
+        val pm = context.packageManager
+        // A failing lookup counts as present, so the caller tries (and catches) rather than hiding ClusterTune.
+        val provider = runCatching { pm.resolveContentProvider(Ct.AUTHORITY, 0) != null }.getOrDefault(true)
+        val pkg = provider || runCatching { pm.getPackageInfo(Ct.PACKAGE, 0) }.isSuccess
+        return CtPresence.of(packageInstalled = pkg, providerPresent = provider)
     }
 }

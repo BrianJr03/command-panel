@@ -378,6 +378,7 @@
     <string name="settings_clustertune_switch_desc">A tile in the panel that cycles your ClusterTune profiles. Turning it on asks ClusterTune for access. The same switch as in Tiles.</string>
     <string name="settings_clustertune_status_checking">Checking ClusterTune…</string>
     <string name="settings_clustertune_status_not_installed">ClusterTune isn\'t installed</string>
+    <string name="settings_clustertune_status_update">Update ClusterTune to use it with Command Panel</string>
     <string name="settings_clustertune_status_pending">Waiting for access. Allow Command Panel in ClusterTune.</string>
     <string name="settings_clustertune_status_denied">ClusterTune turned down access. Allow Command Panel in ClusterTune, then check again.</string>
     <string name="settings_clustertune_status_no_method">ClusterTune needs PServer or root to change limits</string>
@@ -390,6 +391,7 @@
     <string name="settings_clustertune_method_root">root</string>
     <string name="settings_clustertune_status_ready_method">Connected to ClusterTune, using %1$s</string>
     <string name="settings_clustertune_get">Get ClusterTune</string>
+    <string name="settings_clustertune_update">Update ClusterTune</string>
     <string name="settings_clustertune_open_app">Open ClusterTune</string>
     <string name="settings_clustertune_retry">Check again</string>
     <string name="settings_clustertune_status_not_answering">ClusterTune isn\'t answering</string>
@@ -1331,6 +1333,7 @@
     <string name="tile_clustertune_name">ClusterTune</string>
     <string name="tile_clustertune_custom">Custom</string>
     <string name="tile_clustertune_not_installed">ClusterTune\nNot Installed</string>
+    <string name="tile_clustertune_needs_update">ClusterTune\nUpdate Needed</string>
     <string name="tile_clustertune_no_access">ClusterTune\nNo Access</string>
     <string name="tile_clustertune_setup">ClusterTune\nNot Set Up</string>
     <string name="tile_clustertune_unavailable">ClusterTune\nUnavailable</string>
@@ -1338,6 +1341,7 @@
     <string name="msg_system_shade_grant_failed">Couldn\'t allow access with root. Use Open notification access instead.</string>
     <string name="msg_system_shade_open_failed">Couldn\'t open the notification access screen</string>
     <string name="msg_clustertune_not_installed">ClusterTune isn\'t installed</string>
+    <string name="msg_clustertune_needs_update">Update ClusterTune to use it with Command Panel</string>
     <string name="msg_clustertune_access_pending">Allow Command Panel in ClusterTune\'s notification, then tap again</string>
     <string name="msg_clustertune_access_denied">ClusterTune blocked Command Panel. Allow it under Settings, App access in ClusterTune.</string>
     <string name="msg_clustertune_no_execution_method">ClusterTune isn\'t set up yet. Open ClusterTune to set it up.</string>
