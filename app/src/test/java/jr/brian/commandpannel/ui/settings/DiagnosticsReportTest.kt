@@ -71,4 +71,13 @@ class DiagnosticsReportTest {
         assertFalse(body.contains("### Log"))
         assertTrue(body.contains("on your clipboard"))
     }
+
+    @Test
+    fun `a hidden-API exemption that isn't available is info, not a failed check`() {
+        val row = DiagnosticsReport.hiddenApiRow("Hidden-API exemptions", false, "Not available on this Android version, and not needed")
+        assertEquals(null, row.ok)
+        assertEquals("Not available on this Android version, and not needed", row.detail)
+        assertEquals("Diagnostics report", DiagnosticsReport.title(listOf(row)))
+        assertTrue(DiagnosticsReport.hiddenApiRow("Hidden-API exemptions", true, "x").ok == true)
+    }
 }

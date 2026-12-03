@@ -214,8 +214,9 @@ class ReplayCaptureEngine(
     }
 
     /**
-     * The display's SurfaceFlinger layer stack, from the hidden `DisplayInfo.layerStack` (the app is exempt from the
-     * hidden-API checks). Falls back to the display id, which is what AOSP assigns as the layer stack.
+     * The display's SurfaceFlinger layer stack, from the hidden `DisplayInfo.layerStack`. The app process usually
+     * can't exempt itself from the hidden-API checks (#138), so this falls back to the display id, which is what AOSP
+     * assigns as the layer stack (on the Thor too: 0 and 4).
      */
     private fun layerStackOf(display: Display): Int = runCatching {
         val infoClass = Class.forName("android.view.DisplayInfo")

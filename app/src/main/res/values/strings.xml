@@ -1085,6 +1085,7 @@
     <string name="diag_fail">FAIL</string>
     <string name="diag_info">INFO</string>
     <string name="diag_hidden_api">Hidden-API exemptions</string>
+    <string name="diag_hidden_api_unavailable">Not available on this Android version, and not needed</string>
     <string name="diag_root_shell">PServerBinder root shell</string>
     <string name="diag_helper">Root helper connected</string>
     <string name="diag_permissions">Permission self-grant</string>

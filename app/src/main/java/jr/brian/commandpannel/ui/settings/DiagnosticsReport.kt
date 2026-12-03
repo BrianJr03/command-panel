@@ -56,6 +56,13 @@ internal object DiagnosticsReport {
         }
     }.trimEnd()
 
+    /**
+     * The hidden-API row (#138). Android 11 and up blocks the app process from exempting itself, and nothing there
+     * needs it (the root helper exempts its own process), so a failure is shown as info rather than a failed check.
+     */
+    fun hiddenApiRow(label: String, exempted: Boolean, unavailableNote: String): DiagnosticRow =
+        if (exempted) DiagnosticRow(label, true) else DiagnosticRow(label, null, unavailableNote)
+
     /** The issue's title: it names the failed checks, so similar reports are easy to spot. */
     fun title(rows: List<DiagnosticRow>): String {
         val failed = rows.filter { it.ok == false }.map { it.text }

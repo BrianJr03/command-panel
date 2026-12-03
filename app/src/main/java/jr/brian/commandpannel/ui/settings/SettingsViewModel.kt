@@ -1325,7 +1325,7 @@ class SettingsViewModel @Inject constructor(
             _state.value = _state.value.copy(
                 diagnosticsRunning = false,
                 diagnostics = buildList {
-                    add(DiagnosticRow(app.getString(R.string.diag_hidden_api), r.hiddenApi, r.hiddenApiError))
+                    add(DiagnosticsReport.hiddenApiRow(app.getString(R.string.diag_hidden_api), r.hiddenApi, app.getString(R.string.diag_hidden_api_unavailable)))
                     add(DiagnosticRow(app.getString(R.string.diag_root_shell), r.rootShell, r.rootShellError))
                     r.grant?.let { g ->
                         add(DiagnosticRow(

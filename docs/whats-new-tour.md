@@ -6,6 +6,11 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **Hidden-API check no longer fails** (#138)
+  - Where: Diagnostics, Privileged layer card (after Run check)
+  - Spot: PRIVILEGED
+  - Callout: The Hidden-API check now shows as info on the Thor's Android version. Command Panel doesn't need it, so there's nothing to fix.
+
 ## v0.16.3
 
 - **Crash reports**
