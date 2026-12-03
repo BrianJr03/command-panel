@@ -45,9 +45,9 @@ class MarkdownParseTest {
 
     @Test
     fun `the TCP SC note is a quote with bold and code inside`() {
-        val quote = blocks.filterIsInstance<MdBlock.Quote>().single()
+        // Other notes can be quotes too (v0.16.3's ClusterTune restart tip): pick the TCP SC one.
+        val quote = blocks.filterIsInstance<MdBlock.Quote>().single { it.lines.firstOrNull()?.plain()?.startsWith("About tcp-sc-") == true }
         val spans = quote.lines.single()
-        assertTrue(spans.plain().startsWith("About tcp-sc-"))
         val code = spans.single { it.code }
         assertTrue(code.text.matches(Regex("tcp-sc-\\d+\\.\\d+\\.\\d+\\.apk")))
         assertTrue("code inside bold stays bold", code.bold)
