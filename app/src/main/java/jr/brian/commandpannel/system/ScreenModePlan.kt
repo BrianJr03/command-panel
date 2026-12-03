@@ -68,6 +68,20 @@ object ScreenModePlan {
         else -> null
     }
 
+    /** The vendor's `dual_screen_display_mode` for "only bottom screen" (0 is dual, 1 only top). */
+    const val VENDOR_ONLY_BOTTOM = 2
+
+    /**
+     * The screen the user can see, for windows like the panel's messages (#145): the bottom one when [blank] covers the
+     * top, or when the vendor's [vendorMode] is "only bottom" and we haven't blanked anything ourselves. Our own blank
+     * state wins over the vendor mode. Otherwise the top screen, as before.
+     */
+    fun visiblePanel(blank: Int, vendorMode: Int): Panel = when (blank) {
+        BLANK_TOP -> Panel.BOTTOM
+        BLANK_BOTTOM -> Panel.TOP
+        else -> if (vendorMode == VENDOR_ONLY_BOTTOM) Panel.BOTTOM else Panel.TOP
+    }
+
     /** `screen_focus_lock` while [covered] is blanked: the other, visible screen, as the vendor's single-screen modes do. */
     fun focusLockWhileCovered(covered: Panel): Int = if (covered == Panel.BOTTOM) 1 else 2
 

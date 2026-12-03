@@ -151,4 +151,33 @@ class ScreenModePlanTest {
         assertEquals(76, ScreenModePlan.toScreenBrightnessSetting(0.3f))
         assertEquals(1, ScreenModePlan.toScreenBrightnessSetting(0.0001f))
     }
+
+    // ---- the screen panel messages go to (#145) ----
+
+    @Test
+    fun `messages stay on the top screen in dual`() {
+        assertEquals(Panel.TOP, ScreenModePlan.visiblePanel(NONE, vendorMode = 0))
+    }
+
+    @Test
+    fun `messages go to the bottom screen when the top is blanked`() {
+        assertEquals(Panel.BOTTOM, ScreenModePlan.visiblePanel(BLANK_TOP, vendorMode = 0))
+    }
+
+    @Test
+    fun `messages stay on the top screen when the bottom is blanked`() {
+        assertEquals(Panel.TOP, ScreenModePlan.visiblePanel(BLANK_BOTTOM, vendorMode = 0))
+    }
+
+    @Test
+    fun `vendor only bottom mode sends messages to the bottom screen`() {
+        assertEquals(Panel.BOTTOM, ScreenModePlan.visiblePanel(NONE, ScreenModePlan.VENDOR_ONLY_BOTTOM))
+        assertEquals(Panel.TOP, ScreenModePlan.visiblePanel(NONE, vendorMode = 1))
+    }
+
+    @Test
+    fun `our blank state wins over the vendor mode`() {
+        assertEquals(Panel.TOP, ScreenModePlan.visiblePanel(BLANK_BOTTOM, ScreenModePlan.VENDOR_ONLY_BOTTOM))
+        assertEquals(Panel.BOTTOM, ScreenModePlan.visiblePanel(BLANK_TOP, vendorMode = 1))
+    }
 }

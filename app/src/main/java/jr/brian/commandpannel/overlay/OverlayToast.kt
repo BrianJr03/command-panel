@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -15,9 +16,14 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import jr.brian.commandpannel.system.DisplayTopology
+import jr.brian.commandpannel.system.Prefs
+import jr.brian.commandpannel.system.ScreenModeController
+import jr.brian.commandpannel.system.ScreenModePlan
+import jr.brian.commandpannel.system.SystemSettings
 
 /**
- * A toast drawn in our own overlay window on the top screen. System toasts from a background app are dropped while
+ * A toast drawn in our own overlay window on the screen the user can see: the top one, or the bottom one in "only
+ * bottom screen" (#145), where the top is under our black cover. System toasts from a background app are dropped while
  * its notifications are off ("Suppressing toast ... by user request"), so a double press with no window showing gave
  * no feedback. Falls back to a system toast if the window can't be added (no overlay permission).
  *
@@ -33,7 +39,7 @@ class OverlayToast(private val context: Context) {
     fun show(message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) = main.post {
         val action = onAction?.takeIf { actionLabel != null }
         hide(animate = false)
-        val display = topology.topDisplay
+        val display = visibleDisplay()
         val displayContext = display?.let(context::createDisplayContext)
         if (displayContext == null) {
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -83,6 +89,7 @@ class OverlayToast(private val context: Context) {
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             y = (64 * density).toInt()
+            title = WINDOW_TITLE
         }
         val wm = displayContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val added = runCatching { wm.addView(view, lp) }
@@ -93,8 +100,25 @@ class OverlayToast(private val context: Context) {
             return@post
         }
         current = view
+        Log.i(TAG, "shown on display ${display?.displayId}")
         view.animate().alpha(1f).setDuration(FADE_MS).start()
         main.postDelayed(dismiss, if (action != null) SHOW_ACTION_MS else SHOW_MS)
+    }
+
+    /**
+     * The display to draw on ([ScreenModePlan.visiblePanel]), falling back to the top one if the bottom one is gone.
+     * Our black cover and the helper's black layer sit on the blanked screen only, so they never hide the message.
+     */
+    private fun visibleDisplay() = when (
+        ScreenModePlan.visiblePanel(
+            blank = ScreenModeController.blankState(Prefs.of(context)),
+            vendorMode = runCatching {
+                Settings.System.getInt(context.contentResolver, SystemSettings.Keys.DISPLAY_MODE, 0)
+            }.getOrDefault(0),
+        )
+    ) {
+        ScreenModePlan.Panel.BOTTOM -> topology.bottomDisplay ?: topology.topDisplay
+        ScreenModePlan.Panel.TOP -> topology.topDisplay
     }
 
     private fun hide(animate: Boolean = true) {
@@ -112,6 +136,8 @@ class OverlayToast(private val context: Context) {
 
     private companion object {
         const val TAG = "OverlayToast"
+        /** Window title, so `dumpsys window` shows which display a message is on. */
+        const val WINDOW_TITLE = "CommandPanelToast"
         const val SHOW_MS = 2_500L
         /** Long enough to reach for the screen and tap the action. */
         const val SHOW_ACTION_MS = 5_000L

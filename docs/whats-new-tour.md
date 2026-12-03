@@ -23,6 +23,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Diagnostics, Privileged layer card (after Run check)
   - Spot: PRIVILEGED
   - Callout: The Hidden-API check now shows as info on the Thor's Android version. Command Panel doesn't need it, so there's nothing to fix.
+- **Panel messages in Only bottom screen** (#145)
+  - Where: panel: messages from tiles (ClusterTune, Swap Screens and others)
+  - Spot: none
+  - Callout: In Only bottom screen mode, the panel's messages now show on the bottom screen, where you can see them.
 
 ## v0.16.3
 

@@ -18,11 +18,14 @@
 #   - a second press (panel closed) swaps them back;
 #   - unless --no-modes: in "Only top screen" (bottom blanked) a press logs `press: refused=bottom_blanked`, in "Only
 #     bottom screen" `press: refused=single_screen`, and neither moves an app; dual is put back after each;
+#   - unless --no-modes: the refusal's message (#145) is drawn on the screen that can be seen: its window
+#     (CommandPanelToast in `dumpsys window windows`) and the `OverlayToast: shown on display N` log line are on
+#     display 0 in "Only top screen" and on the bottom display in "Only bottom screen";
 #   - no FATAL / crash-buffer lines since the start for the debug app, the test apps or system_server.
 # It sends no key events and no touches, so the release Command Panel can't catch a stray press.
 # SKIPs (not FAILs) when the debug build isn't installed or doesn't own the panel, the device isn't a Thor with both
 # screens on in dual mode, or the press says there's no root.
-# What it can't check: the refusal messages' wording and look on the top screen, the grayed-out tile and button, the
+# What it can't check: the refusal messages' wording and look, the grayed-out tile and button, the
 # Screen mode button itself (it's the same press path), how the swap feels, lid close/open, and games surviving it.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -102,6 +105,25 @@ panel_windows() {
     END { flush(); print n + 0 }'
 }
 
+# Display ids of our message windows (title CommandPanelToast) that have a surface, one per line.
+toast_displays() {
+  sh_dev dumpsys window windows | awk '
+    function flush() { if (toast && surf && disp != "") print disp }
+    /^  Window #/ { flush(); toast = surf = 0; disp = ""; if (index($0, "CommandPanelToast")) toast = 1; next }
+    /mDisplayId=/ { for (i = 1; i <= NF; i++) if ($i ~ /^mDisplayId=/) { disp = $i; sub(/^mDisplayId=/, "", disp) } }
+    /mHasSurface=true/ { surf = 1 }
+    END { flush() }'
+}
+toast_log_since() { adb logcat -d -v brief -T "$1" -s OverlayToast:I 2>/dev/null | tr -d '\r'; }
+
+# Checks the message after the last press went to display $1 ($2 names the mode), by window and by log line.
+TOAST_T=""
+toast_on() {
+  local disp="$1" what="$2"
+  check "$what: the message window is on display $disp" wait_for 8 '[ "$(toast_displays | head -1)" = "$disp" ]'
+  check "$what: OverlayToast logged display $disp" wait_for 8 'toast_log_since "$TOAST_T" | grep -q "shown on display $disp\$"'
+}
+
 shot() {
   adb exec-out screencap -d "$TOP_PHYSICAL" -p > "$OUT_DIR/$1-top.png" 2>/dev/null
   adb exec-out screencap -d "$BOTTOM_PHYSICAL" -p > "$OUT_DIR/$1-bottom.png" 2>/dev/null
@@ -113,7 +135,7 @@ shot() {
 # Sets PRESS (the press lines and the engine's result line).
 PRESS=""
 press_tile() {
-  local t; t="$(device_now)"; PRESS=""
+  local t; t="$(device_now)"; PRESS=""; TOAST_T="$t"
   broadcast DEBUG_SWAP_SCREENS_TILE
   if ! wait_for 30 'swap_log_since "$t" | grep -qE "press: (refused=|toast=)"'; then
     fail "no ScreenSwap press line within 15 s of the broadcast"
@@ -230,7 +252,11 @@ if $modes; then
   step "Only top screen (bottom blanked): refused"
   select_mode 1
   if wait_for 10 '[ "$(blank_state)" = 1 ]'; then
-    press_tile && check "press: refused=bottom_blanked" pressed "press: refused=bottom_blanked"
+    if press_tile; then
+      check "press: refused=bottom_blanked" pressed "press: refused=bottom_blanked"
+      toast_on 0 "only top screen"
+      shot "3-only-top-message"
+    fi
     sleep 1
     placed "bottom blanked" 0 "$BOTTOM"
   else
@@ -242,7 +268,11 @@ if $modes; then
   step "Only bottom screen: refused"
   select_mode 2
   if wait_for 10 '[ "$(blank_state)" = 2 ]'; then
-    press_tile && check "press: refused=single_screen" pressed "press: refused=single_screen"
+    if press_tile; then
+      check "press: refused=single_screen" pressed "press: refused=single_screen"
+      toast_on "$BOTTOM" "only bottom screen"
+      shot "4-only-bottom-message"
+    fi
     sleep 1
     placed "single screen" 0 "$BOTTOM"
   else
