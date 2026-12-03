@@ -6,9 +6,11 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+## v0.16.3
+
 - **Crash reports**
   - Where: General, Crash reports card (last card)
-  - Spot: new: CRASH_REPORTS
+  - Spot: CRASH_REPORTS
   - Callout: If Command Panel crashes, its report is kept here. Copy it and paste it into a bug report so we can fix it.
 
 ## v0.16.2

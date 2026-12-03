@@ -103,6 +103,8 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     RAIL_GROUP(false),
     RAIL_GENERAL(false), RAIL_NAV_BAR(false), RAIL_TILES(false), RAIL_APPEARANCE(false), RAIL_THEMES(false), RAIL_STUDIO(false), RAIL_REPLAY(false), RAIL_KEYBOARD(false), RAIL_CLUSTERTUNE(false), RAIL_SYSTEM_SHADE(false), RAIL_DIAGNOSTICS(false), RAIL_EXPERIMENTAL(false),
     REPLACE_STOCK, OVERLAY_EXTRAS, SHOW_NEW_DOTS, BACKUP, UPDATES, PREVIEW,
+    /** General's last card, Crash reports. */
+    CRASH_REPORTS,
     /** The Replay Studio card that leads Replay, with the "Play on the recorded screen" card under it. */
     REPLAY_STUDIO, REPLAY, SAVE_CLIP,
     THORKBM,
@@ -255,9 +257,9 @@ internal val TOUR_STEPS: List<TourStep> = run {
 
 /**
  * The version the newest what's-new tour belongs to, pinned at "ship it" to the release that brought those changes.
- * The next release's tour goes under its own key. Pinned to the shipped v0.16.2.
+ * The next release's tour goes under its own key. Pinned to the shipped v0.16.3.
  */
-internal const val WHATS_NEW_TOUR_VERSION = "0.16.2"
+internal const val WHATS_NEW_TOUR_VERSION = "0.16.3"
 
 /** The opening step of a what's-new tour: "What's new in <version>", with no section or spotlight. */
 private fun whatsNewIntro(version: String) =
@@ -274,6 +276,11 @@ private val whatsNewDone = TourStep(null, null, R.string.tour_whats_new_done_tit
 internal val WHATS_NEW_TOURS: Map<String, List<TourStep>> = mapOf(
     WHATS_NEW_TOUR_VERSION to listOf(
         whatsNewIntro(WHATS_NEW_TOUR_VERSION),
+        TourStep(SettingsCategory.GENERAL, TourSpot.CRASH_REPORTS, R.string.settings_crash_title, R.string.tour_new_crash_reports_body),
+        whatsNewDone,
+    ),
+    "0.16.2" to listOf(
+        whatsNewIntro("0.16.2"),
         // In-game FPS on by default (#4) with its accuracy fixes (#134 to #136), now a General switch (#137).
         TourStep(SettingsCategory.GENERAL, TourSpot.OVERLAY_EXTRAS, R.string.settings_task_fps, R.string.tour_new_ingame_fps_body),
         whatsNewDone,

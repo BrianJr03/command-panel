@@ -50,7 +50,7 @@ internal fun CrashReportCard() {
         context, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
     )
 
-    Card {
+    Card(Modifier.tourTarget(TourSpot.CRASH_REPORTS)) {
         CardTitle(stringResource(R.string.settings_crash_title))
         CardDesc(stringResource(R.string.settings_crash_desc))
         Spacer(Modifier.height(10.dp))

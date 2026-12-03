@@ -56,6 +56,16 @@ class WhatsNewTourTest {
     @Test
     fun `the pinned tour covers its notes`() {
         val steps = whatsNewTourFor(WHATS_NEW_TOUR_VERSION)!!
+        // Intro, the Crash reports card at the bottom of General, done.
+        assertEquals(3, steps.size)
+        val crash = steps.single { it.titleRes == R.string.settings_crash_title }
+        assertEquals(SettingsCategory.GENERAL, crash.section)
+        assertEquals(TourSpot.CRASH_REPORTS, crash.spot)
+    }
+
+    @Test
+    fun `the 0_16_2 tour still covers its notes`() {
+        val steps = whatsNewTourFor("0.16.2")!!
         // Intro, the In-game FPS switch in General, done.
         assertEquals(3, steps.size)
         val fps = steps.single { it.titleRes == R.string.settings_task_fps }
