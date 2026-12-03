@@ -116,6 +116,8 @@ data class SettingsState(
     val quickLaunchShowApp: Boolean = true,
     /** The panel's nav bar shows icons only (#108). */
     val navHideLabels: Boolean = false,
+    /** The panel's Screen mode tab shows a Swap screens button (#143). */
+    val navSwapScreensButton: Boolean = false,
     val quickLaunchComponent: ComponentName? = null,
     /** Nav bar button keys in display order. */
     val navOrder: List<String> = jr.brian.commandpannel.system.NavBarButton.entries.map { it.key },
@@ -292,6 +294,7 @@ class SettingsViewModel @Inject constructor(
         quickLaunchAfter = QuickLaunch.savedAfter(getApplication()),
         quickLaunchShowApp = prefs.getBoolean("quick_launch_show_app", true),
         navHideLabels = prefs.getBoolean("nav_bar_hide_labels", false),
+        navSwapScreensButton = prefs.getBoolean(jr.brian.commandpannel.system.SwapScreensPrefs.NAV_BUTTON, false),
         quickLaunchComponent = QuickLaunch.savedComponent(getApplication()),
         navOrder = jr.brian.commandpannel.system.NavBarButton.ordered(prefs.getString("nav_bar_order", null)).map { it.key },
         overlayLayout = jr.brian.commandpannel.system.OverlayLayout.decode(prefs.getString("overlay_layout", null)),
@@ -1125,6 +1128,11 @@ class SettingsViewModel @Inject constructor(
     fun setNavHideLabels(enable: Boolean) {
         prefs.edit().putBoolean("nav_bar_hide_labels", enable).apply()
         _state.value = _state.value.copy(navHideLabels = enable)
+    }
+
+    fun setNavSwapScreensButton(enable: Boolean) {
+        prefs.edit().putBoolean(jr.brian.commandpannel.system.SwapScreensPrefs.NAV_BUTTON, enable).apply()
+        _state.value = _state.value.copy(navSwapScreensButton = enable)
     }
 
     fun setQuickLaunchShowApp(enable: Boolean) {

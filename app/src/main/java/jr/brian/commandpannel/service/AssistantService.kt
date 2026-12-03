@@ -231,6 +231,8 @@ class AssistantService : Service() {
             ACTION_DEBUG_SWAP_SCREENS -> if (BuildConfig.DEBUG) scope.launch(Dispatchers.IO) {
                 jr.brian.commandpannel.system.ScreenSwap(applicationContext, privileged).swap()
             }
+            // The Swap screens tile's press (#143): guards, panel hide, swap and message, logged as `ScreenSwap: press:`.
+            ACTION_DEBUG_SWAP_SCREENS_TILE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.SWAP_SCREENS.key)
             // Seeds (or removes) a look with a background image, or presses the Background image tile, for scripts (#57, #58).
             ACTION_DEBUG_BACKGROUND -> if (BuildConfig.DEBUG) {
                 if (intent.getBooleanExtra(jr.brian.commandpannel.system.BackgroundImageDebug.EXTRA_PRESS_TILE, false)) {
@@ -281,6 +283,9 @@ class AssistantService : Service() {
         )
         repository.onHideOverlay = { overlay.hide() }
         repository.onToast = { toast.show(it) }
+        // Swap Screens (#143): a Quick Launch watch follows the display its app was on, which the swap is about to
+        // change, so it ends here. (A press from the panel has already ended it: the open panel stops the watch.)
+        repository.onScreensSwapping = { quickLaunchReturn.cancel() }
         coexistence = StockCoexistence(applicationContext, privileged, scope)
         tapWaker = ExternalDisplayTapWaker(applicationContext, privileged, scope)
         replay = jr.brian.commandpannel.system.ReplayBufferController(applicationContext, privileged)
@@ -784,6 +789,7 @@ class AssistantService : Service() {
             addAction(ACTION_SHOW_CLUSTERTUNE)
             addAction(ACTION_DEBUG_CLUSTERTUNE_CYCLE)
             addAction(ACTION_DEBUG_SWAP_SCREENS)
+            addAction(ACTION_DEBUG_SWAP_SCREENS_TILE)
         }
     }
 
@@ -881,6 +887,12 @@ class AssistantService : Service() {
          * each screen (see [jr.brian.commandpannel.system.ScreenSwap.logLine]).
          */
         const val ACTION_DEBUG_SWAP_SCREENS = "jr.brian.commandpannel.action.DEBUG_SWAP_SCREENS"
+        /**
+         * Debug builds only: press the Swap screens tile (#143), reading the excluded apps. Logs, tag `ScreenSwap`,
+         * `press: refused=<reason>` (the panel stays as it was), or `press: guard=ok`, then the engine's `result=` line,
+         * then `press: toast=<none|nothing|excluded|failed|no_root|no_bottom_screen>`.
+         */
+        const val ACTION_DEBUG_SWAP_SCREENS_TILE = "jr.brian.commandpannel.action.DEBUG_SWAP_SCREENS_TILE"
         /** From Replay Studio's player: it's in front (sent again every minute as a check-in); pauses the buffer. */
         const val ACTION_REPLAY_PLAYER_OPEN = "jr.brian.commandpannel.action.REPLAY_PLAYER_OPEN"
         /** From Replay Studio's player: it left the front; the buffer re-arms if the user has it on. */

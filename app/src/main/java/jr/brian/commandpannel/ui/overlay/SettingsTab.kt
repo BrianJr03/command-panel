@@ -105,7 +105,8 @@ internal fun FrameRatePanel(state: OverlayUiState, actions: OverlayActions, modi
     }
 }
 
-private const val UNAVAILABLE_ALPHA = 0.38f
+/** An unavailable tile (or the Screen mode tab's Swap screens button) is drawn at this alpha. */
+internal const val UNAVAILABLE_ALPHA = 0.38f
 
 @Composable
 internal fun QuickTilesPanel(state: OverlayUiState, onTile: (String) -> Unit, modifier: Modifier) {

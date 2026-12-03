@@ -69,6 +69,14 @@ class SettingsRepository(
 
     /** Set by the service so screenshot/launch actions can dismiss the overlay first. */
     var onHideOverlay: () -> Unit = {}
+
+    /**
+     * Set by the service: runs on the main thread right before a Swap Screens press moves the apps (#143), so what
+     * follows a screen's app lets go first (Quick Launch's "reopen when the app closes" watch).
+     */
+    var onScreensSwapping: () -> Unit = {}
+    private val screenSwap = ScreenSwap(context, privileged)
+    private val topology = DisplayTopology(context)
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val telemetry = TelemetryMonitor(
         context, privileged,
@@ -335,6 +343,7 @@ class SettingsRepository(
         val themeMode = settings.getInt(Keys.THEME_MODE, 4)
         val activeLook = CustomLookStore.resolve(prefs)
         val background = BackgroundSetting.read(prefs)
+        val swapAvailable = !SwapScreensGuard.grayedOut(privileged.isRootAvailable, mode, settings.getInt(Keys.DISPLAY_MODE, 0))
         _uiState.update {
             it.copy(
                 accentOverride = readAccentOverride(),
@@ -365,7 +374,9 @@ class SettingsRepository(
                 bottomBrightness = (privileged.getDisplayBrightness(4) ?: it.bottomBrightness).coerceIn(0f, 1f),
                 topVolume = topVolumeFor(it.topVolume),
                 dualVolume = prefs.getFloat(PREF_DUAL_VOLUME, topVolumeFor(it.topVolume)).coerceIn(0f, 1f),
-                tiles = buildTiles(mode, focus, background),
+                tiles = buildTiles(mode, focus, background, swapAvailable),
+                swapScreensButton = prefs.getBoolean(SwapScreensPrefs.NAV_BUTTON, false),
+                swapScreensAvailable = swapAvailable,
                 layout = OverlayLayout.decode(prefs.getString("overlay_layout", null)),
                 look = activeLook.first,
                 customLook = activeLook.second,
@@ -433,7 +444,7 @@ class SettingsRepository(
     private fun enabledTileKeys(): List<String> =
         QuickSettingTileId.enabledKeys(prefs.getString("qs_enabled_tiles", null), prefs.getString("qs_tile_order", null))
 
-    private fun buildTiles(mode: Int, focus: Int, background: PanelBackground?): List<QuickTile> {
+    private fun buildTiles(mode: Int, focus: Int, background: PanelBackground?, swapAvailable: Boolean): List<QuickTile> {
         val perf = settings.getInt(Keys.PERFORMANCE_MODE, 0)
         val fan = settings.getInt(Keys.FAN_MODE, 1)
         val style = settings.getInt(Keys.CONTROLLER_STYLE, 1)
@@ -479,6 +490,11 @@ class SettingsRepository(
                     }
                     title to ClusterTuneTile.active(clusterTuneUi)
                 }
+                QuickSettingTileId.SWAP_SCREENS -> str(R.string.tile_swap_screens) to false
+            }
+            if (id == QuickSettingTileId.SWAP_SCREENS) {
+                // Grayed out without root or outside dual, but still pressable so a tap can say why.
+                return@mapNotNull QuickTile(key, id.icon, title, active, unavailable = !swapAvailable, pressWhenUnavailable = true)
             }
             if (id == QuickSettingTileId.CLUSTER_TUNE) {
                 // Grayed out until ClusterTune is ready, but still pressable so a tap can say why.
@@ -697,6 +713,7 @@ class SettingsRepository(
             "charge_limit_80" -> toggleIntKey("percent_80_charge_limit", 0)
             "gamepad_mouse_mode" -> toggleIntKey("global_gamepad_to_mouse_mode", 0)
             "clear_all_tasks" -> clearAllTasks()
+            "swap_screens" -> swapScreens()
             // Only while a background (image or gradient) is set (the tile is grayed out otherwise).
             "background_image" -> if (BackgroundImageTile.available(BackgroundSetting.read(prefs))) {
                 prefs.edit().putBoolean(BackgroundImageTile.PREF, !prefs.getBoolean(BackgroundImageTile.PREF, true)).apply()
@@ -918,6 +935,49 @@ class SettingsRepository(
         }
     }
 
+    /**
+     * Swap Screens (#143), the one entry point for the tile and the Screen mode tab's button. A press the guards turn
+     * down ([SwapScreensGuard.refusal]) only says why, with the panel left open. Otherwise the panel closes (and stays
+     * closed), and once it's gone the apps swap on IO, leaving the excluded apps ([SwapScreensPrefs.EXCLUDED]) where
+     * they are; a swap that moved nothing says why. Each press logs `press:` lines, tag `ScreenSwap`, for scripts.
+     */
+    private fun swapScreens() {
+        val bottom = topology.bottomDisplay
+        val refusal = SwapScreensGuard.refusal(
+            rootAvailable = privileged.isRootAvailable,
+            blankState = ScreenModeController.blankState(prefs),
+            vendorMode = settings.getInt(Keys.DISPLAY_MODE, 0),
+            bottomPresent = bottom != null,
+            bottomOn = bottom?.state == android.view.Display.STATE_ON,
+        )
+        if (refusal != null) {
+            android.util.Log.i(SWAP_TAG, "press: refused=${refusal.logName}")
+            onToast(str(refusal.messageRes))
+            return
+        }
+        android.util.Log.i(SWAP_TAG, "press: guard=ok")
+        onHideOverlay()
+        onScreensSwapping()
+        val excluded = prefs.getStringSet(SwapScreensPrefs.EXCLUDED, emptySet()).orEmpty().toSet()
+        writeScope().launch(Dispatchers.IO) {
+            delay(SWAP_HIDE_DELAY_MS) // let the panel's exit animation finish before the apps move
+            val message = SwapScreensGuard.messageFor(screenSwap.swap(excluded))
+            android.util.Log.i(SWAP_TAG, "press: toast=${message?.logName ?: "none"}")
+            val text = when (message) {
+                null -> return@launch
+                is SwapScreensGuard.Message.Text -> str(message.res)
+                is SwapScreensGuard.Message.AboutApp -> context.getString(message.res, appLabel(message.packageName))
+            }
+            onToast(text)
+        }
+    }
+
+    /** [packageName]'s label, or the package name when it can't be read. */
+    private fun appLabel(packageName: String): String = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+    }.getOrDefault(packageName)
+
     override fun markPanelHintSeen(hint: PanelHints.Hint) {
         if (prefs.getBoolean(hint.key, false)) return
         prefs.edit().putBoolean(hint.key, true).apply()
@@ -1062,6 +1122,10 @@ class SettingsRepository(
         const val FAN_FALLBACK_DELAY_MS = 1500L
         /** How long a play/pause press holds the icon while the player starts or stops (#88). */
         const val MUSIC_HOLD_MS = 3000L
+        /** Swap Screens (#143): the panel's exit animation runs this long before the apps move (as Clear All Tasks). */
+        const val SWAP_HIDE_DELAY_MS = 300L
+        /** [ScreenSwap]'s own tag, so a script reads the press and the result from one log. */
+        const val SWAP_TAG = "ScreenSwap"
         const val PREF_BATTERY_ESTIMATE = "battery_estimate"
         /** The Dual Screen volume slider's last spot, 0..1. */
         const val PREF_DUAL_VOLUME = "dual_volume"

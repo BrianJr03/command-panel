@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SwapVert
+import jr.brian.commandpannel.ui.components.TileIcon
 import androidx.compose.ui.unit.dp
 import jr.brian.commandpannel.system.OverlayCardGroup
 import jr.brian.commandpannel.system.OverlayCardId
@@ -34,7 +38,9 @@ fun ModeTab(
 ) {
     OverlayGrid(OverlayCardGroup.MODE_TAB, state.layout.modeCells, arrange, modifier) { card, m ->
         when (card) {
-            OverlayCardId.MODE_BUTTONS -> ScreenModePanel(state, onRequestMode, m)
+            OverlayCardId.MODE_BUTTONS -> ScreenModePanel(state, onRequestMode, m) {
+                actions.onTileClick(jr.brian.commandpannel.system.QuickSettingTileId.SWAP_SCREENS.key)
+            }
             OverlayCardId.BRIGHTNESS -> BrightnessCard(state, actions, m)
             OverlayCardId.VOLUME -> VolumeCard(state, actions, m)
             else -> Unit
@@ -43,7 +49,13 @@ fun ModeTab(
 }
 
 @Composable
-internal fun ScreenModePanel(state: OverlayUiState, onRequestMode: (Int) -> Unit, modifier: Modifier) {
+internal fun ScreenModePanel(
+    state: OverlayUiState,
+    onRequestMode: (Int) -> Unit,
+    modifier: Modifier,
+    /** The Swap screens button (#143), shown when its Nav Bar switch is on; never an "active" mode. */
+    onSwapScreens: () -> Unit = {},
+) {
     TccCard(modifier) {
         Row(
             modifier = Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 8.dp),
@@ -53,6 +65,16 @@ internal fun ScreenModePanel(state: OverlayUiState, onRequestMode: (Int) -> Unit
             ModeButton("ic_dual_screen_display", stringResource(R.string.mode_dual_screen_display), state.displayMode == 0) { onRequestMode(0) }
             ModeButton("ic_just_screen_above", stringResource(R.string.mode_only_top_screen), state.displayMode == 1) { onRequestMode(1) }
             ModeButton("ic_just_screen_below", stringResource(R.string.mode_only_bottom_screen), state.displayMode == 2) { onRequestMode(2) }
+            if (state.swapScreensButton) {
+                // Grayed out without root or outside dual, still pressable so the press can say why (like its tile).
+                TccIconButton(
+                    icon = TileIcon.Vector(Icons.Filled.SwapVert),
+                    label = stringResource(R.string.mode_swap_screens),
+                    circleSize = 48.dp,
+                    modifier = if (state.swapScreensAvailable) Modifier else Modifier.alpha(UNAVAILABLE_ALPHA),
+                    onClick = onSwapScreens,
+                )
+            }
         }
     }
 }

@@ -1912,6 +1912,11 @@ private fun NavBarSettings(state: SettingsState, vm: SettingsViewModel, scroll: 
         stringResource(R.string.settings_nav_hide_labels_desc),
         state.navHideLabels, vm::setNavHideLabels,
     )
+    SwitchCard(
+        stringResource(R.string.settings_nav_swap_screens_button),
+        stringResource(R.string.settings_nav_swap_screens_button_desc),
+        state.navSwapScreensButton, vm::setNavSwapScreensButton,
+    )
     AppDockCard(dock, vm.appDock, dockFocus, scroll, viewport)
     SectionHeader(stringResource(R.string.settings_quick_launch), Modifier.tourTarget(TourSpot.QUICK_LAUNCH))
     QuickLaunchCard(state, vm, dock)

@@ -65,6 +65,10 @@ data class OverlayUiState(
     val dockEnabled: Boolean = false,
     /** Nav bar buttons show icons only (#108, `nav_bar_hide_labels`). */
     val navHideLabels: Boolean = false,
+    /** The Screen mode tab shows a Swap screens button (#143, `nav_swap_screens_button`). */
+    val swapScreensButton: Boolean = false,
+    /** Swap Screens can run (root, dual); otherwise its tile and button are grayed out but still say why on a press. */
+    val swapScreensAvailable: Boolean = true,
     /** Dock apps show icons only (#108, `app_dock_hide_labels`). */
     val dockHideLabels: Boolean = false,
     /**

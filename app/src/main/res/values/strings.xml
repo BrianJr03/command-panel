@@ -129,10 +129,21 @@
     <string name="overlay_dock_open">Open %1$s</string>
     <string name="msg_dock_app_missing">Couldn\'t open that app. It may have been uninstalled. Pick it again in Panel, Nav Bar.</string>
 
+    <!-- Overlay: Swap Screens tile and Screen mode button (#143) -->
+    <string name="msg_swap_screens_no_root">Swap screens needs root access. Run the checks in Diagnostics.</string>
+    <string name="msg_swap_screens_no_bottom">Swap screens needs both screens.</string>
+    <string name="msg_swap_screens_bottom_blanked">The bottom screen is off. Switch to Dual-screen display to swap screens.</string>
+    <string name="msg_swap_screens_single_screen">Swap screens works only in Dual-screen display.</string>
+    <string name="msg_swap_screens_bottom_off">The bottom screen is off. Open the lid to swap screens.</string>
+    <string name="msg_swap_screens_nothing">No apps to swap.</string>
+    <string name="msg_swap_screens_excluded">%1$s stays on its screen, so nothing moved.</string>
+    <string name="msg_swap_screens_failed">Couldn\'t swap the screens. Try again, or run the checks in Diagnostics.</string>
+
     <!-- Overlay: Mode tab -->
     <string name="mode_dual_screen_display">Dual-screen\ndisplay</string>
     <string name="mode_only_top_screen">Only top\nscreen</string>
     <string name="mode_only_bottom_screen">Only bottom\nscreen</string>
+    <string name="mode_swap_screens">Swap\nscreens</string>
     <string name="slider_dual_screen">Dual\nScreen</string>
     <string name="slider_top_screen">Top\nScreen</string>
     <string name="slider_bottom_screen">Bottom\nScreen</string>
@@ -205,6 +216,7 @@
     <string name="tile_name_replay_buffer">Replay Buffer</string>
     <string name="tile_name_replay_studio">Replay Studio</string>
     <string name="tile_name_background_image">Background</string>
+    <string name="tile_name_swap_screens">Swap Screens</string>
     <string name="tile_category_stock">Stock</string>
     <string name="tile_category_android">Android System</string>
     <string name="tile_category_tools">Tools</string>
@@ -223,6 +235,7 @@
     <string name="tile_replay_buffer">Replay\nBuffer</string>
     <string name="tile_replay_studio">Replay\nStudio</string>
     <string name="tile_background_image">Background</string>
+    <string name="tile_swap_screens">Swap\nScreens</string>
     <string name="tile_trigger_digital">Trigger:\nDigital</string>
     <string name="tile_trigger_analog">Trigger:\nAnalog</string>
     <string name="tile_trigger_both">Trigger:\nBoth</string>
@@ -641,6 +654,8 @@
     <string name="settings_nav_note_app">Opens this companion</string>
     <string name="settings_nav_hide_labels">Hide button names</string>
     <string name="settings_nav_hide_labels_desc">Show only the icons on the panel\'s nav bar.</string>
+    <string name="settings_nav_swap_screens_button">Swap screens button</string>
+    <string name="settings_nav_swap_screens_button_desc">Add a Swap screens button next to the screen modes on the panel\'s Screen mode tab. It moves each screen\'s app to the other screen. Needs root.</string>
     <string name="settings_show_app_on_launch">Show app on the Launch button</string>
     <string name="settings_show_app_on_launch_desc">Use the chosen app\'s icon and name on the nav bar instead of the Launch glyph and label.</string>
     <!-- App dock (#104) -->

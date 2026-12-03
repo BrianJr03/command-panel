@@ -72,6 +72,9 @@ class PrivilegedAccess @Inject constructor() {
 
     val isHelperConnected: Boolean get() = RootHelper.isConnected
 
+    /** Whether root work can run now: the helper is connected, or the vendor root shell is there. */
+    val isRootAvailable: Boolean get() = RootHelper.isConnected || VendorRootShell.isAvailable()
+
     /** The helper's connection state, to act when it (re)connects. */
     val helperState: kotlinx.coroutines.flow.StateFlow<RootHelper.State> get() = RootHelper.state
 

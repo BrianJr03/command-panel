@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Visibility
@@ -69,7 +70,12 @@ enum class QuickSettingTileId(
     /** Shows or hides the look's background image ([BackgroundImageTile], #58); grayed out when the look has none. */
     BACKGROUND_IMAGE("background_image", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.Wallpaper), TileInteraction.TOGGLE),
     /** Cycles ClusterTune profiles (#96); the panel shows the live profile's icon and name ([ClusterTuneTile]). */
-    CLUSTER_TUNE("cluster_tune", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.Tune), TileInteraction.TOGGLE);
+    CLUSTER_TUNE("cluster_tune", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.Tune), TileInteraction.TOGGLE),
+    /**
+     * Moves each screen's app to the other screen (#143, engine #141); the panel closes first. Grayed out without root
+     * or outside dual, still pressable to say why. A saved order gets it at the end.
+     */
+    SWAP_SCREENS("swap_screens", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.SwapVert), TileInteraction.ACTION);
 
     /** Display name for the companion app's enable/disable list. */
     @get:StringRes
@@ -101,6 +107,7 @@ enum class QuickSettingTileId(
         KEYBOARD -> R.string.virtual_keyboard_text
         BACKGROUND_IMAGE -> R.string.tile_name_background_image
         CLUSTER_TUNE -> R.string.tile_clustertune_name
+        SWAP_SCREENS -> R.string.tile_name_swap_screens
     }
 
     companion object {

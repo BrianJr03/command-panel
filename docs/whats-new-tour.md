@@ -6,6 +6,15 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **Swap screens tile** (#143)
+  - Where: Panel > Tiles, tile picker (Tools: Swap Screens), then panel: the Swap Screens tile
+  - Spot: TILE_PICKER
+  - Callout: Add the Swap Screens tile and tap it on the panel to move the top screen's app to the bottom screen and the bottom one's to the top. Needs root.
+- **Swap screens button** (#143)
+  - Where: Panel > Nav Bar, Swap screens button switch (under Hide button names), then panel: Screen mode tab
+  - Spot: new: SWAP_SCREENS_BUTTON
+  - Callout: Turn on Swap screens button to get a Swap screens button next to the screen modes on the panel's Screen mode tab.
+
 - **Hidden-API check no longer fails** (#138)
   - Where: Diagnostics, Privileged layer card (after Run check)
   - Spot: PRIVILEGED
