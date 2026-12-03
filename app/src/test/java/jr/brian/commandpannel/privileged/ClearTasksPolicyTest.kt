@@ -181,6 +181,25 @@ class ClearTasksPolicyTest {
     }
 
     @Test
+    fun `a two-screen home parsed from the brief resolve output keeps both of its tasks`() {
+        // Jarngreipr on the Thor (#142): stage and deck are standard tasks of the home app, uid 10215. With Settings
+        // and a game covering both screens, only the home package lookup keeps the stage and the deck.
+        val settings = task(1930, "com.android.settings", uid = 1000, visible = true)
+        val game = task(355, "com.retroarch", display = 4, uid = 10207, visible = true)
+        val deck = task(1920, "jr.brian.home", display = 4, uid = 10215)
+        val stage = task(1904, "jr.brian.home", display = 0, uid = 10215)
+        val home = ClearTasksPolicy.parseHomeResolve(
+            "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\njr.brian.home/.HomeRouterActivity"
+        )
+        val result = plan(
+            recents = listOf(settings, game, deck, stage, task(351, "org.mozilla.firefox")),
+            onScreen = listOf(settings, game),
+            home = home
+        )
+        assertEquals(listOf(351), result.remove)
+    }
+
+    @Test
     fun `chooser packages are ignored as home packages`() {
         assertEquals(setOf("jr.brian.home"), ClearTasksPolicy.filterHomePackages(listOf("jr.brian.home", "android", null, "")))
     }

@@ -898,10 +898,11 @@ class SettingsRepository(
             val policy = jr.brian.commandpannel.privileged.ClearTasksPolicy
             val recents = policy.parseRecentsDump(privileged.run("dumpsys", "activity", "recents").orEmpty()) ?: return@launch
             val onScreen = policy.parseActivitiesDump(privileged.run("dumpsys", "activity", "activities").orEmpty()).orEmpty()
-            val home = policy.filterHomePackages(
-                Regex("""([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)/""")
-                    .findAll(privileged.run("cmd", "package", "resolve-activity", "-c", "android.intent.category.HOME").orEmpty())
-                    .map { it.groupValues[1] }.toList()
+            val home = policy.parseHomeResolve(
+                privileged.run(
+                    "cmd", "package", "resolve-activity", "--brief",
+                    "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME",
+                ).orEmpty()
             )
             val plan = policy.selectTasksToClear(
                 recents = recents,
