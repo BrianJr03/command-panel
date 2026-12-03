@@ -382,6 +382,7 @@
     <string name="settings_clustertune_status_pending">Waiting for access. Allow Command Panel in ClusterTune.</string>
     <string name="settings_clustertune_status_denied">ClusterTune turned down access. Allow Command Panel in ClusterTune, then check again.</string>
     <string name="settings_clustertune_status_no_method">ClusterTune needs PServer or root to change limits</string>
+    <string name="settings_clustertune_restart_note">Updated or reinstalled ClusterTune and it says \"App automation needs attention\"? Restart your Thor. An older ClusterTune can keep running in the background after an update, and a restart clears it.</string>
     <string name="settings_clustertune_status_host">ClusterTune isn\'t responding. Trying again…</string>
     <string name="settings_clustertune_status_no_cpu">ClusterTune can\'t find this device\'s CPU settings</string>
     <string name="settings_clustertune_status_unavailable">ClusterTune isn\'t available right now</string>

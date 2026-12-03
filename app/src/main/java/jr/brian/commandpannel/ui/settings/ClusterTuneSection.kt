@@ -110,6 +110,11 @@ internal fun ClusterTuneSection(state: SettingsState, vm: SettingsViewModel) {
         ClusterTuneSetupStatus.shown(enabled, ui.status, ui.installed, ui.needsUpdate)?.let { status ->
             Spacer(Modifier.height(6.dp))
             ClusterTuneStatusLine(status, vm.clusterTune)
+            // A ClusterTune helper left running by an older version blocks the new one until a restart (#140).
+            if (status == ClusterTuneSectionStatus.HostUnavailable || status == ClusterTuneSectionStatus.NotAnswering) {
+                Spacer(Modifier.height(6.dp))
+                InfoLine(stringResource(R.string.settings_clustertune_restart_note), tone = p.textTertiary)
+            }
         }
         ui.message?.let { Spacer(Modifier.height(6.dp)); InfoLine(it) }
     }
