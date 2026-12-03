@@ -165,6 +165,22 @@ class RootHelperService(
         Log.w(tag, "removeTask($taskId) failed", it); false
     }
 
+    override fun swapDisplayTasks(topTaskId: Int, topDisplayId: Int, bottomTaskId: Int, bottomDisplayId: Int): Boolean {
+        // The bottom screen's app goes first, so the top screen's (usually the game) ends up focused.
+        val movedUp = bottomTaskId <= 0 || moveRootTaskToDisplay(bottomTaskId, topDisplayId)
+        val movedDown = topTaskId <= 0 || moveRootTaskToDisplay(topTaskId, bottomDisplayId)
+        return movedUp && movedDown
+    }
+
+    private fun moveRootTaskToDisplay(taskId: Int, displayId: Int): Boolean = runCatching {
+        val service = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
+        service.javaClass.getMethod("moveRootTaskToDisplay", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+            .invoke(service, taskId, displayId)
+        true
+    }.getOrElse {
+        Log.w(tag, "moveRootTaskToDisplay($taskId, $displayId) failed", it); false
+    }
+
     override fun startDisplayMirror(surface: Surface, layerStack: Int, srcW: Int, srcH: Int, dstW: Int, dstH: Int): Boolean =
         DisplayMirror.start(surface, layerStack, srcW, srcH, dstW, dstH)
 

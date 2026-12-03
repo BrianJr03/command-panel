@@ -31,6 +31,13 @@ class HelperProtocolTest {
     }
 
     @Test
+    fun protocolCoversSwapDisplayTasks() {
+        // swapDisplayTasks arrived in v13; an older helper is shut down on connect and the swap falls back to the shell.
+        assertTrue(HelperProtocol.VERSION >= 13)
+        assertTrue(jr.brian.commandpannel.privileged.helper.IRootHelper::class.java.methods.any { it.name == "swapDisplayTasks" })
+    }
+
+    @Test
     fun reconnectBackoffDoublesUpToTheCap() {
         assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L, 30_000L), (0..6).map(HelperProtocol::backoffMs))
         assertEquals(30_000L, HelperProtocol.backoffMs(40)) // no shift overflow

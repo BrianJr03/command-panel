@@ -118,6 +118,34 @@ class PrivilegedAccess @Inject constructor() {
     fun removeTask(taskId: Int): Boolean =
         RootHelper.binder?.let { runCatching { it.removeTask(taskId) }.getOrDefault(false) } ?: false
 
+    /** Which path moved the tasks in [swapDisplayTasks]. */
+    enum class SwapVia(val logName: String) { HELPER("helper"), SHELL("shell") }
+
+    /**
+     * Swap Screens: root task [topTaskId] moves to [bottomDisplayId] and [bottomTaskId] to [topDisplayId] (either may
+     * be -1 to move only the other). The helper does it over binder; when it's down, or the call fails (an older
+     * helper), `am display move-stack` runs as root instead. Returns the path that worked, or null when every move
+     * didn't go through.
+     */
+    suspend fun swapDisplayTasks(topTaskId: Int, topDisplayId: Int, bottomTaskId: Int, bottomDisplayId: Int): SwapVia? =
+        withContext(Dispatchers.IO + NonCancellable) {
+            RootHelper.binder?.let { h ->
+                val ok = runCatching { h.swapDisplayTasks(topTaskId, topDisplayId, bottomTaskId, bottomDisplayId) }
+                    .onFailure { Log.w("PrivilegedAccess", "swapDisplayTasks failed", it) }
+                    .getOrDefault(false)
+                if (ok) return@withContext SwapVia.HELPER
+            }
+            // Same order as the helper: the top screen's task moves last, so it keeps the focus.
+            val movedUp = bottomTaskId <= 0 || moveStack(bottomTaskId, topDisplayId)
+            val movedDown = topTaskId <= 0 || moveStack(topTaskId, bottomDisplayId)
+            if (movedUp && movedDown) SwapVia.SHELL else null
+        }
+
+    /** `am display move-stack`; `am` exits non-zero when the move throws, so `ok` is only printed on success. */
+    private suspend fun moveStack(taskId: Int, displayId: Int): Boolean =
+        shell(RootShell.command("am", "display", "move-stack", taskId.toString(), displayId.toString()) + " && echo ok")
+            ?.trim()?.endsWith("ok") == true
+
     /** False when the helper is down or the call failed, so a restore can be kept and retried. */
     fun setDisplayBrightness(displayId: Int, brightness: Float, temporary: Boolean): Boolean =
         RootHelper.binder?.let {

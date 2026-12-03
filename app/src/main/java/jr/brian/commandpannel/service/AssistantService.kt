@@ -227,6 +227,10 @@ class AssistantService : Service() {
             }
             // The ClusterTune tile's tap (#96): cycles to the next checked profile, for scripts (#100).
             ACTION_DEBUG_CLUSTERTUNE_CYCLE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.CLUSTER_TUNE.key)
+            // Swap Screens' engine (#141), for scripts; it logs its own `ScreenSwap` line once the moves return.
+            ACTION_DEBUG_SWAP_SCREENS -> if (BuildConfig.DEBUG) scope.launch(Dispatchers.IO) {
+                jr.brian.commandpannel.system.ScreenSwap(applicationContext, privileged).swap()
+            }
             // Seeds (or removes) a look with a background image, or presses the Background image tile, for scripts (#57, #58).
             ACTION_DEBUG_BACKGROUND -> if (BuildConfig.DEBUG) {
                 if (intent.getBooleanExtra(jr.brian.commandpannel.system.BackgroundImageDebug.EXTRA_PRESS_TILE, false)) {
@@ -779,6 +783,7 @@ class AssistantService : Service() {
             addAction(ACTION_DEBUG_BACKGROUND)
             addAction(ACTION_SHOW_CLUSTERTUNE)
             addAction(ACTION_DEBUG_CLUSTERTUNE_CYCLE)
+            addAction(ACTION_DEBUG_SWAP_SCREENS)
         }
     }
 
@@ -869,6 +874,13 @@ class AssistantService : Service() {
         const val ACTION_DEBUG_BACKGROUND = "jr.brian.commandpannel.action.DEBUG_BACKGROUND"
         /** Debug builds only: press the ClusterTune tile, cycling to the next checked profile (#100). */
         const val ACTION_DEBUG_CLUSTERTUNE_CYCLE = "jr.brian.commandpannel.action.DEBUG_CLUSTERTUNE_CYCLE"
+        /**
+         * Debug builds only: swap the screens' apps (#141), with no excluded apps. Logs one line, tag `ScreenSwap`, after
+         * the moves return: `result=<Swapped|MovedOne|NothingToSwap|Excluded|Unavailable> [app=<pkg>|reason=<reason>]
+         * top=<id|-> bottom=<id|-> via=<helper|shell>`, where `top` / `bottom` are the root task ids that moved off
+         * each screen (see [jr.brian.commandpannel.system.ScreenSwap.logLine]).
+         */
+        const val ACTION_DEBUG_SWAP_SCREENS = "jr.brian.commandpannel.action.DEBUG_SWAP_SCREENS"
         /** From Replay Studio's player: it's in front (sent again every minute as a check-in); pauses the buffer. */
         const val ACTION_REPLAY_PLAYER_OPEN = "jr.brian.commandpannel.action.REPLAY_PLAYER_OPEN"
         /** From Replay Studio's player: it left the front; the buffer re-arms if the user has it on. */

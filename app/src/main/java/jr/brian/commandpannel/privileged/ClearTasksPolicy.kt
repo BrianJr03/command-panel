@@ -9,6 +9,8 @@ package jr.brian.commandpannel.privileged
  * Dual-screen frontends (Cocoon, RetroHrai, Jarngreipr) run a companion activity as its own
  * task on the other display. `removeAllVisibleRecentTasks()` would remove it along with the
  * foreground game, so the clear list is always built here and removed task by task.
+ *
+ * Swap Screens ([ScreenSwapPolicy]) reads the screens' tasks through the same activities-dump parser.
  */
 object ClearTasksPolicy {
     const val ACTIVITY_TYPE_UNDEFINED = 0
@@ -34,7 +36,9 @@ object ClearTasksPolicy {
         val visible: Boolean,
         val childTaskIds: List<Int> = emptyList(),
         /** Other packages seen in the task (base / real / original activity), besides [packageName]. */
-        val otherPackages: Set<String> = emptySet()
+        val otherPackages: Set<String> = emptySet(),
+        /** The `mode=` of an activities dump task header (`fullscreen`, `pinned`, `freeform`, ...); null when absent. */
+        val windowingMode: String? = null
     ) {
         val packages: Set<String>
             get() = (otherPackages + packageName).filterTo(LinkedHashSet()) { it.isNotEmpty() }
@@ -111,7 +115,16 @@ object ClearTasksPolicy {
         return ClearPlan(remove = remove, kept = kept)
     }
 
-    private fun isAppUid(uid: Int): Boolean = uid % PER_USER_RANGE >= FIRST_APPLICATION_UID
+    /** Whether [uid] belongs to an app rather than a shared system uid, so matching on it means "same app". */
+    fun isAppUid(uid: Int): Boolean = uid % PER_USER_RANGE >= FIRST_APPLICATION_UID
+
+    /**
+     * The default home app(s) from `cmd package resolve-activity --brief -a android.intent.action.MAIN -c
+     * android.intent.category.HOME`, without the chooser packages ([filterHomePackages]). Without the MAIN action
+     * the Thor prints "No activity found", so the action is needed.
+     */
+    fun parseHomeResolve(output: String): Set<String> =
+        filterHomePackages(componentRegex.findAll(output).map { it.groupValues[1] }.toList())
 
     // ---- Shell fallback parsing (`dumpsys activity recents` / `dumpsys activity activities`) ----
 
@@ -122,6 +135,7 @@ object ClearTasksPolicy {
     private val componentRegex = Regex("""([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)/""")
     private val displayHeaderRegex = Regex("""^\s*Display #(\d+)""")
     private val rootTaskIdRegex = Regex("""rootTaskId=(\d+)""")
+    private val windowingModeRegex = Regex("""\smode=([\w-]+)""")
     private val effectiveUidRegex = Regex("""effectiveUid=(?:u(\d+)a(\d+)|(\d+))""")
 
     fun activityTypeFromName(name: String): Int = when (name) {
@@ -202,7 +216,10 @@ object ClearTasksPolicy {
      * section could be recognized.
      */
     fun parseActivitiesDump(dump: String): List<TaskSnapshot>? {
-        data class Header(val taskId: Int, val displayId: Int, val type: Int, val uid: Int?, val visible: Boolean, val rootTaskId: Int?)
+        data class Header(
+            val taskId: Int, val displayId: Int, val type: Int, val uid: Int?, val visible: Boolean, val rootTaskId: Int?,
+            val mode: String?
+        )
         val headers = LinkedHashMap<Int, Header>()
         val pkgsByTask = HashMap<Int, LinkedHashSet<String>>()
         var displayId: Int? = null
@@ -220,7 +237,8 @@ object ClearTasksPolicy {
                         type = activityTypeFromName(header.groupValues[2]),
                         uid = uid,
                         visible = line.contains(" visible=true"),
-                        rootTaskId = rootTaskIdRegex.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                        rootTaskId = rootTaskIdRegex.find(line)?.groupValues?.get(1)?.toIntOrNull(),
+                        mode = windowingModeRegex.find(line)?.groupValues?.get(1)
                     )
                 }
                 continue
@@ -242,7 +260,8 @@ object ClearTasksPolicy {
                 activityType = h.type,
                 visible = h.visible,
                 childTaskIds = childrenByRoot[h.taskId].orEmpty(),
-                otherPackages = pkgs.drop(1).toSet()
+                otherPackages = pkgs.drop(1).toSet(),
+                windowingMode = h.mode
             )
         }
     }

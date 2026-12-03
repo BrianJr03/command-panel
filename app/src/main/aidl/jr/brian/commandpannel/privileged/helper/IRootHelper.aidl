@@ -94,4 +94,11 @@ interface IRootHelper {
 
     /** Sets that pin (0 = not pinned, v10). True if the call went through. */
     boolean setPinScreenMode(int mode);
+
+    /**
+     * Swaps the screens' apps via IActivityTaskManager.moveRootTaskToDisplay (v13): root task [topTaskId] moves to
+     * [bottomDisplayId] and [bottomTaskId] to [topDisplayId]. Either id may be -1 to move only the other one. The top
+     * screen's task moves last, so it keeps the focus. True when every requested move went through.
+     */
+    boolean swapDisplayTasks(int topTaskId, int topDisplayId, int bottomTaskId, int bottomDisplayId);
 }
