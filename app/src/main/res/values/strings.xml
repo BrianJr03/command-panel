@@ -1091,6 +1091,14 @@
     <string name="settings_diag_report_desc">A check failed? Copy the report, or open a GitHub issue with it filled in, so we can see why.</string>
     <string name="settings_diag_copy_report">Copy report</string>
     <string name="settings_diag_open_issue">Open GitHub issue</string>
+    <string name="settings_crash_title">Crash reports</string>
+    <string name="settings_crash_desc">If Command Panel crashed, copy the report and paste it into a bug report so we can see why. The last 5 are kept on this device.</string>
+    <string name="settings_crash_none">No crashes recorded.</string>
+    <string name="settings_crash_when">Crashed %1$s</string>
+    <string name="settings_crash_copy">Copy report</string>
+    <string name="settings_crash_clear">Clear</string>
+    <string name="crash_report_clip_label">Command Panel crash report</string>
+    <string name="msg_crash_report_copied">Crash report copied</string>
 
     <!-- Companion: status messages -->
     <string name="msg_replay_arming">Replay buffer arming…</string>

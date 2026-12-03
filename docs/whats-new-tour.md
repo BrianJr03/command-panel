@@ -6,6 +6,11 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **Crash reports**
+  - Where: General, Crash reports card (last card)
+  - Spot: new: CRASH_REPORTS
+  - Callout: If Command Panel crashes, its report is kept here. Copy it and paste it into a bug report so we can fix it.
+
 ## v0.16.2
 
 - **In-game FPS, on by default** (#4, #134, #135, #136, #137)

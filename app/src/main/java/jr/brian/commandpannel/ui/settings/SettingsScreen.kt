@@ -1160,6 +1160,8 @@ private fun General(state: SettingsState, vm: SettingsViewModel) {
         Spacer(Modifier.height(10.dp))
         AccentButton(stringResource(R.string.settings_preview_open), onClick = vm::showOverlay)
     }
+    // Last: copy a recent crash report for a bug report.
+    CrashReportCard()
 }
 
 @Composable
