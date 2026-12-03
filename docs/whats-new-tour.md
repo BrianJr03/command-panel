@@ -11,10 +11,14 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Spot: TILE_PICKER
   - Callout: Add the Swap Screens tile and tap it on the panel to move the top screen's app to the bottom screen and the bottom one's to the top. Needs root.
 - **Swap screens button** (#143)
-  - Where: Panel > Nav Bar, Swap screens button switch (under Hide button names), then panel: Screen mode tab
+  - Where: Panel > Nav Bar, Swap Screens button switch (under Hide button names), then panel: Screen mode tab
   - Spot: new: SWAP_SCREENS_BUTTON
-  - Callout: Turn on Swap screens button to get a Swap screens button next to the screen modes on the panel's Screen mode tab.
+  - Callout: Turn on Swap Screens button to get a Swap Screens button next to the screen modes on the panel's Screen mode tab.
 
+- **Apps Swap Screens leaves alone** (#144)
+  - Where: Tiles, Swap Screens card (after the tile lists)
+  - Spot: SWAP_SCREENS_EXCLUDED
+  - Callout: Some games and emulators restart when they change screens. Add them here and Swap Screens leaves them where they are.
 - **Hidden-API check no longer fails** (#138)
   - Where: Diagnostics, Privileged layer card (after Run check)
   - Spot: PRIVILEGED

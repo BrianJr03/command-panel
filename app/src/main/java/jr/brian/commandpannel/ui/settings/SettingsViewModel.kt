@@ -260,6 +260,9 @@ class SettingsViewModel @Inject constructor(
     /** Panel → Nav Bar → App dock (#104). */
     val appDock = AppDockModel(app, viewModelScope, AppDockStore(prefs))
 
+    /** Tiles → Swap Screens → apps it leaves alone (#144). */
+    val swapExcluded = SwapExcludedModel(app, viewModelScope, SwapExcludedStore(prefs))
+
     private val _state = MutableStateFlow(load())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
@@ -1825,6 +1828,7 @@ class SettingsViewModel @Inject constructor(
         // A section's cards are hidden while one of its pickers or editors is open, so a spot would vanish: close
         // Quick Launch's and the app dock's pickers (Nav Bar) and ClusterTune's per-app picker and editor.
         appDock.closePicker()
+        swapExcluded.closePicker()
         clusterTuneApps.closeSubViews()
         _state.value = _state.value.copy(tourStep = 0, tourWhatsNew = whatsNew, appPickerOpen = false)
     }

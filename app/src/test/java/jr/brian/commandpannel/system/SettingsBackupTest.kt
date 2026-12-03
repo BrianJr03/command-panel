@@ -58,6 +58,17 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun swapScreensExcludedAppsAreBackedUpAsAStringSet() {
+        val prefs = mapOf("swap_screens_excluded" to setOf("org.ppsspp.ppsspp", "com.example.game"))
+        val json = SettingsBackup.encode(prefs, "1.0")
+        assertTrue(json.contains("\"stringSet\""))
+        assertEquals(prefs, SettingsBackup.decode(json))
+        // An empty set round-trips as empty, not missing.
+        val empty = mapOf("swap_screens_excluded" to emptySet<String>())
+        assertEquals(empty, SettingsBackup.decode(SettingsBackup.encode(empty, "1.0")))
+    }
+
+    @Test
     fun onlyNamesExportWritesAreBackups() {
         assertTrue(SettingsBackup.isBackupName("command-panel-backup-20261121-134500.json"))
         // Planted files in the shared folder: shell metacharacters, spaces, other names, paths.

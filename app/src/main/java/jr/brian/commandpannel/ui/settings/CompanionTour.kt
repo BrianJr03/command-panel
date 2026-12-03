@@ -116,6 +116,8 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     /** Nav Bar's App dock header and card (#104, #109). */
     APP_DOCK_CARD,
     TILE_LABELS, TILE_ORDER, TILE_PICKER,
+    /** Tiles' Swap Screens card, the apps it leaves alone (#144). */
+    SWAP_SCREENS_EXCLUDED,
     OVERLAY_THEME, FOLLOW_LOOK, RGB_ACCENT,
     /** Appearance's "System colors from Ambient LED" switch (#101), its own spot so it isn't joined to Accent's. */
     SYSTEM_COLORS,
@@ -212,6 +214,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
         TourStep(tiles, TourSpot.TILE_LABELS, R.string.settings_hide_tile_labels, R.string.tour_tile_labels_body),
         TourStep(tiles, TourSpot.TILE_ORDER, R.string.tour_tile_order_title, R.string.tour_tile_order_body),
         TourStep(tiles, TourSpot.TILE_PICKER, R.string.tour_tile_picker_title, R.string.tour_tile_picker_body),
+        TourStep(tiles, TourSpot.SWAP_SCREENS_EXCLUDED, R.string.settings_swap_excluded_title, R.string.tour_swap_excluded_body),
 
         sectionIntro(appearance, R.string.tour_appearance_body),
         TourStep(appearance, TourSpot.OVERLAY_THEME, R.string.settings_overlay_theme, R.string.tour_overlay_theme_body),

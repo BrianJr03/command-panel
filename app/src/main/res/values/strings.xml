@@ -130,10 +130,10 @@
     <string name="msg_dock_app_missing">Couldn\'t open that app. It may have been uninstalled. Pick it again in Panel, Nav Bar.</string>
 
     <!-- Overlay: Swap Screens tile and Screen mode button (#143) -->
-    <string name="msg_swap_screens_no_root">Swap screens needs root access. Run the checks in Diagnostics.</string>
-    <string name="msg_swap_screens_no_bottom">Swap screens needs both screens.</string>
+    <string name="msg_swap_screens_no_root">Swap Screens needs root access. Run the checks in Diagnostics.</string>
+    <string name="msg_swap_screens_no_bottom">Swap Screens needs both screens.</string>
     <string name="msg_swap_screens_bottom_blanked">The bottom screen is off. Switch to Dual-screen display to swap screens.</string>
-    <string name="msg_swap_screens_single_screen">Swap screens works only in Dual-screen display.</string>
+    <string name="msg_swap_screens_single_screen">Swap Screens works only in Dual-screen display.</string>
     <string name="msg_swap_screens_bottom_off">The bottom screen is off. Open the lid to swap screens.</string>
     <string name="msg_swap_screens_nothing">No apps to swap.</string>
     <string name="msg_swap_screens_excluded">%1$s stays on its screen, so nothing moved.</string>
@@ -654,8 +654,8 @@
     <string name="settings_nav_note_app">Opens this companion</string>
     <string name="settings_nav_hide_labels">Hide button names</string>
     <string name="settings_nav_hide_labels_desc">Show only the icons on the panel\'s nav bar.</string>
-    <string name="settings_nav_swap_screens_button">Swap screens button</string>
-    <string name="settings_nav_swap_screens_button_desc">Add a Swap screens button next to the screen modes on the panel\'s Screen mode tab. It moves each screen\'s app to the other screen. Needs root.</string>
+    <string name="settings_nav_swap_screens_button">Swap Screens button</string>
+    <string name="settings_nav_swap_screens_button_desc">Add a Swap Screens button next to the screen modes on the panel\'s Screen mode tab. It moves each screen\'s app to the other screen. Needs root.</string>
     <string name="settings_show_app_on_launch">Show app on the Launch button</string>
     <string name="settings_show_app_on_launch_desc">Use the chosen app\'s icon and name on the nav bar instead of the Launch glyph and label.</string>
     <!-- App dock (#104) -->
@@ -678,6 +678,17 @@
     <string name="settings_hide_tile_labels_desc">Show only the icons on the overlay\'s tiles. The icons grow to fill the space.</string>
     <string name="settings_tile_order_desc">Drag a tile by its handle, or long-press it, to reorder. With a controller: A to pick up, D-pad to move, A to drop.</string>
     <string name="settings_drag_to_reorder">Drag to reorder</string>
+    <!-- Swap Screens: apps it leaves alone (#144) -->
+    <string name="settings_swap_excluded_header">Swap Screens</string>
+    <string name="settings_swap_excluded_title">Apps that stay put</string>
+    <string name="settings_swap_excluded_desc">Some games and emulators restart when they move to the other screen. Swap Screens never moves the apps you add here, and while one of them is on either screen, nothing moves.</string>
+    <string name="settings_swap_excluded_empty">No apps yet. Swap Screens moves any app.</string>
+    <string name="settings_swap_excluded_not_installed">Not installed. Kept here in case you reinstall it.</string>
+    <string name="settings_swap_excluded_remove">Remove</string>
+    <string name="settings_swap_excluded_add">Add an app</string>
+    <string name="settings_swap_excluded_picker_title">Pick an app to keep in place</string>
+    <string name="settings_swap_excluded_search">Search apps</string>
+    <string name="settings_swap_excluded_picker_empty">No apps to show.</string>
 
     <!-- Companion: Appearance -->
     <string name="settings_overlay_theme">Overlay theme</string>
@@ -1266,6 +1277,7 @@
     <string name="tour_tile_order_body">Your enabled tiles in overlay order. Drag them, or use A and the D-pad, to rearrange them.</string>
     <string name="tour_tile_picker_title">Available tiles</string>
     <string name="tour_tile_picker_body">Every tile Command Panel offers, grouped into the stock AYN tiles, Android system tiles and extra tools. Flip a switch to add or remove a tile.</string>
+    <string name="tour_swap_excluded_body">Pick apps that Swap Screens leaves where they are, like games or emulators that restart when they change screens.</string>
     <string name="tour_appearance_body">The overlay\'s theme mode, and how its look and accent carry over to this screen.</string>
     <string name="tour_overlay_theme_body">Light, dark, or follow the system theme for the bottom-screen overlay.</string>
     <string name="tour_gradients_body">Make your own gradient backgrounds and keep them in a library. Apply one to show it behind the panel on any look, or switch back to your image.</string>

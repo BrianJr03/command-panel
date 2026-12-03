@@ -1622,6 +1622,17 @@ private fun AppPicker(state: SettingsState, vm: SettingsViewModel) {
 
 @Composable
 private fun QuickToggles(state: SettingsState, vm: SettingsViewModel, scroll: ScrollState, viewport: () -> Rect) {
+    // Swap Screens' apps to leave alone (#144): re-read on entry; leaving the section closes its picker.
+    val swapExcluded by vm.swapExcluded.state.collectAsState()
+    val swapFocus = rememberSwapExcludedFocus()
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        vm.swapExcluded.refresh()
+        onDispose { vm.swapExcluded.closePicker() }
+    }
+    if (swapExcluded.pickerOpen) {
+        SwapExcludedPicker(swapExcluded, vm.swapExcluded, swapFocus)
+        return
+    }
     SwitchCard(
         stringResource(R.string.settings_hide_tile_labels),
         stringResource(R.string.settings_hide_tile_labels_desc),
@@ -1662,6 +1673,7 @@ private fun QuickToggles(state: SettingsState, vm: SettingsViewModel, scroll: Sc
             }
         }
     }
+    SwapExcludedCard(swapExcluded, vm.swapExcluded, swapFocus)
 }
 
 /**

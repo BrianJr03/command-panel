@@ -5,6 +5,7 @@ import android.media.MediaScannerConnection
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.privileged.RootShell
 import jr.brian.commandpannel.ui.settings.RailLayout
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
@@ -30,6 +31,8 @@ object SettingsBackup {
         AppDock.PREF_ENABLED, AppDock.PREF_APPS, AppDock.PREF_HIDE_LABELS, "nav_bar_hide_labels", SwapScreensPrefs.NAV_BUTTON,
         RailLayout.KEY_LEGACY_ORDER, TelemetryMonitor.PREF_TASK_FPS, jr.brian.commandpannel.plugin.PluginNavPrefs.KEY,
         SystemShadePrefs.ENABLED, SystemShadePrefs.NOTIFICATIONS, SystemShadePrefs.MEDIA,
+        // Swap Screens' apps to leave alone (#144), a String set.
+        SwapScreensPrefs.EXCLUDED,
     ) + RailLayout.KEYS
 
     /** Serializes the exported prefs to JSON. Pure, so it is unit-tested. */
@@ -43,6 +46,8 @@ object SettingsBackup {
                 is Int -> entry.put("type", "int").put("value", v)
                 is Long -> entry.put("type", "long").put("value", v)
                 is String -> entry.put("type", "string").put("value", v)
+                // A String set (sorted, so the same set always writes the same JSON). Older versions skip the type.
+                is Set<*> -> entry.put("type", "stringSet").put("value", JSONArray(v.filterIsInstance<String>().sorted()))
                 else -> continue
             }
             prefs.put(k, entry)
@@ -69,6 +74,9 @@ object SettingsBackup {
                 "int" -> out[key] = e.optInt("value")
                 "long" -> out[key] = e.optLong("value")
                 "string" -> out[key] = e.optString("value")
+                "stringSet" -> e.optJSONArray("value")?.let { arr ->
+                    out[key] = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotEmpty) }.toSet()
+                }
             }
         }
         return out
@@ -121,6 +129,7 @@ object SettingsBackup {
             is Int -> editor.putInt(k, v)
             is Long -> editor.putLong(k, v)
             is String -> editor.putString(k, v)
+            is Set<*> -> editor.putStringSet(k, v.filterIsInstance<String>().toSet())
         }
         // A backup from before rail groups: drop the current group orders so its flat rail order is migrated.
         RailLayout.staleAfterRestore(values.keys).forEach(editor::remove)
