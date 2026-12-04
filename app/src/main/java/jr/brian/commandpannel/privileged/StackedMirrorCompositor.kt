@@ -22,10 +22,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Draws two display mirrors into one encoder input [output] (the Replay Buffer's both-screens capture). Each screen is
- * mirrored by the root helper into its own [SurfaceTexture] ([inputs]); a GL thread redraws the combined frame,
- * each source into its [regions] rect (top-left origin, [outWidth] x [outHeight] pixels, the rest black), whenever
- * either mirror updates, at most [fps] times a second.
+ * Draws display mirrors into one encoder input [output] (every Replay Buffer capture: one screen, or both stacked).
+ * Each screen is mirrored by the root helper into its own [SurfaceTexture] ([inputs]); a GL thread draws the combined
+ * frame, each source's newest frame into its [regions] rect (top-left origin, [outWidth] x [outHeight] pixels, the rest
+ * black), on a fixed tick of [fps] frames a second. A mirror only sends frames when its screen changes, so without the
+ * tick a static screen would send the encoder nothing, and a clip of it would have gaps, a swinging frame rate and few
+ * bits (#150); the encoder's own repeat-last-frame option doesn't keep going on the Thor's encoder.
  */
 internal class StackedMirrorCompositor(
     private val output: Surface,
@@ -67,7 +69,7 @@ internal class StackedMirrorCompositor(
         )
     }
 
-    private val frameIntervalMs = 1000L / fps.coerceAtLeast(1)
+    private val fps = fps.coerceAtLeast(1)
     private val thread = HandlerThread("replay-compose")
     private lateinit var handler: Handler
 
@@ -88,8 +90,10 @@ internal class StackedMirrorCompositor(
     /** One input per region, sized to it; hand these to the display mirrors. Valid after [start] returns true. */
     val inputs = mutableListOf<Surface>()
 
-    private var drawScheduled = false
-    private var lastDrawMs = 0L
+    /** The tick's start (uptime ms) and frames drawn since, so frame n is due at start + n / fps without drift. */
+    private var tickStartMs = 0L
+    private var tickFrames = 0L
+    private val tick = Runnable { onTick() }
     @Volatile private var released = false
 
     /** Sets up GL on the compositor thread; false (and everything released) if that fails. */
@@ -100,6 +104,11 @@ internal class StackedMirrorCompositor(
         var ok = false
         handler.post {
             ok = runCatching { setUp() }.onFailure { Log.w(TAG, "GL setup failed", it) }.isSuccess
+            if (ok) {
+                tickStartMs = SystemClock.uptimeMillis()
+                tickFrames = 0L
+                handler.post(tick)
+            }
             ready.countDown()
         }
         if (!ready.await(2, TimeUnit.SECONDS) || !ok) {
@@ -143,27 +152,29 @@ internal class StackedMirrorCompositor(
             GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
             GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
             GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-            val source = SurfaceTexture(textures[i]).apply {
-                setDefaultBufferSize(region.width(), region.height())
-                setOnFrameAvailableListener({ scheduleDraw() }, handler)
-            }
+            val source = SurfaceTexture(textures[i]).apply { setDefaultBufferSize(region.width(), region.height()) }
             sources.add(source)
             inputs.add(Surface(source))
         }
     }
 
-    /** Redraws soon after a mirror updates, but no more than once per frame interval. */
-    private fun scheduleDraw() {
-        if (released || drawScheduled) return
-        drawScheduled = true
-        val wait = (lastDrawMs + frameIntervalMs - SystemClock.uptimeMillis()).coerceAtLeast(0L)
-        handler.postDelayed(::draw, wait)
+    /** Draws one frame and schedules the next one on the fixed [fps] grid (restarting the grid after a stall). */
+    private fun onTick() {
+        if (released) return
+        draw()
+        tickFrames++
+        val now = SystemClock.uptimeMillis()
+        var due = tickStartMs + tickFrames * 1000L / fps
+        if (now - due > 1000L / fps) {
+            // Over a frame behind (the thread was starved): skip ahead instead of drawing a burst to catch up.
+            tickStartMs = now
+            tickFrames = 0L
+            due = now
+        }
+        handler.postAtTime(tick, due)
     }
 
     private fun draw() {
-        drawScheduled = false
-        if (released) return
-        lastDrawMs = SystemClock.uptimeMillis()
         runCatching {
             GLES20.glViewport(0, 0, outWidth, outHeight)
             GLES20.glClearColor(0f, 0f, 0f, 1f)
@@ -197,6 +208,7 @@ internal class StackedMirrorCompositor(
         if (released) return
         released = true
         if (!thread.isAlive) return
+        handler.removeCallbacks(tick)
         val done = CountDownLatch(1)
         handler.post {
             runCatching { tearDown() }.onFailure { Log.w(TAG, "teardown failed", it) }

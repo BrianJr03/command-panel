@@ -6,6 +6,11 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **Sharper, steadier Replay Buffer clips** (#150)
+  - Where: Replay Buffer section, Capture card
+  - Spot: none
+  - Callout: Replay Buffer clips now keep their quality setting's full sharpness at a steady frame rate, and saving works even when nothing on screen is moving.
+
 ## v0.17.0
 
 - **Clear all tasks keeps the home app** (#142)

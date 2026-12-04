@@ -12,8 +12,8 @@ import kotlin.concurrent.thread
 /**
  * Replay-buffer screen capture (Command Panel's own, since the fork's capture engine was upstream code): a
  * `MediaCodec` H.264 encoder with a Surface input, fed by the root helper's [PrivilegedAccess.startDisplayMirror]
- * display mirror. One screen is mirrored straight into the encoder; both screens are mirrored into a
- * [StackedMirrorCompositor], which draws them stacked into the encoder. Encoded packets drain into a
+ * display mirror. Each captured screen is mirrored into a [StackedMirrorCompositor], which draws it (or both, stacked)
+ * into the encoder at a steady frame rate. Encoded packets drain into a
  * [ReplayRingBuffer]; [slice] cuts a clip of the last window for saving.
  */
 class ReplayCaptureEngine(
@@ -81,26 +81,15 @@ class ReplayCaptureEngine(
             .estimateReplayBufferBytes(target.mode, fps, preset, windowSeconds, withAudio = sound.any)
             .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         return try {
-            val format = MediaFormat.createVideoFormat(MIME, layout.width, layout.height).apply {
-                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
-                setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-            }
             val encoder = MediaCodec.createEncoderByType(MIME)
-            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            // Set before configuring, so a failure below still releases it through stop().
+            codec = encoder
+            val tuning = configure(encoder, layout, bitRate, fps)
             val inputSurface = encoder.createInputSurface()
             encoder.start()
-            codec = encoder
             ring = ReplayRingBuffer(capacity, windowSeconds * 1_000_000L)
 
-            val mirrored = if (target == ReplayTarget.BOTH) {
-                mirrorBoth(inputSurface, layout, top!!, bottom!!, fps)
-            } else {
-                val screen = if (target == ReplayTarget.TOP) top!! else bottom!!
-                privileged.startDisplayMirror(inputSurface, screen.layerStack, screen.width, screen.height, layout.width, layout.height)
-            }
-            if (!mirrored) {
+            if (!mirrorScreens(inputSurface, layout, top, bottom, fps)) {
                 Log.w(TAG, "display mirror failed; aborting capture")
                 stop()
                 return false
@@ -115,7 +104,7 @@ class ReplayCaptureEngine(
             running = true
             drainThread = thread(name = "replay-drain") { drainLoop() }
             if (publishLive) ReplayStatsStore.attachLive(liveReader)
-            Log.i(TAG, "replay capture armed: $target audio=${audio != null} ${layout.width}x${layout.height} @ ${bitRate / 1_000_000}Mbps, cap=${capacity / 1024 / 1024}MB")
+            Log.i(TAG, "replay capture armed: $target audio=${audio != null} ${layout.width}x${layout.height} @ ${bitRate / 1_000_000}Mbps $tuning, cap=${capacity / 1024 / 1024}MB")
             true
         } catch (t: Throwable) {
             Log.w(TAG, "start failed", t)
@@ -124,24 +113,85 @@ class ReplayCaptureEngine(
         }
     }
 
-    /** Mirrors each screen into its own compositor input, which draws them stacked into [encoderInput]. */
-    private fun mirrorBoth(
+    /** What [configure] asked the encoder for, for the "armed" log line. */
+    private class Tuning(val rateMode: Int?, val level: ReplayEncoderSettings.AvcLevel?, val fps: Int) {
+        override fun toString() =
+            "rate=${ReplayEncoderSettings.bitrateModeName(rateMode)} " +
+                "profile=${if (level != null) "High level=${level.name}" else "default"} fps=$fps"
+    }
+
+    /**
+     * Configures [encoder] for [bitRate] at [fps] (#150): CBR when the codec has it (VBR let simple content fall far
+     * below the target), and High profile at the lowest level that fits when advertised. The frame rate itself comes
+     * from [StackedMirrorCompositor]'s tick: the encoder's repeat-last-frame option stopped repeating on a static
+     * screen on the Thor, and with an input fps cap it broke capture outright. If the codec rejects the format, falls
+     * back to the plain one.
+     */
+    private fun configure(encoder: MediaCodec, layout: ScreenRecorderEngine.ReplayLayout, bitRate: Int, fps: Int): Tuning {
+        fun baseFormat() = MediaFormat.createVideoFormat(MIME, layout.width, layout.height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
+            setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+        }
+        val caps = runCatching { encoder.codecInfo.getCapabilitiesForType(MIME) }.getOrNull()
+        val rateMode = caps?.encoderCapabilities?.let {
+            ReplayEncoderSettings.pickBitrateMode(
+                cbrSupported = it.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR),
+                vbrSupported = it.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR),
+            )
+        }
+        val level = caps?.profileLevels?.let { levels ->
+            ReplayEncoderSettings.pickAvcHighLevel(levels.map { it.profile to it.level }, layout.width, layout.height, fps, bitRate)
+        }
+        val tuned = baseFormat().apply {
+            rateMode?.let { setInteger(MediaFormat.KEY_BITRATE_MODE, it) }
+            if (level != null) {
+                setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
+                setInteger(MediaFormat.KEY_LEVEL, level.constant)
+            }
+        }
+        return try {
+            encoder.configure(tuned, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            Tuning(rateMode, level, fps)
+        } catch (e: Exception) {
+            Log.w(TAG, "encoder rejected the tuned format ($tuned); using the plain one", e)
+            encoder.reset()
+            encoder.configure(baseFormat(), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            Tuning(null, null, fps)
+        }
+    }
+
+    /**
+     * Mirrors each captured screen (the ones [layout] places) into its own compositor input, which draws them into
+     * [encoderInput] at a steady [fps]. One screen goes through the compositor too, so a static screen still records
+     * at the full frame rate (#150).
+     */
+    private fun mirrorScreens(
         encoderInput: android.view.Surface,
         layout: ScreenRecorderEngine.ReplayLayout,
-        top: Screen,
-        bottom: Screen,
+        top: Screen?,
+        bottom: Screen?,
         fps: Int,
     ): Boolean {
-        val topRegion = layout.top ?: return false
-        val bottomRegion = layout.bottom ?: return false
-        val rects = listOf(topRegion, bottomRegion).map {
-            android.graphics.Rect(it.left, it.top, it.left + it.width, it.top + it.height)
-        }
+        val sources = listOfNotNull(
+            layout.top?.let { region -> top?.let { it to region } },
+            layout.bottom?.let { region -> bottom?.let { it to region } },
+        )
+        if (sources.isEmpty()) return false
+        val rects = sources.map { (_, r) -> android.graphics.Rect(r.left, r.top, r.left + r.width, r.top + r.height) }
         val comp = StackedMirrorCompositor(encoderInput, layout.width, layout.height, rects, fps)
         if (!comp.start()) return false
         compositor = comp
-        return privileged.startDisplayMirror(comp.inputs[0], top.layerStack, top.width, top.height, topRegion.width, topRegion.height) &&
-            privileged.addDisplayMirror(comp.inputs[1], bottom.layerStack, bottom.width, bottom.height, bottomRegion.width, bottomRegion.height)
+        return sources.withIndex().all { (i, source) ->
+            val (screen, r) = source
+            // The first mirror replaces any earlier one; the rest are added alongside it.
+            if (i == 0) {
+                privileged.startDisplayMirror(comp.inputs[i], screen.layerStack, screen.width, screen.height, r.width, r.height)
+            } else {
+                privileged.addDisplayMirror(comp.inputs[i], screen.layerStack, screen.width, screen.height, r.width, r.height)
+            }
+        }
     }
 
     private fun drainLoop() {
