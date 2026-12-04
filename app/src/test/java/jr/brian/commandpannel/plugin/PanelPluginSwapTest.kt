@@ -327,9 +327,22 @@ class PanelPluginSwapTest {
     fun `a request while the panel owns the bottom screen starts a normal session`() {
         assertEquals(listOf(Effect.Bind(kbm)), swap.onRequestShow(kbm, 2, panelUp))
         val id = swap.sessionId
-        assertEquals(listOf(Effect.SendShow(2)), swap.onConnected(id))
+        assertEquals(listOf(Effect.SendShow(2, requested = true)), swap.onConnected(id))
         assertEquals(listOf(Effect.HidePanel), swap.onShown(id))
         assertEquals(Owner.Plugin(kbm), swap.owner)
+    }
+
+    @Test
+    fun `only a session answering a request marks MSG_SHOW as requested`() {
+        swap.start(kbm, 2)
+        assertEquals(listOf(Effect.SendShow(2, requested = false)), swap.onConnected(swap.sessionId))
+        swap.end(EndReason.AYN_PRESS)
+        swap.onRequestShow(kbm, 2, panelUp)
+        assertEquals(listOf(Effect.SendShow(2, requested = true)), swap.onConnected(swap.sessionId))
+        swap.end(EndReason.INPUT_DONE)
+        // The tile right after a requested session is the user's own again.
+        swap.start(kbm, 2)
+        assertEquals(listOf(Effect.SendShow(2, requested = false)), swap.onConnected(swap.sessionId))
     }
 
     @Test

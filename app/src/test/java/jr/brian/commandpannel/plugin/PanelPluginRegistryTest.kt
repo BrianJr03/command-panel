@@ -85,4 +85,13 @@ class PanelPluginRegistryTest {
         val found = PanelPluginRegistry.select(listOf(candidate("evil.app", version = PanelPluginTrust.SUPPORTED_VERSION + 1))) { false }
         assertEquals(emptyList<String>(), keys(found))
     }
+
+    @Test
+    fun `the AUTO_SHOW meta-data rides along with the selected candidate`() {
+        val found = PanelPluginRegistry.select(
+            listOf(Candidate("jr.brian.thorkbm", ".Svc", 2, "ThorKBM", rawAutoShow = true)),
+        ) { true }
+        assertEquals(true, found.single().candidate.rawAutoShow)
+        assertEquals(2, found.single().version)
+    }
 }

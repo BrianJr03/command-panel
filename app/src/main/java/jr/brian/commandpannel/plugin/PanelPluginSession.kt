@@ -70,6 +70,27 @@ class PanelPluginSession(
         return true
     }
 
+    /**
+     * [plugin] asked to be shown (`MSG_REQUEST_SHOW`, contract v2): starts a session as [start] does, but only while
+     * the panel owns a visible bottom [screen] ([PanelPluginSwap.requestIgnoredBecause]). False when ignored; the plugin
+     * gets no reply either way until `MSG_SHOW`.
+     */
+    fun request(plugin: PanelPlugin, screen: PanelPluginSwap.Screen): Boolean {
+        val why = swap.requestIgnoredBecause(screen)
+            ?: if (bottomDisplayId() == null) "no bottom display" else null
+        if (why != null) {
+            Log.i(TAG, "request from ${plugin.key} ignored: $why")
+            return false
+        }
+        // The session still binds on its own (same intent as the watch's standby bind), but the service is already
+        // bound and running, so Android hands back the cached binder within a main-loop hop and MSG_SHOW follows at
+        // once: well inside the 3 s in which ThorKBM counts the session as answering its request.
+        Log.i(TAG, "request from ${plugin.key}: start v${plugin.version}")
+        startUntrusted = false
+        run(swap.onRequestShow(plugin.key, plugin.version, screen))
+        return true
+    }
+
     /** Ends the session for [reason], if one is busy. True if one was. */
     fun end(reason: PanelPluginSwap.EndReason): Boolean {
         if (!swap.busy) return false
@@ -150,7 +171,7 @@ class PanelPluginSession(
     private fun apply(effect: PanelPluginSwap.Effect, conn: Connection?) {
         when (effect) {
             is PanelPluginSwap.Effect.Bind -> bind(effect.key)
-            is PanelPluginSwap.Effect.SendShow -> sendShow(effect.version)
+            is PanelPluginSwap.Effect.SendShow -> sendShow(effect.version, effect.requested)
             PanelPluginSwap.Effect.HidePanel -> {
                 hidePanel()
                 Log.i(TAG, "shown: panel hidden, owner=${swap.owner}")
@@ -179,7 +200,7 @@ class PanelPluginSession(
         if (!bound) main.post { run(swap.onDied(conn.session)) }
     }
 
-    private fun sendShow(version: Int) {
+    private fun sendShow(version: Int, requested: Boolean) {
         val conn = connection ?: return
         val display = bottomDisplayId()
         val messenger = conn.messenger
@@ -188,9 +209,13 @@ class PanelPluginSession(
             run(swap.onDied(conn.session))
             return
         }
-        val msg = Message.obtain(null, PanelPluginContract.MSG_SHOW, display, version).apply { replyTo = conn.replies }
+        val msg = Message.obtain(null, PanelPluginContract.MSG_SHOW, display, version).apply {
+            replyTo = conn.replies
+            // Contract v2: whether this session answers the plugin's own MSG_REQUEST_SHOW. A v1 plugin never reads it.
+            data = android.os.Bundle().apply { putBoolean(PanelPluginContract.EXTRA_REQUESTED, requested) }
+        }
         val ok = runCatching { messenger.send(msg) }.onFailure { Log.w(TAG, "MSG_SHOW failed", it) }.isSuccess
-        Log.i(TAG, "MSG_SHOW sent display=$display version=$version ok=$ok")
+        Log.i(TAG, "MSG_SHOW sent display=$display version=$version requested=$requested ok=$ok")
         if (!ok) run(swap.onDied(conn.session))
     }
 
@@ -211,25 +236,6 @@ class PanelPluginSession(
         main.postAtTime(tick, due)
     }
 
-    /**
-     * Whether a message from [uid] really comes from plugin [packageName] (contract v2: the plugin checks us, we check
-     * it): its own package, signed with an allowlisted key, or debuggable in a debug build ([PanelPluginTrust.isListed]).
-     * [untrusted] (debug-only start broadcast) skips the certificate part.
-     */
-    private fun allowedSender(uid: Int, packageName: String, untrusted: Boolean): Boolean {
-        if (uid < 0) return false
-        val pm = context.packageManager
-        return PanelPluginTrust.isAllowedSender(pm.getPackagesForUid(uid)?.toList(), packageName) {
-            untrusted || PanelPluginTrust.isListed(
-                trusted = PanelPluginTrust.isTrustedPackage(pm, packageName),
-                debuggable = runCatching {
-                    pm.getApplicationInfo(packageName, 0).flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-                }.getOrDefault(false),
-                debugBuild = BuildConfig.DEBUG,
-            )
-        }
-    }
-
     private fun send(messenger: Messenger, what: Int) {
         runCatching { messenger.send(Message.obtain(null, what)) }.onFailure { Log.w(TAG, "send $what failed", it) }
     }
@@ -241,7 +247,8 @@ class PanelPluginSession(
         val replies = Messenger(Handler(Looper.getMainLooper()) { msg -> onReply(msg); true })
 
         private fun onReply(msg: Message) {
-            if (!allowedSender(msg.sendingUid, packageName, untrusted)) {
+            // Contract v2: the plugin checks us, we check it.
+            if (!PanelPluginTrust.isAllowedSender(context.packageManager, msg.sendingUid, packageName, untrusted)) {
                 Log.w(TAG, "ignored message ${msg.what} from uid ${msg.sendingUid}")
                 return
             }

@@ -14,10 +14,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** An installed, listed Panel plugin: its service, the label for its tile, and the contract version its session uses. */
-data class PanelPlugin(val component: ComponentName, val label: String, val version: Int) {
+/**
+ * An installed, listed Panel plugin: its service, the label for its tile, the contract version its session uses, and
+ * whether it declares `META_AUTO_SHOW` ([autoShow]).
+ */
+data class PanelPlugin(val component: ComponentName, val label: String, val version: Int, val autoShow: Boolean = false) {
     /** [component] as a string; the key the session and the tile use. */
     val key: String get() = component.flattenToString()
+
+    /** It can ask to be shown: it declares `META_AUTO_SHOW` and speaks contract v2 or later. */
+    val canAutoShow: Boolean get() = PanelPluginRegistry.canAutoShow(version, autoShow)
 }
 
 /**
@@ -38,7 +44,7 @@ class PanelPluginRegistry(private val context: Context, private val scope: Corou
                 .onFailure { Log.w(TAG, "plugin query failed", it) }
                 .getOrDefault(emptyList())
             if (found != _plugins.value) {
-                Log.i(TAG, "plugins: ${found.joinToString { "${it.key} v${it.version}" }.ifEmpty { "none" }}")
+                Log.i(TAG, "plugins: ${found.joinToString { "${it.key} v${it.version}${if (it.canAutoShow) " auto-show" else ""}" }.ifEmpty { "none" }}")
             }
             _plugins.value = found
         }
@@ -66,6 +72,7 @@ class PanelPluginRegistry(private val context: Context, private val scope: Corou
                 className = service.name,
                 rawVersion = service.metaData?.get(PanelPluginContract.META_VERSION),
                 label = service.loadLabel(pm).toString(),
+                rawAutoShow = service.metaData?.get(PanelPluginContract.META_AUTO_SHOW),
             )
         }
         val debuggable = services.mapNotNull { it.serviceInfo?.applicationInfo }
@@ -79,16 +86,33 @@ class PanelPluginRegistry(private val context: Context, private val scope: Corou
                     debugBuild = BuildConfig.DEBUG,
                 )
             }
-        }.map { PanelPlugin(ComponentName(it.candidate.packageName, it.candidate.className), it.candidate.label, it.version) }
+        }.map {
+            PanelPlugin(
+                ComponentName(it.candidate.packageName, it.candidate.className), it.candidate.label, it.version,
+                autoShow = PanelPluginTrust.parseAutoShow(it.candidate.rawAutoShow),
+            )
+        }
     }
 
     /** A plugin service as found, before the checks. */
-    data class Candidate(val packageName: String, val className: String, val rawVersion: Any?, val label: String)
+    data class Candidate(
+        val packageName: String,
+        val className: String,
+        val rawVersion: Any?,
+        val label: String,
+        val rawAutoShow: Any? = null,
+    )
 
     data class Selected(val candidate: Candidate, val version: Int)
 
     companion object {
         private const val TAG = "PanelPlugin"
+
+        /** The contract version that brought `MSG_WATCH` / `MSG_REQUEST_SHOW`. */
+        const val AUTO_SHOW_VERSION = 2
+
+        /** Whether a plugin whose session speaks [version] and declares [autoShow] gets `MSG_WATCH`. Pure, for tests. */
+        fun canAutoShow(version: Int, autoShow: Boolean): Boolean = autoShow && version >= AUTO_SHOW_VERSION
 
         /**
          * The candidates Command Panel lists, sorted by label then class: a usable version and a trusted package

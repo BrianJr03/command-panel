@@ -86,6 +86,7 @@ class PanelPluginTrustTest {
         assertEquals(103, PanelPluginContract.MSG_REQUEST_SHOW)
         assertEquals(3, PanelPluginContract.CLOSED_INPUT_DONE)
         assertEquals("jr.brian.commandpanel.plugin.AUTO_SHOW", PanelPluginContract.META_AUTO_SHOW)
+        assertEquals("jr.brian.commandpanel.plugin.extra.REQUESTED", PanelPluginContract.EXTRA_REQUESTED)
     }
 
     @Test
@@ -117,5 +118,31 @@ class PanelPluginTrustTest {
         assertTrue(PanelPluginTrust.isListed(trusted = false, debuggable = true, debugBuild = true))
         assertTrue(PanelPluginTrust.isListed(trusted = true, debuggable = false, debugBuild = true))
         assertFalse(PanelPluginTrust.isListed(trusted = false, debuggable = false, debugBuild = true))
+    }
+
+    @Test
+    fun `AUTO_SHOW reads a boolean or a true string`() {
+        assertTrue(PanelPluginTrust.parseAutoShow(true))
+        assertTrue(PanelPluginTrust.parseAutoShow(" TRUE "))
+        assertFalse(PanelPluginTrust.parseAutoShow(false))
+        assertFalse(PanelPluginTrust.parseAutoShow("yes"))
+        assertFalse(PanelPluginTrust.parseAutoShow(1))
+        assertFalse(PanelPluginTrust.parseAutoShow(null))
+    }
+
+    @Test
+    fun `only a v2 plugin with AUTO_SHOW gets MSG_WATCH`() {
+        assertTrue(PanelPluginRegistry.canAutoShow(version = 2, autoShow = true))
+        assertFalse(PanelPluginRegistry.canAutoShow(version = 1, autoShow = true))
+        assertFalse(PanelPluginRegistry.canAutoShow(version = 2, autoShow = false))
+    }
+
+    @Test
+    fun `the watch rebinds after 1 s, doubling up to a minute`() {
+        assertEquals(
+            listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 60_000L, 60_000L),
+            (0..7).map { PanelPluginWatch.backoffMs(it) },
+        )
+        assertEquals(60_000L, PanelPluginWatch.backoffMs(100))
     }
 }

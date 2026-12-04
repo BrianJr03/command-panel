@@ -1417,8 +1417,8 @@ private fun ThorKbmCard(state: SettingsState, vm: SettingsViewModel) {
 
 /** The ThorKBM card's text and buttons, with the preview between the description and the status when [previewAbove]. */
 /**
- * Keyboard section, under the ThorKBM card (#43): show or hide ThorKBM's nav bar button, and add or remove the Keyboard
- * tile (the same switch as in Tiles). The nav bar switch only shows while a ThorKBM with plugin mode is listed, since
+ * Keyboard section, under the ThorKBM card (#43): show or hide ThorKBM's nav bar button, open ThorKBM when a text field
+ * is selected (#147), and add or remove the Keyboard tile (the same switch as in Tiles). The nav bar switch only shows while a ThorKBM with plugin mode is listed, since
  * only that one has a nav bar button; otherwise one line says why instead of a disabled switch, which the D-pad would
  * skip. The tile switch always shows: without ThorKBM the tile opens this section to install it.
  */
@@ -1444,6 +1444,7 @@ private fun ThorKbmPanelToggles(state: SettingsState, vm: SettingsViewModel) {
                 InfoLine(stringResource(R.string.settings_thorkbm_nav_unavailable), tone = p.textTertiary)
             }
         }
+        ThorKbmAutoOpenRow(state, vm)
         val tileKey = jr.brian.commandpannel.system.QuickSettingTileId.KEYBOARD.key
         val tileNew = badges.cardNew(SettingsCategory.KEYBOARD, NewItems.CARD_THORKBM_TILE)
         val tileTitle = stringResource(R.string.settings_thorkbm_tile_title)
@@ -1452,6 +1453,25 @@ private fun ThorKbmPanelToggles(state: SettingsState, vm: SettingsViewModel) {
                 vm.setTileEnabled(tileKey, it)
             }
             if (tileNew) NewBadgeLabel(tileTitle)
+        }
+    }
+}
+
+/**
+ * "Open ThorKBM when a text field is selected" (#147). Only a ThorKBM that can ask to be shown (contract v2) makes it
+ * work, so without one the title shows with a hint instead of a switch, like the nav bar row above: a disabled switch
+ * would only be skipped by the D-pad.
+ */
+@Composable
+private fun ThorKbmAutoOpenRow(state: SettingsState, vm: SettingsViewModel) {
+    val title = stringResource(R.string.settings_thorkbm_auto_open_title)
+    if (state.thorKbmAutoOpenAvailable) {
+        SwitchRow(title, stringResource(R.string.settings_thorkbm_auto_open_desc), state.thorKbmAutoOpen, vm::setThorKbmAutoOpen)
+    } else {
+        // Lined up with the switch rows' text.
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = p.textTertiary, fontSize = 15.sp, style = tccTextStyle())
+            InfoLine(stringResource(R.string.settings_thorkbm_auto_open_unavailable), tone = p.textTertiary)
         }
     }
 }

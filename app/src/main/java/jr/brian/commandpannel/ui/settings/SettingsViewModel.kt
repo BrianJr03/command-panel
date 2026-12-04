@@ -179,6 +179,10 @@ data class SettingsState(
     val thorKbmMessage: String? = null,
     /** Keys of the listed ThorKBM Panel plugins (plugin mode); empty when none is. */
     val thorKbmPluginKeys: List<String> = emptyList(),
+    /** "Open ThorKBM when a text field is selected" (#147). */
+    val thorKbmAutoOpen: Boolean = false,
+    /** A listed ThorKBM can ask to be shown (contract v2 and AUTO_SHOW), so [thorKbmAutoOpen] can be turned on. */
+    val thorKbmAutoOpenAvailable: Boolean = false,
     /** Plugins whose nav bar button is hidden ([jr.brian.commandpannel.plugin.PluginNavPrefs]). */
     val navHiddenPlugins: Set<String> = emptySet(),
     val replayEnabled: Boolean = false,
@@ -263,6 +267,9 @@ class SettingsViewModel @Inject constructor(
     /** Tiles → Swap Screens → apps it leaves alone (#144). */
     val swapExcluded = SwapExcludedModel(app, viewModelScope, SwapExcludedStore(prefs))
 
+    /** Read once for [load]'s two ThorKBM fields; [refreshThorKbm] reads them again later. */
+    private val loadedThorKbmPlugins = thorKbmPlugins()
+
     private val _state = MutableStateFlow(load())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
@@ -320,7 +327,9 @@ class SettingsViewModel @Inject constructor(
         replayAutoDelete = jr.brian.commandpannel.replay.studio.AutoDeleteRules.read(prefs),
         saveClip = jr.brian.commandpannel.system.update.SaveClipInstaller.status(getApplication()),
         thorKbm = jr.brian.commandpannel.system.update.ThorKbmInstaller.status(getApplication()),
-        thorKbmPluginKeys = thorKbmPluginKeys(),
+        thorKbmPluginKeys = loadedThorKbmPlugins.map { it.key },
+        thorKbmAutoOpen = prefs.getBoolean(jr.brian.commandpannel.system.KeyboardAutoOpen.PREF, false),
+        thorKbmAutoOpenAvailable = thorKbmAutoOpenAvailable(loadedThorKbmPlugins),
         navHiddenPlugins = jr.brian.commandpannel.plugin.PluginNavPrefs.parse(
             prefs.getString(jr.brian.commandpannel.plugin.PluginNavPrefs.KEY, null),
         ),
@@ -1695,15 +1704,30 @@ class SettingsViewModel @Inject constructor(
             handedOff = thorKbmHandedOff, installedMessage = app.getString(R.string.msg_thorkbm_installed),
         )
         if (status.releaseInstalled) thorKbmHandedOff = false
-        _state.value = s.copy(thorKbm = status, thorKbmMessage = message, thorKbmPluginKeys = thorKbmPluginKeys())
+        val plugins = thorKbmPlugins()
+        _state.value = s.copy(
+            thorKbm = status, thorKbmMessage = message, thorKbmPluginKeys = plugins.map { it.key },
+            thorKbmAutoOpenAvailable = thorKbmAutoOpenAvailable(plugins),
+        )
     }
 
     /** The listed ThorKBM plugins (the ones with a nav bar button), as the panel lists them. */
-    private fun thorKbmPluginKeys(): List<String> = runCatching {
+    private fun thorKbmPlugins(): List<jr.brian.commandpannel.plugin.PanelPlugin> = runCatching {
         jr.brian.commandpannel.plugin.PanelPluginRegistry(app, viewModelScope).query(allowUntrusted = false)
             .filter { it.component.packageName in jr.brian.commandpannel.system.KeyboardTile.THORKBM_PACKAGES }
-            .map { it.key }
     }.getOrDefault(emptyList())
+
+    private fun thorKbmAutoOpenAvailable(plugins: List<jr.brian.commandpannel.plugin.PanelPlugin>): Boolean =
+        jr.brian.commandpannel.system.KeyboardAutoOpen.available(plugins, key = { it.key }, canAutoShow = { it.canAutoShow })
+
+    /**
+     * Keyboard section: "Open ThorKBM when a text field is selected" (#147). The service's pref listener starts or
+     * stops the standby bind to ThorKBM.
+     */
+    fun setThorKbmAutoOpen(on: Boolean) {
+        prefs.edit().putBoolean(jr.brian.commandpannel.system.KeyboardAutoOpen.PREF, on).apply()
+        _state.value = _state.value.copy(thorKbmAutoOpen = on)
+    }
 
     /** Keyboard section: shows or hides ThorKBM's nav bar button (#43). The Keyboard tile still opens it either way. */
     fun setThorKbmNavShown(shown: Boolean) {

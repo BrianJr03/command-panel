@@ -382,6 +382,9 @@
     <string name="settings_thorkbm_nav_title">Show in nav bar</string>
     <string name="settings_thorkbm_nav_desc">ThorKBM\'s button in the panel\'s nav bar. The Keyboard tile opens it either way.</string>
     <string name="settings_thorkbm_nav_unavailable">The nav bar button comes with a ThorKBM that has plugin mode (2.3.0 or newer). Once one is installed, you can hide it here.</string>
+    <string name="settings_thorkbm_auto_open_title">Open ThorKBM when a text field is selected</string>
+    <string name="settings_thorkbm_auto_open_desc">Selecting a text box in a game or app swaps ThorKBM onto the bottom screen, if the panel is up there. The panel comes back when the text box closes.</string>
+    <string name="settings_thorkbm_auto_open_unavailable">Needs ThorKBM 2.4 or later.</string>
     <string name="settings_thorkbm_tile_title">Keyboard tile</string>
     <string name="settings_thorkbm_tile_desc">A tile in the panel that opens ThorKBM. The same switch as in Tiles.</string>
     <string name="settings_clustertune_title">ClusterTune</string>

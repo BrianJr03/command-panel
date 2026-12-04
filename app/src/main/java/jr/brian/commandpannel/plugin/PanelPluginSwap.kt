@@ -76,8 +76,11 @@ class PanelPluginSwap(
     sealed interface Effect {
         /** Bind the plugin service [key]. */
         data class Bind(val key: String) : Effect
-        /** Send `MSG_SHOW` with this session's [version] (the display id is the session's to fill in). */
-        data class SendShow(val version: Int) : Effect
+        /**
+         * Send `MSG_SHOW` with this session's [version] (the display id is the session's to fill in). [requested]: the
+         * session answers the plugin's `MSG_REQUEST_SHOW`, sent as `EXTRA_REQUESTED` (contract v2).
+         */
+        data class SendShow(val version: Int, val requested: Boolean = false) : Effect
         data object HidePanel : Effect
         data object ShowPanel : Effect
         data object SendHide : Effect
@@ -96,6 +99,8 @@ class PanelPluginSwap(
         private set
 
     private var version = 0
+    /** The session answers the plugin's `MSG_REQUEST_SHOW` ([onRequestShow]) rather than a tile press. */
+    private var requested = false
     private var deadline: Long? = null
 
     val owner: Owner get() = key?.takeIf { phase == Phase.ACTIVE }?.let { Owner.Plugin(it) } ?: Owner.Panel
@@ -110,11 +115,14 @@ class PanelPluginSwap(
      * Starts a session with plugin [key], speaking contract [version]. Ignored (no effects) while another session is
      * busy: the tile can only be picked while the panel is up, so a second tap during the handoff is a double tap.
      */
-    fun start(key: String, version: Int): List<Effect> {
+    fun start(key: String, version: Int): List<Effect> = begin(key, version, requested = false)
+
+    private fun begin(key: String, version: Int, requested: Boolean): List<Effect> {
         if (busy) return emptyList()
         sessionId++
         this.key = key
         this.version = version
+        this.requested = requested
         phase = Phase.BINDING
         deadline = now() + bindTimeoutMs
         return listOf(Effect.Bind(key))
@@ -139,14 +147,14 @@ class PanelPluginSwap(
      * owns a visible bottom screen ([requestIgnoredBecause]); otherwise no effects (and no reply to the plugin).
      */
     fun onRequestShow(key: String, version: Int, screen: Screen): List<Effect> =
-        if (requestIgnoredBecause(screen) != null) emptyList() else start(key, version)
+        if (requestIgnoredBecause(screen) != null) emptyList() else begin(key, version, requested = true)
 
     /** The service connected: send `MSG_SHOW` and wait for `MSG_SHOWN`. */
     fun onConnected(session: Int): List<Effect> {
         if (session != sessionId || phase != Phase.BINDING) return emptyList()
         phase = Phase.SHOWING
         deadline = now() + shownTimeoutMs
-        return listOf(Effect.SendShow(version))
+        return listOf(Effect.SendShow(version, requested))
     }
 
     /**
