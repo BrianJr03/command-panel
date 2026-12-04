@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Verifies that Replay Buffer clips reach their target bitrate at a steady frame rate (#150), on the debug build.
 #   scripts/verify-replay-bitrate.sh [--no-build] [--targets "top bottom both"] [--window 15] [--quality high]
-#                                    [--no-motion]
+#                                    [--fps 60] [--no-motion]
 # Full-length check (#152): --quality high --window 90 (the combos the old 160 MB cap cut short); about 2.5 min per
-# target. --quality sets replay_bitrate for the run (the prefs go back at the end).
+# target. --quality sets replay_bitrate and --fps sets replay_fps (30 or 60, #93) for the run (the prefs go back at
+# the end; without --fps the app's own setting is used). At 60 FPS the test video is 60 FPS too, average fps must be
+# at least 55, and Both must be encoded at H.264 level 4.2. Compare the CPU / GPU lines of a 30 and a 60 run.
 #
 # For each screen target it stops the debug app, sets replay_target (and the window) in its prefs, brings the service
 # back up and arms Replay Buffer with the REPLAY_SET_ENABLED broadcast, then prints ReplayCapture's "replay capture
@@ -26,13 +28,14 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-build=true; targets="top bottom both"; window=15; motion=true; set_quality=""
+build=true; targets="top bottom both"; window=15; motion=true; set_quality=""; set_fps=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-build) build=false ;;
     --targets) targets="$2"; shift ;;
     --window) window="$2"; shift ;;
     --quality) set_quality="$2"; shift ;;
+    --fps) set_fps="$2"; shift ;;
     --no-motion) motion=false ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -44,9 +47,7 @@ BG_SCRIPT_NAME=verify-replay-bitrate
 source scripts/lib/background-helpers.sh
 mkdir -p "$OUT_DIR"
 
-FPS=30                   # ReplayCaptureEngine.start's fps (the 60 FPS setting is #93)
 MIN_BITRATE_PCT=70
-MIN_AVG_FPS=28
 MOTION_DEV="/sdcard/Movies/cp-bitrate-motion.mp4"
 PLAYER="com.android.gallery3d/.app.MovieActivity"
 PREFS_BACKUP="$OUT_DIR/command_panel.xml"
@@ -62,7 +63,7 @@ log_tail() { adb logcat -d --pid="$(app_pid)" -s ReplayCapture:* ReplayBuffer:* 
 codec_errors() {
   adb logcat -d -v brief '*:E' 2>/dev/null | tr -d '\r' |
     grep -E '^E/(MediaCodec|CCodec|CCodecBufferChannel|CCodecConfig|Codec2Client|ACodec|GraphicBufferSource|C2[A-Za-z]*|OMX[A-Za-z]*|QC2[A-Za-z]*)' |
-    grep -vE 'QC2Filter.*\[(imgTxrFilter|cvpFilter)_[0-9]+\].*(Bad state to process stop|stop returned retval|FilterCore not available|release returned error)|QC2V4l2Driver.*Invalid device driver fd|QC2ImgTxrFilterCapsHelper.*Missing dependency' || true
+    grep -vE 'QC2Filter.*\[(imgTxrFilter|cvpFilter)_[0-9]+\].*(Bad state to process stop|stop returned retval|FilterCore not available|release returned error)|QC2V4l2Driver.*Invalid device driver fd|QC2ImgTxrFilterCapsHelper.*Missing dependency|QC2Comp.*\[avcE_[0-9]+\].*non-existant input-index' || true
 }
 # "total_pss java_pss" in kB for the debug app, from one meminfo dump.
 mem_row() {
@@ -73,15 +74,23 @@ set_replay() { sh_dev am broadcast -a "$ACTION_PREFIX.REPLAY_SET_ENABLED" --ez e
 # Sets (or replaces) one pref in the stopped app's prefs file. $1 type (string|int), $2 name, $3 value.
 put_pref() {
   local line
-  if [ "$1" = string ]; then line="<string name=\"$2\">$3</string>"; else line="<int name=\"$2\" value=\"$3\" />"; fi
+  case "$1" in
+    string) line="<string name=\"$2\">$3</string>" ;;
+    boolean) line="<boolean name=\"$2\" value=\"$3\" />" ;;
+    *) line="<int name=\"$2\" value=\"$3\" />" ;;
+  esac
   sh_dev "run-as $PKG sed -i '/name=\"$2\"/d' $PREFS"
   sh_dev "run-as $PKG sed -i 's|</map>|$line\\n</map>|' $PREFS"
 }
 
-# ScreenRecorderEngine.recordingVideoBitRate at 30 fps x the preset's scale, in bps. $1 target, $2 quality key.
+# ScreenRecorderEngine.recordingVideoBitRate at $FPS x the preset's scale, in bps. $1 target, $2 quality key.
 target_bps() {
   local base scale
-  case "$1" in top) base=10000000 ;; bottom) base=8000000 ;; *) base=14000000 ;; esac
+  if [ "$FPS" -ge 60 ]; then
+    case "$1" in top) base=16000000 ;; bottom) base=14000000 ;; *) base=24000000 ;; esac
+  else
+    case "$1" in top) base=10000000 ;; bottom) base=8000000 ;; *) base=14000000 ;; esac
+  fi
   case "$2" in high) scale=100 ;; low) scale=25 ;; *) scale=50 ;; esac
   echo $((base * scale / 100))
 }
@@ -141,13 +150,16 @@ cleanup() {
 trap cleanup EXIT
 
 quality="${set_quality:-$(pref replay_bitrate)}"; quality="${quality:-balanced}"
+# ScreenRecorderEngine.normalizeReplayFps: 30 or 60, anything else is 30.
+FPS="${set_fps:-$(pref replay_fps)}"; [ "$FPS" = 60 ] || FPS=30
+if [ "$FPS" = 60 ]; then MIN_AVG_FPS=55; else MIN_AVG_FPS=28; fi
 echo "  quality: $quality, window: ${window}s, fps: $FPS, motion: $motion"
 
 if $motion; then
   step "Test video"
   # Full-frame noise over a moving pattern: hard to compress, so the encoder needs its whole budget.
   # Longer than one target's capture (the window plus about 30 s of arming and saving).
-  [ -s "$OUT_DIR/motion.mp4" ] || "$FFMPEG" -v error -y -f lavfi -i "testsrc2=s=640x360:r=30:d=$((window + 45))" -vf "noise=alls=60:allf=t+u" \
+  [ -s "$OUT_DIR/motion.mp4" ] || "$FFMPEG" -v error -y -f lavfi -i "testsrc2=s=640x360:r=$FPS:d=$((window + 45))" -vf "noise=alls=60:allf=t+u" \
     -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p "$OUT_DIR/motion.mp4"
   adb push "$OUT_DIR/motion.mp4" "$MOTION_DEV" >/dev/null &&
     sh_dev am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$MOTION_DEV" >/dev/null
@@ -178,7 +190,10 @@ for target in $targets; do
   sh_dev am force-stop "$PKG"
   put_pref string replay_target "$target"
   put_pref int replay_window_seconds "$window"
+  # Off until the script arms it, so the service doesn't arm on start (before the log is cleared) when it was on.
+  put_pref boolean replay_enabled false
   [ -n "$set_quality" ] && put_pref string replay_bitrate "$set_quality"
+  [ -n "$set_fps" ] && put_pref int replay_fps "$FPS"
   check "service back up" start_service
   broadcast HIDE_OVERLAY
 
@@ -206,6 +221,11 @@ for target in $targets; do
   fi
   mode="$(echo "$armed" | grep -oE 'rate=[A-Za-z0-9]+' || echo 'rate=?')"
   level="$(echo "$armed" | grep -oE 'profile=(High level=[0-9.]+|default)' || echo 'profile=?')"
+  check "$target: armed at ${FPS} fps" sh -c "echo '$armed' | grep -q ' fps=$FPS,'"
+  # 1280x1440 at 60 fps is over level 4.1's macroblock rate (#150).
+  if [ "$target" = both ] && [ "$FPS" = 60 ]; then
+    check "$target: H.264 level 4.2 at 60 fps ($level)" sh -c "echo '$level' | grep -q 'level=4.2'"
+  fi
 
   sleep 3
   read -r cap_cpu cap_gpu <<< "$(cost_over 5)"

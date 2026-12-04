@@ -53,8 +53,8 @@ data class ReplayStats(
         val EMPTY = ReplayStats()
 
         /** The settings that change how much memory a clip needs; a change starts the average over. */
-        fun configKey(preset: ReplayBitratePreset, windowSeconds: Int, target: ReplayTarget): String =
-            "${preset.key}/$windowSeconds/${target.key}"
+        fun configKey(preset: ReplayBitratePreset, windowSeconds: Int, target: ReplayTarget, fps: Int): String =
+            "${preset.key}/$windowSeconds/${target.key}/$fps"
 
         /** Reads [encode]'s form back; anything missing, from another version or corrupt gives [EMPTY]. */
         fun decode(raw: String?): ReplayStats {

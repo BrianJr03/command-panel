@@ -14,6 +14,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Replay Buffer section, Capture card
   - Spot: none
   - Callout: Saved clips now cover the full length you choose, even on Both screens at High quality.
+- **60 FPS Replay Buffer** (#93)
+  - Where: Replay Buffer section, Capture card
+  - Spot: none
+  - Callout: Pick 30 or 60 FPS for Replay Buffer clips under Frame rate. 60 FPS is smoother but uses more memory, storage and battery.
 
 ## v0.17.0
 

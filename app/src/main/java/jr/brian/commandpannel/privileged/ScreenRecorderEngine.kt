@@ -113,6 +113,12 @@ object ScreenRecorderEngine {
         }
     }
 
+    /** Replay Buffer frame rates (#93); anything else, like a missing or corrupt pref, falls back to the default. */
+    val REPLAY_FPS_OPTIONS = listOf(30, 60)
+    const val DEFAULT_REPLAY_FPS = 30
+
+    fun normalizeReplayFps(fps: Int): Int = if (fps in REPLAY_FPS_OPTIONS) fps else DEFAULT_REPLAY_FPS
+
     fun normalizeReplayWindowSeconds(seconds: Int): Int =
         REPLAY_WINDOW_OPTIONS_SECONDS.minByOrNull { kotlin.math.abs(it - seconds) } ?: DEFAULT_REPLAY_WINDOW_SECONDS
 

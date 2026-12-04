@@ -9,8 +9,8 @@ class ReplayStatsTest {
     private fun clip(buffer: Long, at: Long = 1L) =
         ReplayClipStats(bufferBytes = buffer, peakBytes = buffer + 4, fileBytes = 1000, lengthUs = 30_000_000, saveMs = 250, atMs = at)
 
-    private val keyA = ReplayStats.configKey(ReplayBitratePreset.fromKey(null), 30, ReplayTarget.DEFAULT)
-    private val keyB = ReplayStats.configKey(ReplayBitratePreset.fromKey(null), 60, ReplayTarget.DEFAULT)
+    private val keyA = ReplayStats.configKey(ReplayBitratePreset.fromKey(null), 30, ReplayTarget.DEFAULT, 30)
+    private val keyB = ReplayStats.configKey(ReplayBitratePreset.fromKey(null), 60, ReplayTarget.DEFAULT, 30)
 
     @Test
     fun emptyHasNoLastClipOrAverage() {
@@ -48,9 +48,18 @@ class ReplayStatsTest {
     }
 
     @Test
-    fun configKeyNamesQualityWindowAndScreen() {
-        val key = ReplayStats.configKey(ReplayBitratePreset.fromKey(null), 45, ReplayTarget.DEFAULT)
-        assertEquals("${ReplayBitratePreset.fromKey(null).key}/45/${ReplayTarget.DEFAULT.key}", key)
+    fun configKeyNamesQualityWindowScreenAndFrameRate() {
+        val key = ReplayStats.configKey(ReplayBitratePreset.fromKey(null), 45, ReplayTarget.DEFAULT, 60)
+        assertEquals("${ReplayBitratePreset.fromKey(null).key}/45/${ReplayTarget.DEFAULT.key}/60", key)
+    }
+
+    @Test
+    fun frameRateChangeStartsTheAverageOver() {
+        val at30 = ReplayStats.configKey(ReplayBitratePreset.HIGH, 30, ReplayTarget.BOTH, 30)
+        val at60 = ReplayStats.configKey(ReplayBitratePreset.HIGH, 30, ReplayTarget.BOTH, 60)
+        val stats = ReplayStats.EMPTY.record(at30, clip(100)).record(at30, clip(200)).record(at60, clip(900))
+        assertEquals(1, stats.sampleCount)
+        assertEquals(900L, stats.averageBufferBytes)
     }
 
     @Test

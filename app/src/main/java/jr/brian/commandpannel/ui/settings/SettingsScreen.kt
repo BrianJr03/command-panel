@@ -1250,6 +1250,16 @@ private fun ReplayBufferCard(
             }
         }
         Spacer(Modifier.height(14.dp))
+        CardTitle(stringResource(R.string.settings_replay_fps_title))
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            jr.brian.commandpannel.privileged.ScreenRecorderEngine.REPLAY_FPS_OPTIONS.forEach { fps ->
+                Chip(stringResource(R.string.settings_replay_fps, fps), selected = state.replayFps == fps) { vm.setReplayFps(fps) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        InfoLine(stringResource(R.string.settings_replay_fps_note))
+        Spacer(Modifier.height(14.dp))
         CardTitle(stringResource(R.string.settings_replay_quality))
         jr.brian.commandpannel.privileged.ReplayBitratePreset.entries.forEach { preset ->
             RadioRow(stringResource(preset.labelRes), state.replayPreset == preset) { vm.setReplayPreset(preset) }

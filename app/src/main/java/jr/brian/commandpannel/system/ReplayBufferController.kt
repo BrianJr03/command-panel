@@ -60,6 +60,9 @@ class ReplayBufferController(
 
     private fun target(): ReplayTarget = ReplayTarget.fromKey(prefs.getString("replay_target", null))
 
+    private fun fps(): Int =
+        ScreenRecorderEngine.normalizeReplayFps(prefs.getInt(PREF_FPS, ScreenRecorderEngine.DEFAULT_REPLAY_FPS))
+
     private fun sound(): ReplayAudio = ReplayAudio(
         game = prefs.getBoolean(PREF_GAME_AUDIO, true),
         mic = prefs.getBoolean(PREF_MIC, false),
@@ -105,7 +108,7 @@ class ReplayBufferController(
         applyEnabledState(allowArm)
     }
 
-    fun arm(): Boolean = engine.start(windowSeconds(), preset(), target(), sound())
+    fun arm(): Boolean = engine.start(windowSeconds(), preset(), target(), sound(), fps())
 
     fun disarm() = engine.stop()
 
@@ -138,7 +141,7 @@ class ReplayBufferController(
             Cut(
                 engine.slice(), format, engine.audioFormat, engine.target.mode,
                 engine.allocatedBytes(), engine.peakAllocatedBytes(),
-                ReplayStats.configKey(preset(), windowSeconds(), engine.target),
+                ReplayStats.configKey(preset(), windowSeconds(), engine.target, fps()),
             )
         }
         val (slice, format, audioFormat, mode) = cut
@@ -231,6 +234,8 @@ class ReplayBufferController(
     companion object {
         const val PREF_GAME_AUDIO = "replay_game_audio"
         const val PREF_MIC = "replay_mic"
+        /** Capture frame rate, 30 or 60 (#93); see [ScreenRecorderEngine.normalizeReplayFps]. */
+        const val PREF_FPS = "replay_fps"
 
         /** Longest a save waits for audio to start flowing after arming. [save] runs off the main thread. */
         const val AUDIO_READY_TIMEOUT_MS = 500L

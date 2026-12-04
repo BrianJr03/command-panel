@@ -184,6 +184,8 @@ data class SettingsState(
     val replayEnabled: Boolean = false,
     val replayWindowSeconds: Int = 30,
     val replayPreset: jr.brian.commandpannel.privileged.ReplayBitratePreset = jr.brian.commandpannel.privileged.ReplayBitratePreset.BALANCED,
+    /** Capture frame rate, 30 or 60 (#93). */
+    val replayFps: Int = jr.brian.commandpannel.privileged.ScreenRecorderEngine.DEFAULT_REPLAY_FPS,
     val replayMessage: String? = null,
     /** Why the last folder picked for clips was refused (#74), shown under Save location; null after a good pick or Default. */
     val replayFolderMessage: String? = null,
@@ -311,6 +313,9 @@ class SettingsViewModel @Inject constructor(
             .normalizeReplayWindowSeconds(prefs.getInt("replay_window_seconds", 30)),
         replayPreset = jr.brian.commandpannel.privileged.ReplayBitratePreset.fromKey(prefs.getString("replay_bitrate", null)),
         replayTarget = jr.brian.commandpannel.privileged.ReplayTarget.fromKey(prefs.getString("replay_target", null)),
+        replayFps = jr.brian.commandpannel.privileged.ScreenRecorderEngine.normalizeReplayFps(
+            prefs.getInt(jr.brian.commandpannel.system.ReplayBufferController.PREF_FPS, jr.brian.commandpannel.privileged.ScreenRecorderEngine.DEFAULT_REPLAY_FPS),
+        ),
         replayDoublePress = prefs.getBoolean(AssistantService.PREF_DOUBLE_PRESS_REPLAY, false),
         replayGameAudio = prefs.getBoolean(jr.brian.commandpannel.system.ReplayBufferController.PREF_GAME_AUDIO, true),
         replayMic = prefs.getBoolean(jr.brian.commandpannel.system.ReplayBufferController.PREF_MIC, false),
@@ -378,6 +383,12 @@ class SettingsViewModel @Inject constructor(
     fun setReplayPreset(preset: jr.brian.commandpannel.privileged.ReplayBitratePreset) {
         prefs.edit().putString("replay_bitrate", preset.key).apply()
         _state.value = _state.value.copy(replayPreset = preset, replayMessage = replaySettingMessage())
+    }
+
+    fun setReplayFps(fps: Int) {
+        val value = jr.brian.commandpannel.privileged.ScreenRecorderEngine.normalizeReplayFps(fps)
+        prefs.edit().putInt(jr.brian.commandpannel.system.ReplayBufferController.PREF_FPS, value).apply()
+        _state.value = _state.value.copy(replayFps = value, replayMessage = replaySettingMessage())
     }
 
     fun setReplayGameAudio(enable: Boolean) {
