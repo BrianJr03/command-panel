@@ -244,20 +244,26 @@ class AssistantService : Service() {
                 }
             }
             // While the screen is off (#91) the switch is saved, and the buffer waits for screen on to arm.
+            // Only the user's switches send this (companion toggle, panel tile), so arming here gets the "ready in" toast.
             ACTION_REPLAY_SET_ENABLED -> scope.launch(replayOps) {
                 val allowArm = !replayPauseGate.asleep
+                val wasArmed = replay.isArmed
                 if (intent.hasExtra(EXTRA_ENABLE)) replay.setEnabled(intent.getBooleanExtra(EXTRA_ENABLE, false), allowArm)
                 else replay.applyEnabledState(allowArm)
+                if (!wasArmed) announceReplayReady()
             }
             ACTION_REPLAY_REARM -> scope.launch(replayOps) {
                 // Asleep, the new settings apply when screen on arms the buffer, so an enabled buffer counts as armed.
-                val armed = if (replayPauseGate.asleep) replayEnabled() else replayEnabled() && replay.rearm()
+                val asleep = replayPauseGate.asleep
+                val armed = if (asleep) replayEnabled() else replayEnabled() && replay.rearm()
                 sendBroadcast(Intent(ACTION_REPLAY_REARMED).setPackage(packageName).putExtra(EXTRA_REPLAY_ARMED, armed))
+                // A user's setting change restarted it: the buffer starts over, so say when it's full again.
+                if (armed && !asleep) announceReplayReady()
             }
             ACTION_REPLAY_SAVE -> scope.launch(Dispatchers.IO) {
                 val result = replay.save()
                 Log.i(TAG, "replay save: $result")
-                sendBroadcast(Intent(ACTION_REPLAY_SAVED).setPackage(packageName).putExtra(EXTRA_REPLAY_RESULT, result))
+                sendBroadcast(replaySavedIntent(result))
             }
         }
     }
@@ -633,8 +639,15 @@ class AssistantService : Service() {
                             replay.isArmed
                         }
                     } ?: return@launch
-                    val armed = if (source == SOURCE_EXTERNAL) R.string.msg_replay_trigger_armed else R.string.msg_replay_double_armed
-                    toast.show(getString(if (armedNow) armed else R.string.msg_replay_double_arm_failed))
+                    // One toast: armed, when it's full, and how to save (#153).
+                    val window = replay.armedWindowSeconds()
+                    if (armedNow && window != null) {
+                        Log.i(TAG, "replay ready toast: $window s ($source)")
+                        val armed = if (source == SOURCE_EXTERNAL) R.plurals.msg_replay_trigger_armed else R.plurals.msg_replay_double_armed
+                        toast.show(resources.getQuantityString(armed, window, window))
+                    } else {
+                        toast.show(getString(R.string.msg_replay_double_arm_failed))
+                    }
                     return@launch
                 }
                 ReplayTriggerAction.SAVE -> Unit
@@ -648,17 +661,46 @@ class AssistantService : Service() {
             toast.show(getString(saving, replay.clipSeconds()))
             val result = replay.save()
             Log.i(TAG, "replay save ($source): $result")
-            sendBroadcast(Intent(ACTION_REPLAY_SAVED).setPackage(packageName).putExtra(EXTRA_REPLAY_RESULT, result))
+            sendBroadcast(replaySavedIntent(result))
             if (result.startsWith("error:")) toast.show(getString(R.string.msg_save_failed, result.removePrefix("error:")))
             // The chosen card was removed (#75): the clip still saved, on internal storage, and the toast says so.
             ClipSavedNotice.savedPath(result)?.let { announceClipSaved(it, fellBack = replay.lastSaveFellBack) }
         }
     }
 
+    /**
+     * The user just armed the Replay Buffer (turned it on, or a setting change restarted it): "Replay Buffer will be
+     * ready in N seconds" (#153). Automatic arms (service start, screen on, the player closing) don't call this.
+     */
+    private fun announceReplayReady() {
+        val window = replay.armedWindowSeconds() ?: return
+        Log.i(TAG, "replay ready toast: $window s")
+        toast.show(resources.getQuantityString(R.plurals.msg_replay_ready_in, window, window))
+    }
+
+    /** [ACTION_REPLAY_SAVED] for [result], with the clip and wait lengths when it was saved before the buffer was full (#153). */
+    private fun replaySavedIntent(result: String): Intent {
+        val intent = Intent(ACTION_REPLAY_SAVED).setPackage(packageName).putExtra(EXTRA_REPLAY_RESULT, result)
+        val early = replay.lastSaveEarly.takeUnless { result.startsWith("error:") } ?: return intent
+        Log.i(TAG, "replay early save: clip=${early.clipSeconds} s window=${early.windowSeconds} s fullIn=${early.fullInSeconds} s")
+        return intent
+            .putExtra(EXTRA_REPLAY_CLIP_SECONDS, early.clipSeconds)
+            .putExtra(EXTRA_REPLAY_WINDOW_SECONDS, early.windowSeconds)
+            .putExtra(EXTRA_REPLAY_FULL_IN_SECONDS, early.fullInSeconds)
+    }
+
     /** A clip was saved at [path]: a toast and a notification, both with View, which opens it in the player (#48). */
     private fun announceClipSaved(path: String, fellBack: Boolean = false) {
-        val msg = if (fellBack) R.string.msg_replay_saved_to_internal else R.string.msg_replay_clip_saved
-        toast.show(getString(msg), getString(R.string.notif_clip_saved_view)) {
+        // Saved before the buffer was full (#153): the same toast says how long the clip is and when clips are full.
+        val early = replay.lastSaveEarly
+        val msg = when {
+            fellBack -> getString(R.string.msg_replay_saved_to_internal)
+            early != null -> resources.getQuantityString(
+                R.plurals.msg_replay_saved_early, early.fullInSeconds, early.clipSeconds, early.windowSeconds, early.fullInSeconds,
+            )
+            else -> getString(R.string.msg_replay_clip_saved)
+        }
+        toast.show(msg, getString(R.string.notif_clip_saved_view)) {
             Log.i(TAG, "clip-saved: view from toast")
             ReplayPlayerActivity.launch(applicationContext, path)
         }
@@ -846,6 +888,10 @@ class AssistantService : Service() {
         const val ACTION_REPLAY_SAVE = "jr.brian.commandpannel.action.REPLAY_SAVE"
         const val ACTION_REPLAY_SAVED = "jr.brian.commandpannel.action.REPLAY_SAVED"
         const val EXTRA_REPLAY_RESULT = "replay_result"
+        /** On [ACTION_REPLAY_SAVED] only for a save before the buffer was full (#153). */
+        const val EXTRA_REPLAY_CLIP_SECONDS = "replay_clip_seconds"
+        const val EXTRA_REPLAY_WINDOW_SECONDS = "replay_window_seconds"
+        const val EXTRA_REPLAY_FULL_IN_SECONDS = "replay_full_in_seconds"
         /** Restart a running Replay Buffer so a changed capture setting applies now; answered by [ACTION_REPLAY_REARMED]. */
         const val ACTION_REPLAY_REARM = "jr.brian.commandpannel.action.REPLAY_REARM"
         const val ACTION_REPLAY_REARMED = "jr.brian.commandpannel.action.REPLAY_REARMED"

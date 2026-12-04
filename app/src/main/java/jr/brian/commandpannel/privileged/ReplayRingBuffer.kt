@@ -329,6 +329,9 @@ class ReplayRingBuffer(
         (newest.ptsUs - oldest.ptsUs).coerceAtLeast(0L)
     }
 
+    /** How much of the window a save would cover now (#153): the buffered video span, capped at [windowUs]. */
+    fun fill(): ReplayFill = ReplayFill.of(bufferedDurationUs(), windowUs)
+
     /**
      * Cuts a clip of the last [windowUs] without copying it: the packets point into the ring's chunks, which stay
      * pinned until [Slice.Clip.release]. The caller must release the clip once it is written, success or not.

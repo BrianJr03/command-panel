@@ -75,6 +75,13 @@ class ReplayBufferController(
     @Volatile var lastSaveFellBack: Boolean = false
         private set
 
+    /** Set by a successful [save] cut before the buffer was full (#153), else `null`. */
+    @Volatile var lastSaveEarly: jr.brian.commandpannel.privileged.ReplayEarlySave? = null
+        private set
+
+    /** The armed capture's window in seconds, or `null` when not armed (#153: the "ready in" toast). */
+    fun armedWindowSeconds(): Int? = engine.fill()?.windowSeconds
+
     /**
      * The clips folder: the user's custom folder while it still exists, else TCP Clips. A custom folder deleted outside
      * the app is dropped (pref cleared) rather than silently recreated. If the check itself fails, the folder is kept.
@@ -132,6 +139,7 @@ class ReplayBufferController(
     /** Saves the buffered clip (it waits on audio and the root copy). Returns the saved path, or `error:<code>`. */
     suspend fun save(): String {
         val startedMs = android.os.SystemClock.elapsedRealtime()
+        lastSaveEarly = null
         // Everything read from the running capture is read here, under [cutLock]; the rest works on the cut clip.
         val cut = cutLock.withLock {
             if (!engine.isRunning) return "error:${ScreenRecorderEngine.REPLAY_ERR_NOT_ARMED}"
@@ -142,6 +150,7 @@ class ReplayBufferController(
                 engine.slice(), format, engine.audioFormat, engine.target.mode,
                 engine.allocatedBytes(), engine.peakAllocatedBytes(),
                 ReplayStats.configKey(preset(), windowSeconds(), engine.target, fps()),
+                engine.fill(),
             )
         }
         val (slice, format, audioFormat, mode) = cut
@@ -203,6 +212,7 @@ class ReplayBufferController(
                 // Auto-delete old clips (#50), in the background so the save reports right away.
                 ClipAutoDelete.afterSave(context, privileged, path, bytes)
                 if (recordStats) recordStats(cut, bytes, slice.durationUs, android.os.SystemClock.elapsedRealtime() - startedMs)
+                lastSaveEarly = jr.brian.commandpannel.privileged.ReplayEarlySave.of(cut.fill, slice.durationUs)
                 return path
             }
         }
@@ -229,6 +239,8 @@ class ReplayBufferController(
         val bufferBytes: Long,
         val peakBytes: Long,
         val configKey: String,
+        /** How full the ring was when the clip was cut (#153). */
+        val fill: jr.brian.commandpannel.privileged.ReplayFill?,
     )
 
     companion object {

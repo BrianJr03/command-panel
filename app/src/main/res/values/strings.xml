@@ -357,6 +357,8 @@
     <string name="settings_replay_fps_note">60 FPS uses more memory, storage and battery.</string>
     <string name="settings_replay_quality">Quality</string>
     <string name="settings_replay_save_now">Save clip now</string>
+    <!-- Under Save clip now while the armed buffer is still filling (#153) -->
+    <string name="settings_replay_fill_ready">%1$d of %2$d s ready to save</string>
     <string name="settings_replay_game_audio">Game audio</string>
     <string name="settings_replay_game_audio_desc">Record what you hear, while it keeps playing. Some apps block recording, so their clips are silent.</string>
     <string name="settings_replay_mic">Microphone</string>
@@ -1155,8 +1157,29 @@
     <string name="msg_replay_double_saving_top">TOP | Saving %1$d sec clip…</string>
     <string name="msg_replay_double_saving_bottom">BOTTOM | Saving %1$d sec clip…</string>
     <string name="msg_replay_double_saving_both">BOTH | Saving %1$d sec clip…</string>
-    <string name="msg_replay_double_armed">Replay buffer on. Double-press again to save a clip.</string>
-    <string name="msg_replay_trigger_armed">Replay buffer on. Trigger again to save a clip.</string>
+    <plurals name="msg_replay_double_armed">
+        <item quantity="one">Replay Buffer will be ready in %1$d second. Double-press again to save a clip.</item>
+        <item quantity="other">Replay Buffer will be ready in %1$d seconds. Double-press again to save a clip.</item>
+    </plurals>
+    <plurals name="msg_replay_trigger_armed">
+        <item quantity="one">Replay Buffer will be ready in %1$d second. Trigger again to save a clip.</item>
+        <item quantity="other">Replay Buffer will be ready in %1$d seconds. Trigger again to save a clip.</item>
+    </plurals>
+    <!-- Toast when the user turns Replay Buffer on or a setting change restarts it (#153); %1$d is the window -->
+    <plurals name="msg_replay_ready_in">
+        <item quantity="one">Replay Buffer will be ready in %1$d second</item>
+        <item quantity="other">Replay Buffer will be ready in %1$d seconds</item>
+    </plurals>
+    <!-- A save before the buffer is full (#153): %1$d clip length, %2$d window, %3$d seconds until full (the quantity) -->
+    <plurals name="msg_replay_saved_early">
+        <item quantity="one">Saved a %1$d s clip. Full %2$d s clips in %3$d second.</item>
+        <item quantity="other">Saved a %1$d s clip. Full %2$d s clips in %3$d seconds.</item>
+    </plurals>
+    <!-- Same, from Save clip now in the companion, with where it went (%4$s) -->
+    <plurals name="msg_replay_saved_early_to">
+        <item quantity="one">Saved a %1$d s clip to %4$s. Full %2$d s clips in %3$d second.</item>
+        <item quantity="other">Saved a %1$d s clip to %4$s. Full %2$d s clips in %3$d seconds.</item>
+    </plurals>
     <string name="msg_replay_double_arm_failed">Couldn\'t start the replay buffer</string>
     <string name="msg_replay_clip_saved">Clip saved</string>
     <string name="msg_trigger_not_running">Command Panel isn\'t running</string>

@@ -103,7 +103,10 @@ class ReplayCaptureEngine(
             this.target = target
             running = true
             drainThread = thread(name = "replay-drain") { drainLoop() }
-            if (publishLive) ReplayStatsStore.attachLive(liveReader)
+            if (publishLive) {
+                ReplayStatsStore.attachLive(liveReader)
+                ReplayFillStatus.attach(fillReader)
+            }
             Log.i(TAG, "replay capture armed: $target audio=${audio != null} ${layout.width}x${layout.height} @ ${bitRate / 1_000_000}Mbps $tuning, cap=${capacity / 1024 / 1024}MB heapMax=${Runtime.getRuntime().maxMemory() / 1024 / 1024}MB")
             true
         } catch (t: Throwable) {
@@ -229,7 +232,9 @@ class ReplayCaptureEngine(
         val encoder = codec ?: return
         val buffer = ring ?: return
         val info = MediaCodec.BufferInfo()
+        val fillLog = FillLog()
         while (running) {
+            fillLog.tick(buffer)
             val index = try {
                 // Returns as soon as a packet is ready; the timeout only paces the loop while nothing is encoded.
                 encoder.dequeueOutputBuffer(info, DRAIN_TIMEOUT_US)
@@ -251,6 +256,38 @@ class ReplayCaptureEngine(
         }
     }
 
+    /**
+     * Logs the ring filling up after arming (#153), so a device check can follow it: every [STEP_SECONDS] of ready
+     * time, then once when the window is full. Checks at most once a second, and stops once full.
+     */
+    private class FillLog {
+        private var nextCheckMs = 0L
+        private var lastStep = -1
+        private var done = false
+
+        fun tick(ring: ReplayRingBuffer) {
+            if (done) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now < nextCheckMs) return
+            nextCheckMs = now + 1_000L
+            val fill = ring.fill()
+            if (fill.isFull) {
+                done = true
+                Log.i(TAG, "replay fill: full, ${fill.readySeconds} of ${fill.windowSeconds} s ready")
+                return
+            }
+            val step = fill.readySeconds / STEP_SECONDS
+            if (step != lastStep) {
+                lastStep = step
+                Log.i(TAG, "replay fill: ${fill.readySeconds} of ${fill.windowSeconds} s ready")
+            }
+        }
+
+        private companion object {
+            const val STEP_SECONDS = 5
+        }
+    }
+
     /** Cuts a clip of the last [windowUs] (defaults to the armed window), or null if nothing is buffered yet. */
     fun slice(): ReplayRingBuffer.Slice? = ring?.slice()
 
@@ -265,10 +302,16 @@ class ReplayCaptureEngine(
 
     private val liveReader: () -> Long = ::allocatedBytes
 
+    /** The ring's fill (#153), or null when not running. */
+    fun fill(): ReplayFill? = ring?.fill()
+
+    private val fillReader: () -> ReplayFill? = ::fill
+
     @Synchronized
     fun stop() {
         running = false
         ReplayStatsStore.detachLive(liveReader)
+        ReplayFillStatus.detach(fillReader)
         audio?.stop()
         audio = null
         ReplaySoundStatus.update(videoOnly = false)

@@ -18,6 +18,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Replay Buffer section, Capture card
   - Spot: none
   - Callout: Pick 30 or 60 FPS for Replay Buffer clips under Frame rate. 60 FPS is smoother but uses more memory, storage and battery.
+- **See when Replay Buffer is ready** (#153)
+  - Where: Replay Buffer section, Capture card (under Save clip now)
+  - Spot: none
+  - Callout: After you turn Replay Buffer on, a toast tells you when it will be ready, and the card counts up the seconds ready to save. Saving early tells you how long until full-length clips.
 
 ## v0.17.0
 

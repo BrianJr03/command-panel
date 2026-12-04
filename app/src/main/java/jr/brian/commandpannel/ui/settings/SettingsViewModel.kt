@@ -512,7 +512,17 @@ class SettingsViewModel @Inject constructor(
         app.registerReceiver(object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: Intent) {
                 val result = i.getStringExtra(AssistantService.EXTRA_REPLAY_RESULT).orEmpty()
-                val msg = if (result.startsWith("error:")) app.getString(R.string.msg_save_failed, result.removePrefix("error:")) else app.getString(R.string.msg_saved_to, result)
+                val fullIn = i.getIntExtra(AssistantService.EXTRA_REPLAY_FULL_IN_SECONDS, 0)
+                val msg = when {
+                    result.startsWith("error:") -> app.getString(R.string.msg_save_failed, result.removePrefix("error:"))
+                    // Saved before the buffer was full (#153): say how long it is and when clips are full length.
+                    fullIn > 0 -> app.resources.getQuantityString(
+                        R.plurals.msg_replay_saved_early_to, fullIn,
+                        i.getIntExtra(AssistantService.EXTRA_REPLAY_CLIP_SECONDS, 0),
+                        i.getIntExtra(AssistantService.EXTRA_REPLAY_WINDOW_SECONDS, 0), fullIn, result,
+                    )
+                    else -> app.getString(R.string.msg_saved_to, result)
+                }
                 // The service drops a custom folder that was deleted, so re-read it to show where clips go now.
                 _state.value = withReplayLocation(_state.value, readReplayClipsLocation()).copy(replayMessage = msg)
                 runCatching { c.unregisterReceiver(this) }
