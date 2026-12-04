@@ -6,9 +6,16 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+## v0.17.0
+
+- **Clear all tasks keeps the home app** (#142)
+  - Where: panel: Clear all tasks
+  - Spot: none
+  - Callout: Clear all tasks now recognizes the Thor's home app and never clears it.
+
 - **Swap screens tile** (#143)
   - Where: Panel > Tiles, tile picker (Tools: Swap Screens), then panel: the Swap Screens tile
-  - Spot: TILE_PICKER
+  - Spot: SWAP_SCREENS_TILE
   - Callout: Add the Swap Screens tile and tap it on the panel to move the top screen's app to the bottom screen and the bottom one's to the top. Needs root.
 - **Swap screens button** (#143)
   - Where: Panel > Nav Bar, Swap Screens button switch (under Hide button names), then panel: Screen mode tab

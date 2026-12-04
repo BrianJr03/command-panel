@@ -262,9 +262,9 @@ internal val TOUR_STEPS: List<TourStep> = run {
 
 /**
  * The version the newest what's-new tour belongs to, pinned at "ship it" to the release that brought those changes.
- * The next release's tour goes under its own key. Pinned to the shipped v0.16.3.
+ * The next release's tour goes under its own key. Pinned to the shipped v0.17.0.
  */
-internal const val WHATS_NEW_TOUR_VERSION = "0.16.3"
+internal const val WHATS_NEW_TOUR_VERSION = "0.17.0"
 
 /** The opening step of a what's-new tour: "What's new in <version>", with no section or spotlight. */
 private fun whatsNewIntro(version: String) =
@@ -281,6 +281,17 @@ private val whatsNewDone = TourStep(null, null, R.string.tour_whats_new_done_tit
 internal val WHATS_NEW_TOURS: Map<String, List<TourStep>> = mapOf(
     WHATS_NEW_TOUR_VERSION to listOf(
         whatsNewIntro(WHATS_NEW_TOUR_VERSION),
+        // Swap Screens (#141 to #144): the tile, the Screen mode button, then the apps it leaves alone.
+        TourStep(SettingsCategory.QUICK_TOGGLES, TourSpot.SWAP_SCREENS_TILE, R.string.tile_name_swap_screens, R.string.tour_new_swap_tile_body),
+        TourStep(SettingsCategory.NAV_BAR, TourSpot.SWAP_SCREENS_NAV_BUTTON, R.string.settings_nav_swap_screens_button, R.string.tour_new_swap_button_body),
+        TourStep(SettingsCategory.GENERAL, TourSpot.SWAP_SCREENS_EXCLUDED, R.string.settings_swap_excluded_title, R.string.tour_new_swap_excluded_body),
+        TourStep(null, null, R.string.tour_new_general_groups_title, R.string.tour_new_general_groups_body),
+        // Clear all tasks (#142), panel messages (#145) and the Hidden-API check (#138).
+        TourStep(null, null, R.string.tour_new_fixes_v017_title, R.string.tour_new_fixes_v017_body),
+        whatsNewDone,
+    ),
+    "0.16.3" to listOf(
+        whatsNewIntro("0.16.3"),
         TourStep(SettingsCategory.GENERAL, TourSpot.CRASH_REPORTS, R.string.settings_crash_title, R.string.tour_new_crash_reports_body),
         whatsNewDone,
     ),

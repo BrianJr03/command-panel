@@ -15,8 +15,8 @@ android {
         applicationId = "jr.brian.commandpannel"
         minSdk = 33
         targetSdk = 37
-        versionCode = 27
-        versionName = "0.16.3"
+        versionCode = 28
+        versionName = "0.17.0"
     }
 
     buildTypes {

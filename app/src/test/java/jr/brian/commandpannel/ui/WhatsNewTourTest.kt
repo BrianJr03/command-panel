@@ -56,6 +56,19 @@ class WhatsNewTourTest {
     @Test
     fun `the pinned tour covers its notes`() {
         val steps = whatsNewTourFor(WHATS_NEW_TOUR_VERSION)!!
+        // Intro, the Swap Screens tile, button and apps that stay put, General's headings, fixes, done.
+        assertEquals(7, steps.size)
+        val tile = steps.single { it.spot == TourSpot.SWAP_SCREENS_TILE }
+        assertEquals(SettingsCategory.QUICK_TOGGLES, tile.section)
+        val button = steps.single { it.spot == TourSpot.SWAP_SCREENS_NAV_BUTTON }
+        assertEquals(SettingsCategory.NAV_BAR, button.section)
+        val excluded = steps.single { it.spot == TourSpot.SWAP_SCREENS_EXCLUDED }
+        assertEquals(SettingsCategory.GENERAL, excluded.section)
+    }
+
+    @Test
+    fun `the 0_16_3 tour still covers its notes`() {
+        val steps = whatsNewTourFor("0.16.3")!!
         // Intro, the Crash reports card at the bottom of General, done.
         assertEquals(3, steps.size)
         val crash = steps.single { it.titleRes == R.string.settings_crash_title }
