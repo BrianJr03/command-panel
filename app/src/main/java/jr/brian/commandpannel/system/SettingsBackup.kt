@@ -33,8 +33,6 @@ object SettingsBackup {
         SystemShadePrefs.ENABLED, SystemShadePrefs.NOTIFICATIONS, SystemShadePrefs.MEDIA,
         // Swap Screens' apps to leave alone (#144), a String set.
         SwapScreensPrefs.EXCLUDED,
-        // "Open ThorKBM when a text field is selected" (#147).
-        KeyboardAutoOpen.PREF,
     ) + RailLayout.KEYS
 
     /** Serializes the exported prefs to JSON. Pure, so it is unit-tested. */

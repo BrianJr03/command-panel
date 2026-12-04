@@ -11,7 +11,6 @@ import android.os.Message
 import android.os.Messenger
 import android.os.SystemClock
 import android.util.Log
-import jr.brian.commandpannel.BuildConfig
 import jr.brian.commandpannel.system.Prefs
 
 /**
@@ -35,8 +34,6 @@ class PanelPluginSession(
     private val prefs = Prefs.of(context)
 
     private var connection: Connection? = null
-    /** The next [bind] is for a session started with the debug-only untrusted override. */
-    private var startUntrusted = false
     private var stale: ServiceConnection? = null
     private val tick = Runnable {
         val phase = swap.phase
@@ -51,11 +48,8 @@ class PanelPluginSession(
     /** See [PanelPluginSwap.keepsPluginOnShow]. */
     fun keepsPluginOnShow(auto: Boolean): Boolean = swap.keepsPluginOnShow(auto)
 
-    /**
-     * Opens [plugin] in the panel's place. False when it can't start (a session is busy, no bottom screen). [untrusted]
-     * is the debug-only start broadcast's override: the plugin's replies are then checked by package only.
-     */
-    fun start(plugin: PanelPlugin, untrusted: Boolean = false): Boolean {
+    /** Opens [plugin] in the panel's place. False when it can't start (a session is busy, no bottom screen). */
+    fun start(plugin: PanelPlugin): Boolean {
         if (swap.busy) {
             Log.i(TAG, "start ${plugin.key} ignored: session ${swap.key} is ${swap.phase}")
             return false
@@ -65,29 +59,7 @@ class PanelPluginSession(
             return false
         }
         Log.i(TAG, "start ${plugin.key} v${plugin.version}")
-        startUntrusted = untrusted
         run(swap.start(plugin.key, plugin.version))
-        return true
-    }
-
-    /**
-     * [plugin] asked to be shown (`MSG_REQUEST_SHOW`, contract v2): starts a session as [start] does, but only while
-     * the panel owns a visible bottom [screen] ([PanelPluginSwap.requestIgnoredBecause]). False when ignored; the plugin
-     * gets no reply either way until `MSG_SHOW`.
-     */
-    fun request(plugin: PanelPlugin, screen: PanelPluginSwap.Screen): Boolean {
-        val why = swap.requestIgnoredBecause(screen)
-            ?: if (bottomDisplayId() == null) "no bottom display" else null
-        if (why != null) {
-            Log.i(TAG, "request from ${plugin.key} ignored: $why")
-            return false
-        }
-        // The session still binds on its own (same intent as the watch's standby bind), but the service is already
-        // bound and running, so Android hands back the cached binder within a main-loop hop and MSG_SHOW follows at
-        // once: well inside the 3 s in which ThorKBM counts the session as answering its request.
-        Log.i(TAG, "request from ${plugin.key}: start v${plugin.version}")
-        startUntrusted = false
-        run(swap.onRequestShow(plugin.key, plugin.version, screen))
         return true
     }
 
@@ -171,7 +143,7 @@ class PanelPluginSession(
     private fun apply(effect: PanelPluginSwap.Effect, conn: Connection?) {
         when (effect) {
             is PanelPluginSwap.Effect.Bind -> bind(effect.key)
-            is PanelPluginSwap.Effect.SendShow -> sendShow(effect.version, effect.requested)
+            is PanelPluginSwap.Effect.SendShow -> sendShow(effect.version)
             PanelPluginSwap.Effect.HidePanel -> {
                 hidePanel()
                 Log.i(TAG, "shown: panel hidden, owner=${swap.owner}")
@@ -188,8 +160,7 @@ class PanelPluginSession(
 
     private fun bind(key: String) {
         val component = ComponentName.unflattenFromString(key)
-        val conn = Connection(swap.sessionId, component?.packageName.orEmpty(), startUntrusted && BuildConfig.DEBUG)
-        startUntrusted = false
+        val conn = Connection(swap.sessionId, component?.packageName.orEmpty())
         connection = conn
         prefs.edit().putString(PREF_SESSION, key).apply()
         val bound = component != null && runCatching {
@@ -200,7 +171,7 @@ class PanelPluginSession(
         if (!bound) main.post { run(swap.onDied(conn.session)) }
     }
 
-    private fun sendShow(version: Int, requested: Boolean) {
+    private fun sendShow(version: Int) {
         val conn = connection ?: return
         val display = bottomDisplayId()
         val messenger = conn.messenger
@@ -209,13 +180,9 @@ class PanelPluginSession(
             run(swap.onDied(conn.session))
             return
         }
-        val msg = Message.obtain(null, PanelPluginContract.MSG_SHOW, display, version).apply {
-            replyTo = conn.replies
-            // Contract v2: whether this session answers the plugin's own MSG_REQUEST_SHOW. A v1 plugin never reads it.
-            data = android.os.Bundle().apply { putBoolean(PanelPluginContract.EXTRA_REQUESTED, requested) }
-        }
+        val msg = Message.obtain(null, PanelPluginContract.MSG_SHOW, display, version).apply { replyTo = conn.replies }
         val ok = runCatching { messenger.send(msg) }.onFailure { Log.w(TAG, "MSG_SHOW failed", it) }.isSuccess
-        Log.i(TAG, "MSG_SHOW sent display=$display version=$version requested=$requested ok=$ok")
+        Log.i(TAG, "MSG_SHOW sent display=$display version=$version ok=$ok")
         if (!ok) run(swap.onDied(conn.session))
     }
 
@@ -241,14 +208,13 @@ class PanelPluginSession(
     }
 
     /** One session's binding, and the Messenger the plugin replies to. */
-    private inner class Connection(val session: Int, val packageName: String, val untrusted: Boolean) : ServiceConnection {
+    private inner class Connection(val session: Int, val packageName: String) : ServiceConnection {
         var messenger: Messenger? = null
 
         val replies = Messenger(Handler(Looper.getMainLooper()) { msg -> onReply(msg); true })
 
         private fun onReply(msg: Message) {
-            // Contract v2: the plugin checks us, we check it.
-            if (!PanelPluginTrust.isAllowedSender(context.packageManager, msg.sendingUid, packageName, untrusted)) {
+            if (!fromPlugin(msg.sendingUid)) {
                 Log.w(TAG, "ignored message ${msg.what} from uid ${msg.sendingUid}")
                 return
             }
@@ -264,6 +230,10 @@ class PanelPluginSession(
                 else -> Log.w(TAG, "unknown message ${msg.what} from $packageName")
             }
         }
+
+        /** The sender is the plugin's own package (contract: the plugin checks us, we check it). */
+        private fun fromPlugin(uid: Int): Boolean =
+            uid >= 0 && context.packageManager.getPackagesForUid(uid)?.contains(packageName) == true
 
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             if (connection !== this) return

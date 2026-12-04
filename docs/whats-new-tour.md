@@ -27,10 +27,6 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: panel: messages from tiles (ClusterTune, Swap Screens and others)
   - Spot: none
   - Callout: In Only bottom screen mode, the panel's messages now show on the bottom screen, where you can see them.
-- **Open ThorKBM when a text field is selected** (#147)
-  - Where: Keyboard, In the panel card, Open ThorKBM when a text field is selected switch (needs ThorKBM 2.4 or later)
-  - Spot: new: THORKBM_AUTO_OPEN
-  - Callout: Turn this on and selecting a text box on the top screen swaps ThorKBM onto the bottom screen. When you leave the text box, the panel comes back.
 
 ## v0.16.3
 

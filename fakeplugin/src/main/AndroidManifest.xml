@@ -38,7 +38,7 @@
             </intent-filter>
             <meta-data
                 android:name="jr.brian.commandpanel.plugin.VERSION"
-                android:value="3" />
+                android:value="2" />
         </service>
 
         <!-- Same plugin with no version meta-data: must never be listed or started. -->

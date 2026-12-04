@@ -25,7 +25,6 @@ import jr.brian.commandpannel.overlay.OverlayHost
 import jr.brian.commandpannel.plugin.PanelPluginRegistry
 import jr.brian.commandpannel.plugin.PanelPluginSession
 import jr.brian.commandpannel.plugin.PluginNavPrefs
-import jr.brian.commandpannel.system.KeyboardAutoOpen
 import jr.brian.commandpannel.plugin.PanelPluginSwap.EndReason
 import jr.brian.commandpannel.system.DisplayTopology
 import jr.brian.commandpannel.system.KeyboardTile
@@ -96,8 +95,6 @@ class AssistantService : Service() {
     /** Installed Panel plugins (their nav buttons) and the session that hands them the bottom screen (#19). */
     private lateinit var plugins: PanelPluginRegistry
     private lateinit var pluginSession: PanelPluginSession
-    /** The standby bind for "Open ThorKBM when a text field is selected" (#147). */
-    private lateinit var pluginWatch: jr.brian.commandpannel.plugin.PanelPluginWatch
     private val handler = Handler(Looper.getMainLooper())
     /** Double-press feedback; our own window, since system toasts are dropped while the app has no window showing. */
     private val toast by lazy { jr.brian.commandpannel.overlay.OverlayToast(applicationContext) }
@@ -236,11 +233,6 @@ class AssistantService : Service() {
             }
             // The Swap screens tile's press (#143): guards, panel hide, swap and message, logged as `ScreenSwap: press:`.
             ACTION_DEBUG_SWAP_SCREENS_TILE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.SWAP_SCREENS.key)
-            // "Open ThorKBM when a text field is selected" (#147), for scripts; the pref listener updates the watch.
-            ACTION_DEBUG_KEYBOARD_AUTO_OPEN -> if (BuildConfig.DEBUG) {
-                Prefs.of(applicationContext).edit()
-                    .putBoolean(KeyboardAutoOpen.PREF, intent.getBooleanExtra(EXTRA_ENABLE, false)).apply()
-            }
             // Seeds (or removes) a look with a background image, or presses the Background image tile, for scripts (#57, #58).
             ACTION_DEBUG_BACKGROUND -> if (BuildConfig.DEBUG) {
                 if (intent.getBooleanExtra(jr.brian.commandpannel.system.BackgroundImageDebug.EXTRA_PRESS_TILE, false)) {
@@ -310,7 +302,6 @@ class AssistantService : Service() {
             showPanel = { onVisible -> overlay.show(onVisible) },
             hidePanel = { overlay.hide() },
         )
-        pluginWatch = jr.brian.commandpannel.plugin.PanelPluginWatch(applicationContext, ::onPluginRequest)
         val overlayActions = PanelActions(repository, ::startPanelPlugin, ::openKeyboard, ::openReplayStudio)
         overlay = OverlayHost(
             this,
@@ -383,8 +374,6 @@ class AssistantService : Service() {
         // A plugin left showing by a service that died mid-session is told to hide; then list what's installed.
         pluginSession.clearStale()
         plugins.refresh()
-        // Auto-open follows the plugin list (a ThorKBM installed, updated or removed).
-        scope.launch { plugins.plugins.collect { updatePluginWatch() } }
         scope.launch {
             privileged.initialize(applicationContext)
             repository.start(scope)
@@ -424,7 +413,6 @@ class AssistantService : Service() {
     private val navHiddenPlugins = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
     private val navPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
         if (key == PluginNavPrefs.KEY) navHiddenPlugins.value = PluginNavPrefs.parse(p.getString(PluginNavPrefs.KEY, null))
-        if (key == KeyboardAutoOpen.PREF) updatePluginWatch()
     }
 
     override fun onDestroy() {
@@ -441,8 +429,6 @@ class AssistantService : Service() {
         if (hardwareRunning) tapWaker.stop()
         runCatching { replay.disarm() }
         quickLaunchReturn.cancel()
-        // MSG_WATCH 0 and unbind first; the session then sends its own MSG_HIDE, if one is up.
-        pluginWatch.destroy()
         pluginSession.destroy()
         repository.stop()
         // The service going away keeps the blank state, so a restart covers the panel again.
@@ -526,39 +512,6 @@ class AssistantService : Service() {
         }.onFailure { Log.w(TAG, "replay studio tile: couldn't open the companion", it) }
     }
 
-    /**
-     * Keeps the auto-open standby bind (#147) in step: on while "Open ThorKBM when a text field is selected" is on, the
-     * standby decision is made and is off, and a listed ThorKBM can ask to be shown ([KeyboardAutoOpen.target]).
-     */
-    private fun updatePluginWatch() {
-        if (!::pluginWatch.isInitialized) return
-        val enabled = Prefs.of(applicationContext).getBoolean(KeyboardAutoOpen.PREF, false)
-        val target = KeyboardAutoOpen.target(
-            plugins.plugins.value, enabled, standby = standby || !standbyDecided,
-            key = { it.key }, canAutoShow = { it.canAutoShow },
-        )
-        pluginWatch.setTarget(target)
-    }
-
-    /**
-     * The watched ThorKBM asked for the bottom screen (`MSG_REQUEST_SHOW`: a text field got focus, #147). Starts the same
-     * session as the Keyboard tile, but only while the panel owns a visible bottom screen; otherwise it's ignored.
-     */
-    private fun onPluginRequest(requested: jr.brian.commandpannel.plugin.PanelPlugin) {
-        // The switch or the list may have changed since the message was sent.
-        val plugin = plugins.find(requested.key)?.takeIf { pluginWatch.target?.key == it.key } ?: run {
-            Log.i(TAG, "plugin request from ${requested.key} ignored: not watched")
-            return
-        }
-        val screen = jr.brian.commandpannel.plugin.PanelPluginSwap.Screen(
-            panelShowing = overlay.isShowing,
-            blanked = screenMode.isBottomBlanked(),
-            standby = standby || !standbyDecided,
-            screenOn = !screenOff,
-        )
-        if (pluginSession.request(plugin, screen)) quickLaunchReturn.cancel()
-    }
-
     private fun startPanelPlugin(key: String) {
         if (standby || screenMode.isBottomBlanked()) {
             Log.i(TAG, "plugin $key not started: standby=$standby blanked=${screenMode.isBottomBlanked()}")
@@ -594,7 +547,7 @@ class AssistantService : Service() {
             quickLaunchReturn.cancel()
             // The panel is normally up when a tile is picked; a script may start from anywhere.
             overlay.show()
-            pluginSession.start(plugin, untrusted = allowUntrusted)
+            pluginSession.start(plugin)
         }
     }
 
@@ -766,8 +719,6 @@ class AssistantService : Service() {
         standby = active
         coexistence.standby = active
         Log.i(TAG, "standby=$active")
-        // Auto-open's standby bind goes (MSG_WATCH 0) on standby and comes back when it ends.
-        updatePluginWatch()
         if (active) {
             quickLaunchReturn.cancel()
             pluginSession.end(EndReason.STANDBY)
@@ -839,7 +790,6 @@ class AssistantService : Service() {
             addAction(ACTION_DEBUG_CLUSTERTUNE_CYCLE)
             addAction(ACTION_DEBUG_SWAP_SCREENS)
             addAction(ACTION_DEBUG_SWAP_SCREENS_TILE)
-            addAction(ACTION_DEBUG_KEYBOARD_AUTO_OPEN)
         }
     }
 
@@ -943,11 +893,6 @@ class AssistantService : Service() {
          * then `press: toast=<none|nothing|excluded|failed|no_root|no_bottom_screen>`.
          */
         const val ACTION_DEBUG_SWAP_SCREENS_TILE = "jr.brian.commandpannel.action.DEBUG_SWAP_SCREENS_TILE"
-        /**
-         * Debug builds only: turns "Open ThorKBM when a text field is selected" (#147) on or off ([EXTRA_ENABLE]). The
-         * watch logs, tag `PanelPlugin`, `watch <key>`, `MSG_WATCH 1 sent ...` / `watch <key> stopped`.
-         */
-        const val ACTION_DEBUG_KEYBOARD_AUTO_OPEN = "jr.brian.commandpannel.action.DEBUG_KEYBOARD_AUTO_OPEN"
         /** From Replay Studio's player: it's in front (sent again every minute as a check-in); pauses the buffer. */
         const val ACTION_REPLAY_PLAYER_OPEN = "jr.brian.commandpannel.action.REPLAY_PLAYER_OPEN"
         /** From Replay Studio's player: it left the front; the buffer re-arms if the user has it on. */

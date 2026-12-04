@@ -1,9 +1,7 @@
 package jr.brian.commandpannel.plugin
 
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import jr.brian.commandpannel.BuildConfig
 import java.security.MessageDigest
 
 /**
@@ -42,16 +40,6 @@ object PanelPluginTrust {
     fun sessionVersion(pluginVersion: Int?, supported: Int = SUPPORTED_VERSION): Int? =
         pluginVersion?.takeIf { it in 1..supported }
 
-    /**
-     * The plugin's `META_AUTO_SHOW` meta-data (contract v2): true for a boolean true (`android:value="true"`) or the
-     * string "true" (`android:value="@string/..."`), any case. Anything else, or missing, is false.
-     */
-    fun parseAutoShow(raw: Any?): Boolean = when (raw) {
-        is Boolean -> raw
-        is String -> raw.trim().equals("true", ignoreCase = true)
-        else -> false
-    }
-
     /** [digest] as lowercase hex without `:` separators or spaces, the form [ALLOWED_CERTS] uses. */
     fun normalizeDigest(digest: String): String = digest.filterNot { it == ':' || it.isWhitespace() }.lowercase()
 
@@ -84,34 +72,6 @@ object PanelPluginTrust {
      */
     fun isListed(trusted: Boolean, debuggable: Boolean, debugBuild: Boolean): Boolean =
         trusted || (debugBuild && debuggable)
-
-    /**
-     * Whether a message from a plugin is acted on (contract v2: Command Panel checks the plugin as the plugin checks
-     * it). [senderPackages] are the packages of the message's `sendingUid` (null or empty when unknown), [expected] the
-     * plugin the message should come from, and [listed] whether that plugin passes [isListed] right now (or the session
-     * was started with the debug-only untrusted override); it's asked only once the package matches, since it reads the
-     * certificate.
-     */
-    fun isAllowedSender(senderPackages: Collection<String>?, expected: String, listed: () -> Boolean): Boolean =
-        senderPackages?.contains(expected) == true && listed()
-
-    /**
-     * [isAllowedSender] for a message's `sendingUid` [uid] against installed plugin [packageName]: its own package,
-     * signed with an allowlisted key, or debuggable in a debug build ([isListed]). [untrusted] (the debug-only start
-     * broadcast's override) skips the certificate part.
-     */
-    fun isAllowedSender(pm: PackageManager, uid: Int, packageName: String, untrusted: Boolean): Boolean {
-        if (uid < 0) return false
-        return isAllowedSender(pm.getPackagesForUid(uid)?.toList(), packageName) {
-            untrusted || isListed(
-                trusted = isTrustedPackage(pm, packageName),
-                debuggable = runCatching {
-                    pm.getApplicationInfo(packageName, 0).flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-                }.getOrDefault(false),
-                debugBuild = BuildConfig.DEBUG,
-            )
-        }
-    }
 
     /** True when installed [packageName] is signed only with allowlisted keys. */
     fun isTrustedPackage(pm: PackageManager, packageName: String, allowed: Set<String> = ALLOWED_CERTS): Boolean {

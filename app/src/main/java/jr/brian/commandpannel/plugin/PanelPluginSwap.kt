@@ -33,8 +33,6 @@ class PanelPluginSwap(
     enum class EndReason(val restorePanel: Boolean) {
         /** The plugin sent `MSG_CLOSED` (its Hide key, an error, an unknown reason). */
         PLUGIN_CLOSED(true),
-        /** The plugin sent `MSG_CLOSED` with `CLOSED_INPUT_DONE`: the text field it was shown for lost focus. */
-        INPUT_DONE(true),
         /**
          * The plugin sent `MSG_CLOSED` with `CLOSED_OPENED_ELSEWHERE`: its own UI is up on its own now, so the panel
          * stays hidden (the two would stack). The next AYN press shows it as usual.
@@ -64,23 +62,11 @@ class PanelPluginSwap(
         DEBUG(true),
     }
 
-    /**
-     * The bottom screen as a plugin's `MSG_REQUEST_SHOW` finds it: whether the panel is up on it ([panelShowing]), a
-     * screen mode blanked it ([blanked]), Command Panel is on [standby], and the screen is on (lid open, [screenOn]).
-     */
-    data class Screen(val panelShowing: Boolean, val blanked: Boolean, val standby: Boolean, val screenOn: Boolean)
-
-    /** Why a `MSG_REQUEST_SHOW` was ignored, checked in this order. */
-    enum class RequestIgnored { BUSY, STANDBY, SCREEN_OFF, BLANKED, PANEL_HIDDEN }
-
     sealed interface Effect {
         /** Bind the plugin service [key]. */
         data class Bind(val key: String) : Effect
-        /**
-         * Send `MSG_SHOW` with this session's [version] (the display id is the session's to fill in). [requested]: the
-         * session answers the plugin's `MSG_REQUEST_SHOW`, sent as `EXTRA_REQUESTED` (contract v2).
-         */
-        data class SendShow(val version: Int, val requested: Boolean = false) : Effect
+        /** Send `MSG_SHOW` with this session's [version] (the display id is the session's to fill in). */
+        data class SendShow(val version: Int) : Effect
         data object HidePanel : Effect
         data object ShowPanel : Effect
         data object SendHide : Effect
@@ -99,8 +85,6 @@ class PanelPluginSwap(
         private set
 
     private var version = 0
-    /** The session answers the plugin's `MSG_REQUEST_SHOW` ([onRequestShow]) rather than a tile press. */
-    private var requested = false
     private var deadline: Long? = null
 
     val owner: Owner get() = key?.takeIf { phase == Phase.ACTIVE }?.let { Owner.Plugin(it) } ?: Owner.Panel
@@ -115,46 +99,22 @@ class PanelPluginSwap(
      * Starts a session with plugin [key], speaking contract [version]. Ignored (no effects) while another session is
      * busy: the tile can only be picked while the panel is up, so a second tap during the handoff is a double tap.
      */
-    fun start(key: String, version: Int): List<Effect> = begin(key, version, requested = false)
-
-    private fun begin(key: String, version: Int, requested: Boolean): List<Effect> {
+    fun start(key: String, version: Int): List<Effect> {
         if (busy) return emptyList()
         sessionId++
         this.key = key
         this.version = version
-        this.requested = requested
         phase = Phase.BINDING
         deadline = now() + bindTimeoutMs
         return listOf(Effect.Bind(key))
     }
-
-    /**
-     * Why a plugin's request to be shown would be ignored right now, or null when it starts a session. A request only
-     * takes the bottom screen from the panel itself: never from a session in any phase, a blanked or dark screen, or
-     * another app while Command Panel is on standby or its panel is hidden.
-     */
-    fun requestIgnoredBecause(screen: Screen): RequestIgnored? = when {
-        busy -> RequestIgnored.BUSY
-        screen.standby -> RequestIgnored.STANDBY
-        !screen.screenOn -> RequestIgnored.SCREEN_OFF
-        screen.blanked -> RequestIgnored.BLANKED
-        !screen.panelShowing -> RequestIgnored.PANEL_HIDDEN
-        else -> null
-    }
-
-    /**
-     * `MSG_REQUEST_SHOW` from plugin [key] (contract v2): starts a normal session, as the tile would, when the panel
-     * owns a visible bottom screen ([requestIgnoredBecause]); otherwise no effects (and no reply to the plugin).
-     */
-    fun onRequestShow(key: String, version: Int, screen: Screen): List<Effect> =
-        if (requestIgnoredBecause(screen) != null) emptyList() else begin(key, version, requested = true)
 
     /** The service connected: send `MSG_SHOW` and wait for `MSG_SHOWN`. */
     fun onConnected(session: Int): List<Effect> {
         if (session != sessionId || phase != Phase.BINDING) return emptyList()
         phase = Phase.SHOWING
         deadline = now() + shownTimeoutMs
-        return listOf(Effect.SendShow(version, requested))
+        return listOf(Effect.SendShow(version))
     }
 
     /**
@@ -172,7 +132,6 @@ class PanelPluginSwap(
     fun onClosed(session: Int, reason: Int = PanelPluginContract.CLOSED_BY_USER): List<Effect> = when {
         session != sessionId -> emptyList()
         reason == PanelPluginContract.CLOSED_OPENED_ELSEWHERE -> end(EndReason.PLUGIN_OPENED_ELSEWHERE)
-        reason == PanelPluginContract.CLOSED_INPUT_DONE -> end(EndReason.INPUT_DONE)
         else -> end(EndReason.PLUGIN_CLOSED)
     }
 
