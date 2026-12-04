@@ -15,7 +15,12 @@ import kotlin.concurrent.thread
  * `helper/AudioCapture`) into a pipe; this AAC-encodes it and appends the packets to the shared [ReplayRingBuffer]
  * alongside the video. Timestamps come from [AudioPtsClock], on the video's clock.
  */
-class ReplayAudioEncoder(private val privileged: PrivilegedAccess, private val ring: ReplayRingBuffer) {
+class ReplayAudioEncoder(
+    private val privileged: PrivilegedAccess,
+    private val ring: ReplayRingBuffer,
+    /** The ring ran out of memory for an audio packet (#154); called on the encode thread, which then ends. */
+    private val onOutOfMemory: (OutOfMemoryError) -> Unit = {},
+) {
     private companion object {
         const val TAG = "ReplayAudio"
         const val SAMPLE_RATE = 48_000
@@ -106,6 +111,8 @@ class ReplayAudioEncoder(private val privileged: PrivilegedAccess, private val r
                 }
                 drain(enc, info)
             }
+        } catch (e: OutOfMemoryError) {
+            if (running) onOutOfMemory(e)
         } catch (t: Throwable) {
             if (running) Log.w(TAG, "audio encode loop ended", t)
         }

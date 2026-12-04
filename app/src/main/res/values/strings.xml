@@ -1153,6 +1153,8 @@
     <string name="msg_replay_rearming">Restarting the buffer with the new setting… The footage buffered so far is cleared.</string>
     <string name="msg_replay_rearmed">Buffer restarted with the new setting</string>
     <string name="msg_replay_rearm_failed">Couldn\'t restart the buffer. Turn it off and on to try again.</string>
+    <string name="msg_replay_out_of_memory">Replay Buffer stopped: not enough memory. Try a shorter Save last, a lower Quality or 30 FPS.</string>
+    <string name="msg_replay_save_out_of_memory">Couldn\'t save the clip: not enough memory. The Replay Buffer is still on, so try again in a moment.</string>
     <string name="msg_replay_saving">Saving clip…</string>
     <string name="msg_replay_double_saving_top">TOP | Saving %1$d sec clip…</string>
     <string name="msg_replay_double_saving_bottom">BOTTOM | Saving %1$d sec clip…</string>

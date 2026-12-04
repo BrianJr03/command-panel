@@ -233,6 +233,14 @@ class AssistantService : Service() {
             }
             // The Swap screens tile's press (#143): guards, panel hide, swap and message, logged as `ScreenSwap: press:`.
             ACTION_DEBUG_SWAP_SCREENS_TILE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.SWAP_SCREENS.key)
+            // Simulated out of memory (#154), for scripts: `--es where capture` (default) fails the ring's next new
+            // chunk while recording, `--es where save` fails the next save while it cuts its clip.
+            ACTION_DEBUG_REPLAY_OOM -> if (BuildConfig.DEBUG) {
+                val where = intent.getStringExtra(EXTRA_WHERE) ?: "capture"
+                if (where == "save") jr.brian.commandpannel.privileged.ReplayDebugFaults.failNextSave()
+                else jr.brian.commandpannel.privileged.ReplayDebugFaults.failNextChunk()
+                Log.i(TAG, "debug replay oom armed: $where")
+            }
             // Seeds (or removes) a look with a background image, or presses the Background image tile, for scripts (#57, #58).
             ACTION_DEBUG_BACKGROUND -> if (BuildConfig.DEBUG) {
                 if (intent.getBooleanExtra(jr.brian.commandpannel.system.BackgroundImageDebug.EXTRA_PRESS_TILE, false)) {
@@ -295,6 +303,11 @@ class AssistantService : Service() {
         coexistence = StockCoexistence(applicationContext, privileged, scope)
         tapWaker = ExternalDisplayTapWaker(applicationContext, privileged, scope)
         replay = jr.brian.commandpannel.system.ReplayBufferController(applicationContext, privileged)
+        // The buffer ran out of memory and turned itself off (#154): say so, and what to change.
+        replay.onStoppedOutOfMemory = {
+            Log.i(TAG, "replay out of memory toast")
+            toast.show(getString(R.string.msg_replay_out_of_memory))
+        }
         bdsa = BdsaDetector(applicationContext, privileged)
         monetSeed = jr.brian.commandpannel.system.MonetSeedSync(applicationContext, scope)
         plugins = PanelPluginRegistry(applicationContext, scope)
@@ -662,7 +675,9 @@ class AssistantService : Service() {
             val result = replay.save()
             Log.i(TAG, "replay save ($source): $result")
             sendBroadcast(replaySavedIntent(result))
-            if (result.startsWith("error:")) toast.show(getString(R.string.msg_save_failed, result.removePrefix("error:")))
+            if (result.startsWith("error:")) {
+                toast.show(jr.brian.commandpannel.system.ReplayBufferController.saveFailedMessage(this@AssistantService, result.removePrefix("error:")))
+            }
             // The chosen card was removed (#75): the clip still saved, on internal storage, and the toast says so.
             ClipSavedNotice.savedPath(result)?.let { announceClipSaved(it, fellBack = replay.lastSaveFellBack) }
         }
@@ -832,6 +847,7 @@ class AssistantService : Service() {
             addAction(ACTION_DEBUG_CLUSTERTUNE_CYCLE)
             addAction(ACTION_DEBUG_SWAP_SCREENS)
             addAction(ACTION_DEBUG_SWAP_SCREENS_TILE)
+            addAction(ACTION_DEBUG_REPLAY_OOM)
         }
     }
 
@@ -939,6 +955,12 @@ class AssistantService : Service() {
          * then `press: toast=<none|nothing|excluded|failed|no_root|no_bottom_screen>`.
          */
         const val ACTION_DEBUG_SWAP_SCREENS_TILE = "jr.brian.commandpannel.action.DEBUG_SWAP_SCREENS_TILE"
+        /**
+         * Debug only (#154): simulates the Replay Buffer running out of memory. [EXTRA_WHERE] `capture` (default) or
+         * `save`. Logs `debug replay oom armed: <where>`.
+         */
+        const val ACTION_DEBUG_REPLAY_OOM = "jr.brian.commandpannel.action.DEBUG_REPLAY_OOM"
+        const val EXTRA_WHERE = "where"
         /** From Replay Studio's player: it's in front (sent again every minute as a check-in); pauses the buffer. */
         const val ACTION_REPLAY_PLAYER_OPEN = "jr.brian.commandpannel.action.REPLAY_PLAYER_OPEN"
         /** From Replay Studio's player: it left the front; the buffer re-arms if the user has it on. */

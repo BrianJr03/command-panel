@@ -2,6 +2,7 @@ package jr.brian.commandpannel.system
 
 import android.content.Context
 import android.util.Log
+import jr.brian.commandpannel.R
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.privileged.ReplayAudio
 import jr.brian.commandpannel.privileged.ReplayBitratePreset
@@ -36,8 +37,15 @@ class ReplayBufferController(
     private val prefs = Prefs.of(context)
     private val engine = ReplayCaptureEngine(context, privileged, publishLive = recordStats)
 
+    /**
+     * Called (on a background thread) after the capture stopped because it ran out of memory (#154) and the Replay
+     * Buffer was turned off, so the service can tell the user.
+     */
+    @Volatile var onStoppedOutOfMemory: (() -> Unit)? = null
+
     init {
         if (recordStats) ReplayStatsStore.init(prefs)
+        engine.onOutOfMemory = ::onEngineOutOfMemory
     }
 
     /**
@@ -115,6 +123,17 @@ class ReplayBufferController(
         applyEnabledState(allowArm)
     }
 
+    /**
+     * The capture ran out of memory and stopped itself (#154): the Replay Buffer turns off (the companion switch and
+     * the panel tile follow the pref), so it doesn't re-arm into the same wall. The debug receiver's own controller
+     * leaves the user's switch alone.
+     */
+    private fun onEngineOutOfMemory() {
+        if (recordStats) prefs.edit().putBoolean("replay_enabled", false).apply()
+        Log.w(tag, "replay buffer turned off: out of memory")
+        onStoppedOutOfMemory?.invoke()
+    }
+
     fun arm(): Boolean = engine.start(windowSeconds(), preset(), target(), sound(), fps())
 
     fun disarm() = engine.stop()
@@ -146,8 +165,16 @@ class ReplayBufferController(
             val format = engine.videoFormat ?: return "error:${ScreenRecorderEngine.REPLAY_ERR_START_FAILED}"
             // A save right after arming would otherwise beat the first audio packet and come out video only.
             engine.awaitAudio(AUDIO_READY_TIMEOUT_MS)
+            // Cutting can copy packets larger than a chunk (#154): out of memory here fails this save, not the app, and
+            // the buffer keeps running.
+            val slice = try {
+                engine.slice()
+            } catch (e: OutOfMemoryError) {
+                Log.w(tag, "save ran out of memory cutting the clip; the buffer keeps running", e)
+                return "error:${ScreenRecorderEngine.REPLAY_ERR_OUT_OF_MEMORY}"
+            }
             Cut(
-                engine.slice(), format, engine.audioFormat, engine.target.mode,
+                slice, format, engine.audioFormat, engine.target.mode,
                 engine.allocatedBytes(), engine.peakAllocatedBytes(),
                 ReplayStats.configKey(preset(), windowSeconds(), engine.target, fps()),
                 engine.fill(),
@@ -248,6 +275,19 @@ class ReplayBufferController(
         const val PREF_MIC = "replay_mic"
         /** Capture frame rate, 30 or 60 (#93); see [ScreenRecorderEngine.normalizeReplayFps]. */
         const val PREF_FPS = "replay_fps"
+
+        /**
+         * The message for a save that failed with [code]: out of memory in plain words (#154), any other code as
+         * "Save failed (code)" like before.
+         */
+        fun saveFailedMessage(context: Context, code: String): String =
+            saveFailedMessageRes(code)?.let(context::getString) ?: context.getString(R.string.msg_save_failed, code)
+
+        /** The string for [code] when it has its own message, else null. Pure, for tests. */
+        fun saveFailedMessageRes(code: String): Int? = when (code) {
+            ScreenRecorderEngine.REPLAY_ERR_OUT_OF_MEMORY -> R.string.msg_replay_save_out_of_memory
+            else -> null
+        }
 
         /** Longest a save waits for audio to start flowing after arming. [save] runs off the main thread. */
         const val AUDIO_READY_TIMEOUT_MS = 500L

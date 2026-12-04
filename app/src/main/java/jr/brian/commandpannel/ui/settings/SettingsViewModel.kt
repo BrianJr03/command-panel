@@ -514,7 +514,8 @@ class SettingsViewModel @Inject constructor(
                 val result = i.getStringExtra(AssistantService.EXTRA_REPLAY_RESULT).orEmpty()
                 val fullIn = i.getIntExtra(AssistantService.EXTRA_REPLAY_FULL_IN_SECONDS, 0)
                 val msg = when {
-                    result.startsWith("error:") -> app.getString(R.string.msg_save_failed, result.removePrefix("error:"))
+                    result.startsWith("error:") -> jr.brian.commandpannel.system.ReplayBufferController
+                        .saveFailedMessage(app, result.removePrefix("error:"))
                     // Saved before the buffer was full (#153): say how long it is and when clips are full length.
                     fullIn > 0 -> app.resources.getQuantityString(
                         R.plurals.msg_replay_saved_early_to, fullIn,
@@ -1451,6 +1452,10 @@ class SettingsViewModel @Inject constructor(
         // The Background tile pressed on the panel while settings are open (#78): the hints follow it.
         if (key == jr.brian.commandpannel.system.BackgroundImageTile.PREF) {
             _state.value = _state.value.copy(backgroundTileOn = prefs.getBoolean(jr.brian.commandpannel.system.BackgroundImageTile.PREF, true))
+        }
+        // The Replay Buffer turned off on its own (out of memory, #154) or from the panel tile: the switch follows.
+        if (key == "replay_enabled") {
+            _state.value = _state.value.copy(replayEnabled = prefs.getBoolean("replay_enabled", false))
         }
     }
 

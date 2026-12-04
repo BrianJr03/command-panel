@@ -54,7 +54,9 @@ class ReplayRingBuffer(
     val capacityBytes: Int,
     @Volatile var windowUs: Long,
     private val slackUs: Long = DEFAULT_SLACK_US,
-    chunkBytes: Int = DEFAULT_CHUNK_BYTES
+    chunkBytes: Int = DEFAULT_CHUNK_BYTES,
+    /** Allocates backing memory; tests swap in one that runs out (#154). */
+    private val allocate: (Int) -> ByteBuffer = ByteBuffer::allocateDirect,
 ) {
 
     companion object {
@@ -129,7 +131,8 @@ class ReplayRingBuffer(
 
     /**
      * Appends one encoded packet. Returns `false` (and stores nothing) when the packet alone is
-     * larger than the arena.
+     * larger than the arena. Throws [OutOfMemoryError] when a chunk can't be allocated (#154); the
+     * packet is then not stored, the chunks it had taken are given back, and the ring stays usable.
      */
     fun append(
         isVideo: Boolean,
@@ -150,11 +153,22 @@ class ReplayRingBuffer(
             val source = src.duplicate()
             source.limit(offset + size)
             source.position(offset)
-            forEachPiece(position, size) { chunk, chunkOffset, length ->
-                val view = acquireChunkLocked(chunk).duplicate()
-                view.position(chunkOffset)
-                source.limit(source.position() + length)
-                view.put(source)
+            var taken = 0
+            try {
+                forEachPiece(position, size) { chunk, chunkOffset, length ->
+                    val view = acquireChunkLocked(chunk).duplicate()
+                    taken++
+                    view.position(chunkOffset)
+                    source.limit(source.position() + length)
+                    view.put(source)
+                }
+            } catch (e: OutOfMemoryError) {
+                // Give back the chunks this packet already took, so no chunk is held for a packet that isn't stored.
+                var undo = taken
+                forEachPiece(position, size) { chunk, _, _ ->
+                    if (undo-- > 0) releaseChunkRefLocked(chunk)
+                }
+                throw e
             }
             entries.addLast(Entry(position, size, ptsUs, flags, isVideo, isKeyFrame))
             usedBytes += size
@@ -240,6 +254,8 @@ class ReplayRingBuffer(
     }
 
     private fun newChunkLocked(chunk: Int): ByteBuffer {
+        // Debug builds: a script can make the next new chunk fail, even one the spare would cover (#154).
+        ReplayDebugFaults.throwIfCaptureFault()
         val length = chunkLength(chunk)
         val spare = spareChunk
         // The spare is never pinned (see evictHeadLocked and release); the check keeps a clip safe regardless.
@@ -247,21 +263,24 @@ class ReplayRingBuffer(
             spareChunk = null
             spare
         } else {
-            ByteBuffer.allocateDirect(length)
+            allocate(length)
         }
     }
 
     private fun evictHeadLocked() {
         val removed = entries.removeFirst()
         usedBytes -= removed.size
-        forEachPiece(removed.offset, removed.size) { chunk, _, _ ->
-            if (--chunkRefs[chunk] == 0) {
-                val released = chunks[chunk]
-                chunks[chunk] = null
-                // Keep one full-size chunk to reuse; drop the rest so memory shrinks after a spike. A pinned chunk is
-                // only detached: the clip still reads it, and the next write to this slot gets a fresh chunk.
-                if (released != null && !pins.containsKey(released)) offerSpareLocked(released)
-            }
+        forEachPiece(removed.offset, removed.size) { chunk, _, _ -> releaseChunkRefLocked(chunk) }
+    }
+
+    /** Drops one packet's hold on [chunk], and the chunk itself once no packet is in it. */
+    private fun releaseChunkRefLocked(chunk: Int) {
+        if (--chunkRefs[chunk] == 0) {
+            val released = chunks[chunk]
+            chunks[chunk] = null
+            // Keep one full-size chunk to reuse; drop the rest so memory shrinks after a spike. A pinned chunk is
+            // only detached: the clip still reads it, and the next write to this slot gets a fresh chunk.
+            if (released != null && !pins.containsKey(released)) offerSpareLocked(released)
         }
     }
 
@@ -335,9 +354,12 @@ class ReplayRingBuffer(
     /**
      * Cuts a clip of the last [windowUs] without copying it: the packets point into the ring's chunks, which stay
      * pinned until [Slice.Clip.release]. The caller must release the clip once it is written, success or not.
+     * Throws [OutOfMemoryError] when a packet larger than a chunk can't be copied; nothing is pinned then (#154).
      */
     fun slice(windowUs: Long = this.windowUs): Slice {
         synchronized(lock) {
+            // Debug builds: a script can make the next save run out of memory here (#154). Nothing is pinned yet.
+            ReplayDebugFaults.throwIfSaveFault()
             val list = entries.toList()
             val newestVideo = list.lastOrNull { it.isVideo } ?: return Slice.Failure(SliceError.EMPTY)
             val windowStart = newestVideo.ptsUs - windowUs
@@ -370,7 +392,7 @@ class ReplayRingBuffer(
                     packetOffset = chunkOffset
                 } else {
                     // Larger than a chunk: spans chunks, so it gets its own copy.
-                    val copy = ByteBuffer.allocateDirect(e.size)
+                    val copy = allocate(e.size)
                     forEachPiece(e.offset, e.size) { c, off, length ->
                         val src = chunks[c]!!.duplicate()
                         src.limit(off + length)

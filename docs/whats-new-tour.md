@@ -22,6 +22,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Replay Buffer section, Capture card (under Save clip now)
   - Spot: none
   - Callout: After you turn Replay Buffer on, a toast tells you when it will be ready, and the card counts up the seconds ready to save. Saving early tells you how long until full-length clips.
+- **Replay Buffer no longer crashes the app when memory runs out** (#154)
+  - Where: Replay Buffer section, Capture card
+  - Spot: none
+  - Callout: If your device runs low on memory, Replay Buffer now turns itself off and tells you why instead of closing Command Panel.
 
 ## v0.17.0
 

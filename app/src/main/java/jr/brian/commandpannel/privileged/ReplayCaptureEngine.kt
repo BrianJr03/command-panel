@@ -43,6 +43,17 @@ class ReplayCaptureEngine(
     private var drainThread: Thread? = null
     @Volatile private var running = false
 
+    /**
+     * Called on a background thread after the capture stopped itself because the ring ran out of memory (#154). The
+     * capture is already stopped and its memory let go by then.
+     */
+    @Volatile var onOutOfMemory: (() -> Unit)? = null
+
+    /** Bumped by each [start], so an out-of-memory stop only ever stops the capture that ran out. */
+    private var generation = 0L
+    /** Set by the first out-of-memory error of a capture; the rest (video and audio both hitting it) are ignored. */
+    private val outOfMemory = java.util.concurrent.atomic.AtomicBoolean(false)
+
     /** Encoder output format (with CSD) once known; required to mux a clip. */
     @Volatile
     var videoFormat: MediaFormat? = null
@@ -88,6 +99,8 @@ class ReplayCaptureEngine(
             val inputSurface = encoder.createInputSurface()
             encoder.start()
             ring = ReplayRingBuffer(capacity, windowSeconds * 1_000_000L)
+            val gen = ++generation
+            outOfMemory.set(false)
 
             if (!mirrorScreens(inputSurface, layout, top, bottom, fps)) {
                 Log.w(TAG, "display mirror failed; aborting capture")
@@ -96,13 +109,14 @@ class ReplayCaptureEngine(
             }
             // Audio is best effort: if the helper can't capture it, keep recording video.
             if (sound.any) {
-                val enc = ReplayAudioEncoder(privileged, ring!!)
+                val audioRing = ring!!
+                val enc = ReplayAudioEncoder(privileged, audioRing) { e -> onRingOutOfMemory(gen, audioRing, "audio", e) }
                 if (enc.start(sound.game, sound.mic)) audio = enc else Log.w(TAG, "audio capture unavailable; video only")
             }
             ReplaySoundStatus.update(videoOnly = sound.any && audio == null)
             this.target = target
             running = true
-            drainThread = thread(name = "replay-drain") { drainLoop() }
+            drainThread = thread(name = "replay-drain") { drainLoop(gen) }
             if (publishLive) {
                 ReplayStatsStore.attachLive(liveReader)
                 ReplayFillStatus.attach(fillReader)
@@ -228,7 +242,7 @@ class ReplayCaptureEngine(
         }
     }
 
-    private fun drainLoop() {
+    private fun drainLoop(gen: Long) {
         val encoder = codec ?: return
         val buffer = ring ?: return
         val info = MediaCodec.BufferInfo()
@@ -246,14 +260,47 @@ class ReplayCaptureEngine(
                 index >= 0 -> {
                     val out = encoder.getOutputBuffer(index)
                     val isConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                    if (out != null && info.size > 0 && !isConfig) {
-                        val isKey = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
-                        buffer.append(true, out, info.offset, info.size, info.presentationTimeUs, info.flags, isKey)
+                    val appended = try {
+                        if (out != null && info.size > 0 && !isConfig) {
+                            val isKey = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
+                            buffer.append(true, out, info.offset, info.size, info.presentationTimeUs, info.flags, isKey)
+                        }
+                        true
+                    } catch (e: OutOfMemoryError) {
+                        onRingOutOfMemory(gen, buffer, "video", e)
+                        false
                     }
                     runCatching { encoder.releaseOutputBuffer(index, false) }
+                    if (!appended) break
                 }
             }
         }
+    }
+
+    /**
+     * The ring couldn't get memory for a packet (#154): an uncaught [OutOfMemoryError] here would end the drain (or
+     * audio) thread and crash the app. Drops the buffered footage at once so the heap has room again, then stops the
+     * capture from its own thread ([stop] joins the drain thread, which may be the caller) and calls [onOutOfMemory].
+     * Only the first error of capture [gen] counts.
+     */
+    private fun onRingOutOfMemory(gen: Long, buffer: ReplayRingBuffer, source: String, error: OutOfMemoryError) {
+        if (!outOfMemory.compareAndSet(false, true)) return
+        runCatching { buffer.clear() }
+        Log.e(TAG, "replay capture out of memory ($source): stopping", error)
+        runCatching {
+            thread(name = "replay-oom-stop") {
+                if (stopIfGeneration(gen)) onOutOfMemory?.invoke()
+            }
+        }.onFailure { Log.e(TAG, "couldn't start the out-of-memory stop", it) }
+    }
+
+    /** Stops the capture if it's still capture [gen] (not stopped or re-armed since). */
+    @Synchronized
+    private fun stopIfGeneration(gen: Long): Boolean {
+        if (gen != generation || ring == null) return false
+        stop()
+        Log.i(TAG, "replay capture stopped after running out of memory")
+        return true
     }
 
     /**
