@@ -42,9 +42,16 @@ object ScreenRecorderEngine {
     private val REPLAY_DIR_FORBIDDEN_CHARS = Regex("[\\\\:*?\"<>|\\u0000-\\u001F]")
     val REPLAY_WINDOW_OPTIONS_SECONDS = listOf(15, 30, 60, 90)
     const val DEFAULT_REPLAY_WINDOW_SECONDS = 30
-    const val MAX_REPLAY_BUFFER_BYTES = 160L * 1024L * 1024L // 160 MB
+    /**
+     * Safety ceiling for the ring (#152), well above what any preset, target and frame rate needs for the longest
+     * window (Both on High at 60 fps for 90 s needs about 332 MB), so the selected length always fits. The ring only
+     * allocates what the live clip needs, so a high ceiling costs nothing by itself.
+     */
+    const val MAX_REPLAY_BUFFER_BYTES = 512L * 1024L * 1024L // 512 MB
     private const val MIN_REPLAY_BUFFER_BYTES = 8L * 1024L * 1024L
-    private const val REPLAY_HEADROOM = 1.25
+    /** Room over the target bitrate: CBR stays within a few percent of it (#150), VBR overshot it by up to 45%. */
+    private const val REPLAY_HEADROOM_CBR = 1.25
+    private const val REPLAY_HEADROOM_VBR = 1.5
     /** Highest `_n` tried for clips saved in the same second; nobody saves 99 clips a second. */
     const val MAX_REPLAY_NAME_ATTEMPTS = 99
     /** `Replay_<ts>[_<n>]_<Top|Bottom|Both>[_trim].mp4`; groups: timestamp, `_n`, screen, `_trim`. */
@@ -119,10 +126,33 @@ object ScreenRecorderEngine {
     fun replayVideoBitRate(targetMode: Int, fps: Int, preset: ReplayBitratePreset): Int =
         (recordingVideoBitRate(targetMode, fps) * preset.bitRateScale).toInt()
 
+    /** Ring bytes per second of capture: (video + audio bitrate) / 8 x headroom ([cbr]: the encoder holds its target). */
+    private fun replayBufferBytesPerSecond(targetMode: Int, fps: Int, preset: ReplayBitratePreset, withAudio: Boolean, cbr: Boolean): Double {
+        val bitsPerSecond = replayVideoBitRate(targetMode, fps, preset).toLong() + if (withAudio) AUDIO_BIT_RATE else 0
+        return bitsPerSecond / 8.0 * if (cbr) REPLAY_HEADROOM_CBR else REPLAY_HEADROOM_VBR
+    }
+
     /**
-     * Ring arena size: (video + audio bitrate) x (window + keyframe slack) + 25% headroom, clamped to
-     * [MAX_REPLAY_BUFFER_BYTES]. This is the most the ring can hold; it only allocates what the live
-     * clip needs (see [ReplayRingBuffer]), so a lower real bitrate uses less.
+     * Ring arena size the window needs: (video + audio bitrate) x (window + keyframe slack) + headroom, with no
+     * ceiling. Compare with [estimateReplayBufferBytes] to tell whether a ceiling cuts the window.
+     */
+    fun neededReplayBufferBytes(
+        targetMode: Int,
+        fps: Int,
+        preset: ReplayBitratePreset,
+        windowSeconds: Int,
+        withAudio: Boolean,
+        cbr: Boolean = true,
+    ): Long {
+        val seconds = windowSeconds + ReplayRingBuffer.DEFAULT_SLACK_US / 1_000_000.0
+        val bytes = (replayBufferBytesPerSecond(targetMode, fps, preset, withAudio, cbr) * seconds).toLong()
+        return bytes.coerceAtLeast(MIN_REPLAY_BUFFER_BYTES)
+    }
+
+    /**
+     * Ring arena size: [neededReplayBufferBytes], clamped to [ceilingBytes] (at most [MAX_REPLAY_BUFFER_BYTES]). This
+     * is the most the ring can hold; it only allocates what the live clip needs (see [ReplayRingBuffer]), so a lower
+     * real bitrate uses less.
      */
     fun estimateReplayBufferBytes(
         targetMode: Int,
@@ -130,24 +160,27 @@ object ScreenRecorderEngine {
         preset: ReplayBitratePreset,
         windowSeconds: Int,
         withAudio: Boolean,
+        cbr: Boolean = true,
+        ceilingBytes: Long = MAX_REPLAY_BUFFER_BYTES,
     ): Long {
-        val bitsPerSecond = replayVideoBitRate(targetMode, fps, preset).toLong() + if (withAudio) AUDIO_BIT_RATE else 0
-        val seconds = windowSeconds + ReplayRingBuffer.DEFAULT_SLACK_US / 1_000_000.0
-        val bytes = (bitsPerSecond / 8.0 * seconds * REPLAY_HEADROOM).toLong()
-        return bytes.coerceIn(MIN_REPLAY_BUFFER_BYTES, MAX_REPLAY_BUFFER_BYTES)
+        val ceiling = ceilingBytes.coerceIn(MIN_REPLAY_BUFFER_BYTES, MAX_REPLAY_BUFFER_BYTES)
+        return neededReplayBufferBytes(targetMode, fps, preset, windowSeconds, withAudio, cbr).coerceAtMost(ceiling)
     }
 
-    /** Window actually covered when [estimateReplayBufferBytes] hits the 160 MB ceiling. */
+    /** Window the ring covers once [estimateReplayBufferBytes] is clamped to [ceilingBytes]; the full window if it fits. */
     fun effectiveReplayWindowSeconds(
         targetMode: Int,
         fps: Int,
         preset: ReplayBitratePreset,
         windowSeconds: Int,
         withAudio: Boolean,
+        cbr: Boolean = true,
+        ceilingBytes: Long = MAX_REPLAY_BUFFER_BYTES,
     ): Int {
-        val bitsPerSecond = replayVideoBitRate(targetMode, fps, preset).toLong() + if (withAudio) AUDIO_BIT_RATE else 0
-        val bytesPerSecond = bitsPerSecond / 8.0 * REPLAY_HEADROOM
-        val coverable = MAX_REPLAY_BUFFER_BYTES / bytesPerSecond - ReplayRingBuffer.DEFAULT_SLACK_US / 1_000_000.0
+        val capacity = estimateReplayBufferBytes(targetMode, fps, preset, windowSeconds, withAudio, cbr, ceilingBytes)
+        if (capacity >= neededReplayBufferBytes(targetMode, fps, preset, windowSeconds, withAudio, cbr)) return windowSeconds
+        val coverable = capacity / replayBufferBytesPerSecond(targetMode, fps, preset, withAudio, cbr) -
+            ReplayRingBuffer.DEFAULT_SLACK_US / 1_000_000.0
         return minOf(windowSeconds, coverable.toInt().coerceAtLeast(1))
     }
 

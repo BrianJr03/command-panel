@@ -513,26 +513,50 @@ class ReplayRingBufferTest {
     }
 
     @Test
-    fun `ram estimates follow presets and respect the 160 MB ceiling`() {
+    fun `ram estimates follow presets and fit the whole window`() {
         val top = ScreenRecorderEngine.TARGET_TOP
         val both = ScreenRecorderEngine.TARGET_BOTH
-        fun mb(target: Int, preset: ReplayBitratePreset, window: Int) =
-            ScreenRecorderEngine.estimateReplayBufferBytes(target, 60, preset, window, withAudio = true) / (1024 * 1024)
+        fun mb(target: Int, preset: ReplayBitratePreset, window: Int, fps: Int = 60, cbr: Boolean = true) =
+            ScreenRecorderEngine.estimateReplayBufferBytes(target, fps, preset, window, withAudio = true, cbr = cbr) / (1024 * 1024)
 
         assertEquals(8_000_000, ScreenRecorderEngine.replayVideoBitRate(top, 60, ReplayBitratePreset.BALANCED))
         // (8 + 0.192) Mbps / 8 x (30 + 2) s x 1.25 = ~39 MiB
         assertEquals(39L, mb(top, ReplayBitratePreset.BALANCED, 30))
         assertTrue(mb(top, ReplayBitratePreset.LOW, 30) < mb(top, ReplayBitratePreset.BALANCED, 30))
+        // #152: the biggest combos fit their 90 s window instead of stopping at the old 160 MB cap.
+        // (14 + 0.192) Mbps / 8 x 92 s x 1.25 = ~194 MiB; at 60 fps, 24.192 Mbps = ~331 MiB.
+        assertEquals(194L, mb(both, ReplayBitratePreset.HIGH, 90, fps = 30))
+        assertEquals(331L, mb(both, ReplayBitratePreset.HIGH, 90))
+        // Without CBR the encoder can overshoot, so it gets 1.5x instead of 1.25x: ~397 MiB.
+        assertEquals(397L, mb(both, ReplayBitratePreset.HIGH, 90, cbr = false))
+        assertTrue(mb(both, ReplayBitratePreset.HIGH, 90, cbr = false) * 1024 * 1024 < ScreenRecorderEngine.MAX_REPLAY_BUFFER_BYTES)
         assertEquals(
-            ScreenRecorderEngine.MAX_REPLAY_BUFFER_BYTES,
+            ScreenRecorderEngine.neededReplayBufferBytes(both, 60, ReplayBitratePreset.HIGH, 90, true),
             ScreenRecorderEngine.estimateReplayBufferBytes(both, 60, ReplayBitratePreset.HIGH, 90, true)
         )
         assertEquals(
             30,
             ScreenRecorderEngine.effectiveReplayWindowSeconds(top, 60, ReplayBitratePreset.BALANCED, 30, true)
         )
-        val cappedWindow = ScreenRecorderEngine.effectiveReplayWindowSeconds(both, 60, ReplayBitratePreset.HIGH, 90, true)
+        for (fps in listOf(30, 60)) for (cbr in listOf(true, false)) for (target in listOf(top, ScreenRecorderEngine.TARGET_BOTTOM, both)) {
+            for (preset in ReplayBitratePreset.entries) {
+                assertEquals(
+                    "target=$target preset=$preset fps=$fps cbr=$cbr",
+                    90,
+                    ScreenRecorderEngine.effectiveReplayWindowSeconds(target, fps, preset, 90, true, cbr),
+                )
+            }
+        }
+        // A lower ceiling (a small Java heap) still cuts the window, and the estimate and window agree on it.
+        val ceiling = 160L * 1024 * 1024
+        assertEquals(ceiling, ScreenRecorderEngine.estimateReplayBufferBytes(both, 60, ReplayBitratePreset.HIGH, 90, true, ceilingBytes = ceiling))
+        val cappedWindow = ScreenRecorderEngine.effectiveReplayWindowSeconds(both, 60, ReplayBitratePreset.HIGH, 90, true, ceilingBytes = ceiling)
         assertTrue("capped=$cappedWindow", cappedWindow in 35..45)
+        // A ceiling above the safety ceiling is clamped to it.
+        assertEquals(
+            ScreenRecorderEngine.estimateReplayBufferBytes(both, 60, ReplayBitratePreset.HIGH, 90, true),
+            ScreenRecorderEngine.estimateReplayBufferBytes(both, 60, ReplayBitratePreset.HIGH, 90, true, ceilingBytes = Long.MAX_VALUE)
+        )
         assertEquals(30, ScreenRecorderEngine.normalizeReplayWindowSeconds(31))
         assertEquals(90, ScreenRecorderEngine.normalizeReplayWindowSeconds(500))
         assertEquals(15, ScreenRecorderEngine.normalizeReplayWindowSeconds(-3))

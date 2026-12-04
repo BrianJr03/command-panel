@@ -51,9 +51,12 @@
         <package android:name="com.aure.clustertune" />
     </queries>
 
+    <!-- largeHeap: the Replay Buffer's ring lives on the Java heap, and a full 90 s window on High can need more than
+         the default 256 MB limit (#152). -->
     <application
         android:name=".CommandPanelApp"
         android:allowBackup="false"
+        android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

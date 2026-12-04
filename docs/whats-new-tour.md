@@ -10,6 +10,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Replay Buffer section, Capture card
   - Spot: none
   - Callout: Replay Buffer clips now keep their quality setting's full sharpness at a steady frame rate, and saving works even when nothing on screen is moving.
+- **Replay clips match the length you pick** (#152)
+  - Where: Replay Buffer section, Capture card
+  - Spot: none
+  - Callout: Saved clips now cover the full length you choose, even on Both screens at High quality.
 
 ## v0.17.0
 

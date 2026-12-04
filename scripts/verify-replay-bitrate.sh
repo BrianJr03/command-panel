@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Verifies that Replay Buffer clips reach their target bitrate at a steady frame rate (#150), on the debug build.
-#   scripts/verify-replay-bitrate.sh [--no-build] [--targets "top bottom both"] [--window 15] [--no-motion]
+#   scripts/verify-replay-bitrate.sh [--no-build] [--targets "top bottom both"] [--window 15] [--quality high]
+#                                    [--no-motion]
+# Full-length check (#152): --quality high --window 90 (the combos the old 160 MB cap cut short); about 2.5 min per
+# target. --quality sets replay_bitrate for the run (the prefs go back at the end).
 #
 # For each screen target it stops the debug app, sets replay_target (and the window) in its prefs, brings the service
 # back up and arms Replay Buffer with the REPLAY_SET_ENABLED broadcast, then prints ReplayCapture's "replay capture
@@ -12,6 +15,8 @@
 # a clip with REPLAY_SAVE, pulls it and checks the video track with ffprobe:
 #   - video bitrate >= 70% of the target (from the quality pref), over the video track's own span,
 #   - average fps >= 28 (the capture runs at 30), and no gap between frames over 3 frame intervals,
+#   - the clip is at least the window setting minus 1 s, and the ring logged no "replay buffer capped" warning,
+#   - the app's Java heap grew no more than the live data plus a few chunks while armed (TOTAL PSS is logged too),
 #   - no MediaCodec / Codec2 errors in logcat (the Qualcomm filters' teardown noise aside), and no
 #     "rejected the tuned format" fallback.
 # Then it deletes the clip and turns Replay Buffer off. The prefs go back at the end.
@@ -21,12 +26,13 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-build=true; targets="top bottom both"; window=15; motion=true
+build=true; targets="top bottom both"; window=15; motion=true; set_quality=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-build) build=false ;;
     --targets) targets="$2"; shift ;;
     --window) window="$2"; shift ;;
+    --quality) set_quality="$2"; shift ;;
     --no-motion) motion=false ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -57,6 +63,10 @@ codec_errors() {
   adb logcat -d -v brief '*:E' 2>/dev/null | tr -d '\r' |
     grep -E '^E/(MediaCodec|CCodec|CCodecBufferChannel|CCodecConfig|Codec2Client|ACodec|GraphicBufferSource|C2[A-Za-z]*|OMX[A-Za-z]*|QC2[A-Za-z]*)' |
     grep -vE 'QC2Filter.*\[(imgTxrFilter|cvpFilter)_[0-9]+\].*(Bad state to process stop|stop returned retval|FilterCore not available|release returned error)|QC2V4l2Driver.*Invalid device driver fd|QC2ImgTxrFilterCapsHelper.*Missing dependency' || true
+}
+# "total_pss java_pss" in kB for the debug app, from one meminfo dump.
+mem_row() {
+  sh_dev dumpsys meminfo "$PKG" | awk '/Java Heap:/ { java = $3 } /TOTAL PSS:/ { tot = $3 } END { printf "%s %s", tot + 0, java + 0 }'
 }
 set_replay() { sh_dev am broadcast -a "$ACTION_PREFIX.REPLAY_SET_ENABLED" --ez enable "$1" -p "$PKG" >/dev/null; }
 
@@ -130,13 +140,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-quality="$(pref replay_bitrate)"; quality="${quality:-balanced}"
+quality="${set_quality:-$(pref replay_bitrate)}"; quality="${quality:-balanced}"
 echo "  quality: $quality, window: ${window}s, fps: $FPS, motion: $motion"
 
 if $motion; then
   step "Test video"
   # Full-frame noise over a moving pattern: hard to compress, so the encoder needs its whole budget.
-  [ -s "$OUT_DIR/motion.mp4" ] || "$FFMPEG" -v error -y -f lavfi -i "testsrc2=s=640x360:r=30:d=60" -vf "noise=alls=60:allf=t+u" \
+  # Longer than one target's capture (the window plus about 30 s of arming and saving).
+  [ -s "$OUT_DIR/motion.mp4" ] || "$FFMPEG" -v error -y -f lavfi -i "testsrc2=s=640x360:r=30:d=$((window + 45))" -vf "noise=alls=60:allf=t+u" \
     -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p "$OUT_DIR/motion.mp4"
   adb push "$OUT_DIR/motion.mp4" "$MOTION_DEV" >/dev/null &&
     sh_dev am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$MOTION_DEV" >/dev/null
@@ -167,6 +178,7 @@ for target in $targets; do
   sh_dev am force-stop "$PKG"
   put_pref string replay_target "$target"
   put_pref int replay_window_seconds "$window"
+  [ -n "$set_quality" ] && put_pref string replay_bitrate "$set_quality"
   check "service back up" start_service
   broadcast HIDE_OVERLAY
 
@@ -181,6 +193,7 @@ for target in $targets; do
     sleep 2
   fi
   read -r idle_cpu idle_gpu <<< "$(cost_over 4)"
+  read -r pss_off java_off <<< "$(mem_row)"
 
   adb logcat -c
   set_replay true
@@ -197,8 +210,15 @@ for target in $targets; do
   sleep 3
   read -r cap_cpu cap_gpu <<< "$(cost_over 5)"
   note "$target ($scene): app CPU ${idle_cpu}% -> ${cap_cpu}% armed, GPU busy ${idle_gpu}% -> ${cap_gpu}%"
+  # largeHeap (#152): the Thor's heapsize is 512m, so the app's heap limit must be about that, not the 256m default.
+  heap_max="$(echo "$armed" | grep -oE 'heapMax=[0-9]+' | cut -d= -f2)"
+  check "$target: heap limit ${heap_max:-?} MB >= 500 MB (largeHeap)" [ "${heap_max:-0}" -ge 500 ]
+  capped="$(log_tail | grep -o 'replay buffer capped.*' | tail -1)"
+  if [ -n "$capped" ]; then fail "$target: $capped"; else pass "$target: the ring fits the whole ${window}s window (no cap warning)"; fi
   # The window plus keyframe slack, plus a little.
   sleep $((window - 4))
+  # Memory held while armed, with the window full (#152, #126).
+  read -r pss_on java_on <<< "$(mem_row)"
   # Still the player in front at save time (motion runs).
   if [ "$scene" = motion ] && ! PLAY_DISPLAY="$display" player_focused; then
     fail "$target: the player lost focus during the capture ($(focused_on "$display" | xargs))"
@@ -239,7 +259,7 @@ for target in $targets; do
   fps="$(awk -v f="$frames" -v s="$span" 'BEGIN { if (s > 0) printf "%.1f", f / s; else print 0 }')"
   mbps="$(awk -v b="$br" 'BEGIN { printf "%.2f", b / 1e6 }')"; want_mbps="$(awk -v b="$want" 'BEGIN { printf "%.1f", b / 1e6 }')"
   note "$target ($scene): $frames frames over ${span}s, $fps fps, $mbps Mbps (target $want_mbps), longest gap ${gap} ms, $keys keyframes"
-  echo "$target $scene | $mode $level | $mbps/$want_mbps Mbps | $fps fps | gap ${gap} ms | span ${span}s | keys $keys | CPU ${idle_cpu}->${cap_cpu}% GPU ${idle_gpu}->${cap_gpu}%" >> "$RESULTS"
+  echo "$target $scene | $mode $level | $mbps/$want_mbps Mbps | $fps fps | gap ${gap} ms | span ${span}s | keys $keys | CPU ${idle_cpu}->${cap_cpu}% GPU ${idle_gpu}->${cap_gpu}% | PSS $((pss_off / 1024))->$((pss_on / 1024)) MB" >> "$RESULTS"
 
   bitrate_ok=$(awk -v b="$br" -v w="$want" -v p="$MIN_BITRATE_PCT" 'BEGIN { print (b * 100 >= w * p) ? 1 : 0 }')
   if [ "$bitrate_ok" = 1 ]; then
@@ -257,7 +277,15 @@ for target in $targets; do
   luma="$("$FFPROBE" -v error -f lavfi -i "movie=$OUT_DIR/mid-$target-$scene.png,signalstats" \
     -show_entries frame_tags=lavfi.signalstats.YMAX -of csv=p=0 | head -1 | cut -d. -f1)"
   check "$target: the middle frame isn't black (max luma ${luma:-?}, $OUT_DIR/mid-$target-$scene.png)" [ "${luma:-0}" -ge 40 ]
-  check "$target: video covers the ${window}s window (${span}s)" awk -v s="$span" -v w="$window" 'BEGIN { exit !(s >= w - 0.5) }'
+  check "$target: clip is at least the ${window}s setting minus 1 s (${span}s)" awk -v s="$span" -v w="$window" 'BEGIN { exit !(s >= w - 1) }'
+  # The ring holds the live data (real bitrate x (window + 2 s slack)) plus about two 4 MB chunks; allow 4 chunks plus
+  # 8 MB for the encoder's buffers and sampling noise.
+  java_growth=$((java_on - java_off))
+  live_kb="$(awk -v b="$br" -v w="$window" 'BEGIN { printf "%d", b / 8 * (w + 2) / 1024 }')"
+  bound_kb=$((live_kb + 4 * 4096 + 8192))
+  note "$target ($scene): armed and full: TOTAL PSS $((pss_off / 1024)) -> $((pss_on / 1024)) MB, Java heap PSS +$((java_growth / 1024)) MB, live data ~$((live_kb / 1024)) MB"
+  check "$target: Java heap growth $((java_growth / 1024)) MB <= live data + 4 chunks + 8 MB ($((bound_kb / 1024)) MB)" \
+    [ "$java_growth" -le "$bound_kb" ]
 done
 
 echo

@@ -27,6 +27,8 @@ class ReplayCaptureEngine(
         const val MIME = MediaFormat.MIMETYPE_VIDEO_AVC
         /** The drain loop's poll: well under [stop]'s 500 ms join, and 10x fewer idle wake-ups than 10 ms (#91). */
         const val DRAIN_TIMEOUT_US = 100_000L
+        /** Java heap kept free beside the ring: the app itself, plus the chunks a save pins and the ring replaces. */
+        const val HEAP_RESERVE_BYTES = 64L * 1024 * 1024
     }
 
     /** A physical screen to mirror: its SurfaceFlinger layer stack and real size. */
@@ -77,14 +79,12 @@ class ReplayCaptureEngine(
             target, top?.width ?: 0, top?.height ?: 0, bottom?.width ?: 0, bottom?.height ?: 0,
         )
         val bitRate = ScreenRecorderEngine.replayVideoBitRate(target.mode, fps, preset)
-        val capacity = ScreenRecorderEngine
-            .estimateReplayBufferBytes(target.mode, fps, preset, windowSeconds, withAudio = sound.any)
-            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         return try {
             val encoder = MediaCodec.createEncoderByType(MIME)
             // Set before configuring, so a failure below still releases it through stop().
             codec = encoder
             val tuning = configure(encoder, layout, bitRate, fps)
+            val capacity = ringCapacity(target, fps, preset, windowSeconds, sound.any, tuning)
             val inputSurface = encoder.createInputSurface()
             encoder.start()
             ring = ReplayRingBuffer(capacity, windowSeconds * 1_000_000L)
@@ -104,13 +104,44 @@ class ReplayCaptureEngine(
             running = true
             drainThread = thread(name = "replay-drain") { drainLoop() }
             if (publishLive) ReplayStatsStore.attachLive(liveReader)
-            Log.i(TAG, "replay capture armed: $target audio=${audio != null} ${layout.width}x${layout.height} @ ${bitRate / 1_000_000}Mbps $tuning, cap=${capacity / 1024 / 1024}MB")
+            Log.i(TAG, "replay capture armed: $target audio=${audio != null} ${layout.width}x${layout.height} @ ${bitRate / 1_000_000}Mbps $tuning, cap=${capacity / 1024 / 1024}MB heapMax=${Runtime.getRuntime().maxMemory() / 1024 / 1024}MB")
             true
         } catch (t: Throwable) {
             Log.w(TAG, "start failed", t)
             stop()
             false
         }
+    }
+
+    /**
+     * Ring capacity that holds the whole window at the encoder's bitrate (#152), with more headroom when the encoder
+     * isn't CBR. The ring's chunks are direct buffers, which ART allocates on the Java heap, so the capacity is also
+     * kept under the heap room left (less [HEAP_RESERVE_BYTES] for the app and a save's pinned chunks): running out
+     * would crash the drain thread. Logs a warning with the window clips will really cover when a ceiling applies.
+     */
+    private fun ringCapacity(
+        target: ReplayTarget,
+        fps: Int,
+        preset: ReplayBitratePreset,
+        windowSeconds: Int,
+        withAudio: Boolean,
+        tuning: Tuning,
+    ): Int {
+        val cbr = tuning.rateMode == MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+        val runtime = Runtime.getRuntime()
+        val heapRoom = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory()) - HEAP_RESERVE_BYTES
+        val ceiling = minOf(ScreenRecorderEngine.MAX_REPLAY_BUFFER_BYTES, heapRoom)
+        val needed = ScreenRecorderEngine.neededReplayBufferBytes(target.mode, fps, preset, windowSeconds, withAudio, cbr)
+        val capacity = ScreenRecorderEngine.estimateReplayBufferBytes(target.mode, fps, preset, windowSeconds, withAudio, cbr, ceiling)
+        if (capacity < needed) {
+            val covered = ScreenRecorderEngine.effectiveReplayWindowSeconds(target.mode, fps, preset, windowSeconds, withAudio, cbr, ceiling)
+            Log.w(
+                TAG,
+                "replay buffer capped at ${capacity / 1024 / 1024}MB (needs ${needed / 1024 / 1024}MB, heap room " +
+                    "${heapRoom / 1024 / 1024}MB): clips cover ${covered}s of the ${windowSeconds}s window",
+            )
+        }
+        return capacity.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
     /** What [configure] asked the encoder for, for the "armed" log line. */
