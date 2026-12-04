@@ -11,6 +11,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.SystemClock
 import android.util.Log
+import jr.brian.commandpannel.BuildConfig
 import jr.brian.commandpannel.system.Prefs
 
 /**
@@ -34,6 +35,8 @@ class PanelPluginSession(
     private val prefs = Prefs.of(context)
 
     private var connection: Connection? = null
+    /** The next [bind] is for a session started with the debug-only untrusted override. */
+    private var startUntrusted = false
     private var stale: ServiceConnection? = null
     private val tick = Runnable {
         val phase = swap.phase
@@ -48,8 +51,11 @@ class PanelPluginSession(
     /** See [PanelPluginSwap.keepsPluginOnShow]. */
     fun keepsPluginOnShow(auto: Boolean): Boolean = swap.keepsPluginOnShow(auto)
 
-    /** Opens [plugin] in the panel's place. False when it can't start (a session is busy, no bottom screen). */
-    fun start(plugin: PanelPlugin): Boolean {
+    /**
+     * Opens [plugin] in the panel's place. False when it can't start (a session is busy, no bottom screen). [untrusted]
+     * is the debug-only start broadcast's override: the plugin's replies are then checked by package only.
+     */
+    fun start(plugin: PanelPlugin, untrusted: Boolean = false): Boolean {
         if (swap.busy) {
             Log.i(TAG, "start ${plugin.key} ignored: session ${swap.key} is ${swap.phase}")
             return false
@@ -59,6 +65,7 @@ class PanelPluginSession(
             return false
         }
         Log.i(TAG, "start ${plugin.key} v${plugin.version}")
+        startUntrusted = untrusted
         run(swap.start(plugin.key, plugin.version))
         return true
     }
@@ -160,7 +167,8 @@ class PanelPluginSession(
 
     private fun bind(key: String) {
         val component = ComponentName.unflattenFromString(key)
-        val conn = Connection(swap.sessionId, component?.packageName.orEmpty())
+        val conn = Connection(swap.sessionId, component?.packageName.orEmpty(), startUntrusted && BuildConfig.DEBUG)
+        startUntrusted = false
         connection = conn
         prefs.edit().putString(PREF_SESSION, key).apply()
         val bound = component != null && runCatching {
@@ -203,18 +211,37 @@ class PanelPluginSession(
         main.postAtTime(tick, due)
     }
 
+    /**
+     * Whether a message from [uid] really comes from plugin [packageName] (contract v2: the plugin checks us, we check
+     * it): its own package, signed with an allowlisted key, or debuggable in a debug build ([PanelPluginTrust.isListed]).
+     * [untrusted] (debug-only start broadcast) skips the certificate part.
+     */
+    private fun allowedSender(uid: Int, packageName: String, untrusted: Boolean): Boolean {
+        if (uid < 0) return false
+        val pm = context.packageManager
+        return PanelPluginTrust.isAllowedSender(pm.getPackagesForUid(uid)?.toList(), packageName) {
+            untrusted || PanelPluginTrust.isListed(
+                trusted = PanelPluginTrust.isTrustedPackage(pm, packageName),
+                debuggable = runCatching {
+                    pm.getApplicationInfo(packageName, 0).flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+                }.getOrDefault(false),
+                debugBuild = BuildConfig.DEBUG,
+            )
+        }
+    }
+
     private fun send(messenger: Messenger, what: Int) {
         runCatching { messenger.send(Message.obtain(null, what)) }.onFailure { Log.w(TAG, "send $what failed", it) }
     }
 
     /** One session's binding, and the Messenger the plugin replies to. */
-    private inner class Connection(val session: Int, val packageName: String) : ServiceConnection {
+    private inner class Connection(val session: Int, val packageName: String, val untrusted: Boolean) : ServiceConnection {
         var messenger: Messenger? = null
 
         val replies = Messenger(Handler(Looper.getMainLooper()) { msg -> onReply(msg); true })
 
         private fun onReply(msg: Message) {
-            if (!fromPlugin(msg.sendingUid)) {
+            if (!allowedSender(msg.sendingUid, packageName, untrusted)) {
                 Log.w(TAG, "ignored message ${msg.what} from uid ${msg.sendingUid}")
                 return
             }
@@ -230,10 +257,6 @@ class PanelPluginSession(
                 else -> Log.w(TAG, "unknown message ${msg.what} from $packageName")
             }
         }
-
-        /** The sender is the plugin's own package (contract: the plugin checks us, we check it). */
-        private fun fromPlugin(uid: Int): Boolean =
-            uid >= 0 && context.packageManager.getPackagesForUid(uid)?.contains(packageName) == true
 
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             if (connection !== this) return

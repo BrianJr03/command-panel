@@ -92,7 +92,7 @@ static_checks() {
   check "three exported services answer the plugin action" \
     test "$(fake_manifest | grep -c '"jr.brian.commandpanel.plugin.action.PANEL_PLUGIN"')" = 3
   check "FakePluginService declares version 1" test "$(service_version FakePluginService)" = 1
-  check "FutureVersionService declares version 2" test "$(service_version FutureVersionService)" = 2
+  check "FutureVersionService declares version 3" test "$(service_version FutureVersionService)" = 3
   check "NoVersionService declares no version" test "$(service_version NoVersionService)" = none
   check "fake plugin has no library dependencies beyond the Kotlin stdlib" no_fake_libraries
 

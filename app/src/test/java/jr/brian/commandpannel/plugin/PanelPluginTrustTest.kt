@@ -76,6 +76,33 @@ class PanelPluginTrustTest {
         assertEquals("jr.brian.commandpanel.plugin.VERSION", PanelPluginContract.META_VERSION)
         assertEquals(listOf(1, 2, 101, 102), listOf(PanelPluginContract.MSG_SHOW, PanelPluginContract.MSG_HIDE, PanelPluginContract.MSG_SHOWN, PanelPluginContract.MSG_CLOSED))
         assertEquals(3_000L, PanelPluginContract.SHOWN_TIMEOUT_MS)
+        assertEquals(listOf(0, 1, 2), listOf(PanelPluginContract.CLOSED_BY_USER, PanelPluginContract.CLOSED_OPENED_ELSEWHERE, PanelPluginContract.CLOSED_ERROR))
+    }
+
+    @Test
+    fun `version 2 adds watch, request show, input done and auto show`() {
+        assertEquals(2, PanelPluginContract.VERSION)
+        assertEquals(3, PanelPluginContract.MSG_WATCH)
+        assertEquals(103, PanelPluginContract.MSG_REQUEST_SHOW)
+        assertEquals(3, PanelPluginContract.CLOSED_INPUT_DONE)
+        assertEquals("jr.brian.commandpanel.plugin.AUTO_SHOW", PanelPluginContract.META_AUTO_SHOW)
+    }
+
+    @Test
+    fun `a plugin's message counts only from its own listed package`() {
+        val kbm = PanelPluginTrust.THORKBM_PACKAGE
+        assertTrue(PanelPluginTrust.isAllowedSender(listOf(kbm), kbm) { true })
+        assertFalse(PanelPluginTrust.isAllowedSender(listOf(kbm), kbm) { false })
+        assertFalse(PanelPluginTrust.isAllowedSender(listOf("evil.app"), kbm) { true })
+        assertFalse(PanelPluginTrust.isAllowedSender(null, kbm) { true })
+        assertFalse(PanelPluginTrust.isAllowedSender(emptyList(), kbm) { true })
+    }
+
+    @Test
+    fun `the certificate is read only once the package matches`() {
+        var asked = false
+        PanelPluginTrust.isAllowedSender(listOf("evil.app"), PanelPluginTrust.THORKBM_PACKAGE) { asked = true; true }
+        assertFalse(asked)
     }
 
     @Test

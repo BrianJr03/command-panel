@@ -73,6 +73,16 @@ object PanelPluginTrust {
     fun isListed(trusted: Boolean, debuggable: Boolean, debugBuild: Boolean): Boolean =
         trusted || (debugBuild && debuggable)
 
+    /**
+     * Whether a message from a plugin is acted on (contract v2: Command Panel checks the plugin as the plugin checks
+     * it). [senderPackages] are the packages of the message's `sendingUid` (null or empty when unknown), [expected] the
+     * plugin the message should come from, and [listed] whether that plugin passes [isListed] right now (or the session
+     * was started with the debug-only untrusted override); it's asked only once the package matches, since it reads the
+     * certificate.
+     */
+    fun isAllowedSender(senderPackages: Collection<String>?, expected: String, listed: () -> Boolean): Boolean =
+        senderPackages?.contains(expected) == true && listed()
+
     /** True when installed [packageName] is signed only with allowlisted keys. */
     fun isTrustedPackage(pm: PackageManager, packageName: String, allowed: Set<String> = ALLOWED_CERTS): Boolean {
         val info = runCatching { pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES) }.getOrNull()

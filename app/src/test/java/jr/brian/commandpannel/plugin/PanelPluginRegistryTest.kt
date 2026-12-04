@@ -56,8 +56,8 @@ class PanelPluginRegistryTest {
         val asked = mutableListOf<String>()
         val found = PanelPluginRegistry.select(
             listOf(
-                candidate("jr.brian.thorkbm", version = 2),
-                candidate("jr.brian.thorkbm", cls = ".Str", version = "2"),
+                candidate("jr.brian.thorkbm", version = PanelPluginTrust.SUPPORTED_VERSION + 1),
+                candidate("jr.brian.thorkbm", cls = ".Str", version = "${PanelPluginTrust.SUPPORTED_VERSION + 1}"),
                 candidate("jr.brian.thorkbm", cls = ".None", version = null),
                 candidate("jr.brian.thorkbm", cls = ".Zero", version = 0),
             ),
@@ -68,11 +68,11 @@ class PanelPluginRegistryTest {
 
     @Test
     fun `only the usable service of a package with several versions is listed`() {
-        // The fake plugin's layout: one v1 service, one declaring v2, one with no version.
+        // The fake plugin's layout: one v1 service, one declaring v3 (newer than this build), one with no version.
         val pkg = "jr.brian.commandpanel.fakeplugin"
         val found = PanelPluginRegistry.select(
             listOf(
-                candidate(pkg, cls = ".FutureVersionService", version = 2, label = "Fake plugin (v2)"),
+                candidate(pkg, cls = ".FutureVersionService", version = 3, label = "Fake plugin (v3)"),
                 candidate(pkg, cls = ".NoVersionService", version = null, label = "Fake plugin (no version)"),
                 candidate(pkg, cls = ".FakePluginService", version = 1, label = "Fake plugin"),
             ),
@@ -82,7 +82,7 @@ class PanelPluginRegistryTest {
 
     @Test
     fun `an untrusted plugin with a future version is dropped either way`() {
-        val found = PanelPluginRegistry.select(listOf(candidate("evil.app", version = 2))) { false }
+        val found = PanelPluginRegistry.select(listOf(candidate("evil.app", version = PanelPluginTrust.SUPPORTED_VERSION + 1))) { false }
         assertEquals(emptyList<String>(), keys(found))
     }
 }

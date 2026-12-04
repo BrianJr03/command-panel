@@ -318,4 +318,71 @@ class PanelPluginSwapTest {
         swap.end(EndReason.PLUGIN_CLOSED)
         assertEquals(listOf(Effect.Bind(kbm)), swap.start(kbm, 1))
     }
+
+    // ---- contract v2: MSG_REQUEST_SHOW and CLOSED_INPUT_DONE ----
+
+    private val panelUp = PanelPluginSwap.Screen(panelShowing = true, blanked = false, standby = false, screenOn = true)
+
+    @Test
+    fun `a request while the panel owns the bottom screen starts a normal session`() {
+        assertEquals(listOf(Effect.Bind(kbm)), swap.onRequestShow(kbm, 2, panelUp))
+        val id = swap.sessionId
+        assertEquals(listOf(Effect.SendShow(2)), swap.onConnected(id))
+        assertEquals(listOf(Effect.HidePanel), swap.onShown(id))
+        assertEquals(Owner.Plugin(kbm), swap.owner)
+    }
+
+    @Test
+    fun `a request is ignored while blanked, on standby, screen off or with the panel hidden`() {
+        val cases = mapOf(
+            panelUp.copy(blanked = true) to PanelPluginSwap.RequestIgnored.BLANKED,
+            panelUp.copy(standby = true) to PanelPluginSwap.RequestIgnored.STANDBY,
+            panelUp.copy(screenOn = false) to PanelPluginSwap.RequestIgnored.SCREEN_OFF,
+            panelUp.copy(panelShowing = false) to PanelPluginSwap.RequestIgnored.PANEL_HIDDEN,
+        )
+        for ((screen, why) in cases) {
+            assertEquals(why, swap.requestIgnoredBecause(screen))
+            assertEquals(emptyList<Effect>(), swap.onRequestShow(kbm, 2, screen))
+            assertEquals(Phase.IDLE, swap.phase)
+        }
+        assertEquals(null, swap.requestIgnoredBecause(panelUp))
+    }
+
+    @Test
+    fun `a request is ignored while a session is in any phase`() {
+        swap.start(kbm, 2)
+        val id = swap.sessionId
+        assertEquals(PanelPluginSwap.RequestIgnored.BUSY, swap.requestIgnoredBecause(panelUp))
+        assertEquals(emptyList<Effect>(), swap.onRequestShow(kbm, 2, panelUp))
+        swap.onConnected(id)
+        assertEquals(emptyList<Effect>(), swap.onRequestShow(kbm, 2, panelUp))
+        swap.onShown(id)
+        assertEquals(emptyList<Effect>(), swap.onRequestShow(kbm, 2, panelUp))
+        assertEquals(id, swap.sessionId)
+        assertEquals(Phase.ACTIVE, swap.phase)
+    }
+
+    @Test
+    fun `CLOSED_INPUT_DONE restores the panel, then hides the plugin`() {
+        swap.onRequestShow(kbm, 2, panelUp)
+        val id = swap.sessionId
+        swap.onConnected(id)
+        swap.onShown(id)
+        assertTrue(EndReason.INPUT_DONE.restorePanel)
+        assertEquals(
+            listOf(Effect.ShowPanel, Effect.SendHide, Effect.Unbind),
+            swap.onClosed(id, PanelPluginContract.CLOSED_INPUT_DONE),
+        )
+        assertEquals(Owner.Panel, swap.owner)
+        assertFalse(swap.busy)
+    }
+
+    @Test
+    fun `an AYN press still ends a requested session`() {
+        swap.onRequestShow(kbm, 2, panelUp)
+        val id = swap.sessionId
+        swap.onConnected(id)
+        swap.onShown(id)
+        assertEquals(listOf(Effect.ShowPanel, Effect.SendHide, Effect.Unbind), swap.end(EndReason.AYN_PRESS))
+    }
 }

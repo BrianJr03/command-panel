@@ -547,7 +547,7 @@ class AssistantService : Service() {
             quickLaunchReturn.cancel()
             // The panel is normally up when a tile is picked; a script may start from anywhere.
             overlay.show()
-            pluginSession.start(plugin)
+            pluginSession.start(plugin, untrusted = allowUntrusted)
         }
     }
 

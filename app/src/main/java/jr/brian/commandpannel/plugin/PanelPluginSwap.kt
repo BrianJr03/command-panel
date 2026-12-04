@@ -33,6 +33,8 @@ class PanelPluginSwap(
     enum class EndReason(val restorePanel: Boolean) {
         /** The plugin sent `MSG_CLOSED` (its Hide key, an error, an unknown reason). */
         PLUGIN_CLOSED(true),
+        /** The plugin sent `MSG_CLOSED` with `CLOSED_INPUT_DONE`: the text field it was shown for lost focus. */
+        INPUT_DONE(true),
         /**
          * The plugin sent `MSG_CLOSED` with `CLOSED_OPENED_ELSEWHERE`: its own UI is up on its own now, so the panel
          * stays hidden (the two would stack). The next AYN press shows it as usual.
@@ -61,6 +63,15 @@ class PanelPluginSwap(
         /** The debug-only end broadcast. */
         DEBUG(true),
     }
+
+    /**
+     * The bottom screen as a plugin's `MSG_REQUEST_SHOW` finds it: whether the panel is up on it ([panelShowing]), a
+     * screen mode blanked it ([blanked]), Command Panel is on [standby], and the screen is on (lid open, [screenOn]).
+     */
+    data class Screen(val panelShowing: Boolean, val blanked: Boolean, val standby: Boolean, val screenOn: Boolean)
+
+    /** Why a `MSG_REQUEST_SHOW` was ignored, checked in this order. */
+    enum class RequestIgnored { BUSY, STANDBY, SCREEN_OFF, BLANKED, PANEL_HIDDEN }
 
     sealed interface Effect {
         /** Bind the plugin service [key]. */
@@ -109,6 +120,27 @@ class PanelPluginSwap(
         return listOf(Effect.Bind(key))
     }
 
+    /**
+     * Why a plugin's request to be shown would be ignored right now, or null when it starts a session. A request only
+     * takes the bottom screen from the panel itself: never from a session in any phase, a blanked or dark screen, or
+     * another app while Command Panel is on standby or its panel is hidden.
+     */
+    fun requestIgnoredBecause(screen: Screen): RequestIgnored? = when {
+        busy -> RequestIgnored.BUSY
+        screen.standby -> RequestIgnored.STANDBY
+        !screen.screenOn -> RequestIgnored.SCREEN_OFF
+        screen.blanked -> RequestIgnored.BLANKED
+        !screen.panelShowing -> RequestIgnored.PANEL_HIDDEN
+        else -> null
+    }
+
+    /**
+     * `MSG_REQUEST_SHOW` from plugin [key] (contract v2): starts a normal session, as the tile would, when the panel
+     * owns a visible bottom screen ([requestIgnoredBecause]); otherwise no effects (and no reply to the plugin).
+     */
+    fun onRequestShow(key: String, version: Int, screen: Screen): List<Effect> =
+        if (requestIgnoredBecause(screen) != null) emptyList() else start(key, version)
+
     /** The service connected: send `MSG_SHOW` and wait for `MSG_SHOWN`. */
     fun onConnected(session: Int): List<Effect> {
         if (session != sessionId || phase != Phase.BINDING) return emptyList()
@@ -132,6 +164,7 @@ class PanelPluginSwap(
     fun onClosed(session: Int, reason: Int = PanelPluginContract.CLOSED_BY_USER): List<Effect> = when {
         session != sessionId -> emptyList()
         reason == PanelPluginContract.CLOSED_OPENED_ELSEWHERE -> end(EndReason.PLUGIN_OPENED_ELSEWHERE)
+        reason == PanelPluginContract.CLOSED_INPUT_DONE -> end(EndReason.INPUT_DONE)
         else -> end(EndReason.PLUGIN_CLOSED)
     }
 
