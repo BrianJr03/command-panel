@@ -64,9 +64,13 @@ class CompanionTourStepsTest {
     @Test
     fun `every pane spot is shown by some step`() {
         // BUILTIN_SELECTED is lit by the overlay onboarding's look follow, and ANIMATED_BACKGROUNDS by Appearance's
-        // link to it (#61), not by a tour step. A spot a what's-new tour shows (#62) counts too.
+        // link to it (#61), not by a tour step; likewise the Swap Screens tile and nav button, by the Swap Screens
+        // card's links. A spot a what's-new tour shows (#62) counts too.
         val shown = (TOUR_STEPS + jr.brian.commandpannel.ui.settings.WHATS_NEW_TOURS.values.flatten()).mapNotNull { it.spot }.toSet()
-        val notTour = setOf(TourSpot.BUILTIN_SELECTED, TourSpot.ANIMATED_BACKGROUNDS)
+        val notTour = setOf(
+            TourSpot.BUILTIN_SELECTED, TourSpot.ANIMATED_BACKGROUNDS,
+            TourSpot.SWAP_SCREENS_TILE, TourSpot.SWAP_SCREENS_NAV_BUTTON,
+        )
         val missing = TourSpot.entries.filter { it.inPane && it !in notTour && it !in shown }
         assertEquals(emptyList<TourSpot>(), missing)
     }

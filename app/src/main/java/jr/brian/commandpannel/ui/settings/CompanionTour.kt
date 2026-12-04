@@ -116,8 +116,10 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     /** Nav Bar's App dock header and card (#104, #109). */
     APP_DOCK_CARD,
     TILE_LABELS, TILE_ORDER, TILE_PICKER,
-    /** Tiles' Swap Screens card, the apps it leaves alone (#144). */
+    /** General's Swap Screens card, the apps it leaves alone (#144). */
     SWAP_SCREENS_EXCLUDED,
+    /** Tiles' Swap Screens row and Nav Bar's Swap screens button switch, where the Swap Screens card's links land. */
+    SWAP_SCREENS_TILE, SWAP_SCREENS_NAV_BUTTON,
     OVERLAY_THEME, FOLLOW_LOOK, RGB_ACCENT,
     /** Appearance's "System colors from Ambient LED" switch (#101), its own spot so it isn't joined to Accent's. */
     SYSTEM_COLORS,
@@ -193,6 +195,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
         TourStep(general, TourSpot.REPLACE_STOCK, R.string.settings_replace_stock, R.string.tour_replace_stock_body),
         TourStep(general, TourSpot.OVERLAY_EXTRAS, R.string.tour_overlay_extras_title, R.string.tour_overlay_extras_body),
         TourStep(general, TourSpot.SHOW_NEW_DOTS, R.string.settings_show_new_dots, R.string.tour_show_new_dots_body),
+        TourStep(general, TourSpot.SWAP_SCREENS_EXCLUDED, R.string.settings_swap_excluded_title, R.string.tour_swap_excluded_body),
         TourStep(general, TourSpot.BACKUP, R.string.settings_backup_title, R.string.tour_backup_body),
         TourStep(general, TourSpot.PREVIEW, R.string.settings_preview_title, R.string.tour_preview_body),
 
@@ -214,7 +217,6 @@ internal val TOUR_STEPS: List<TourStep> = run {
         TourStep(tiles, TourSpot.TILE_LABELS, R.string.settings_hide_tile_labels, R.string.tour_tile_labels_body),
         TourStep(tiles, TourSpot.TILE_ORDER, R.string.tour_tile_order_title, R.string.tour_tile_order_body),
         TourStep(tiles, TourSpot.TILE_PICKER, R.string.tour_tile_picker_title, R.string.tour_tile_picker_body),
-        TourStep(tiles, TourSpot.SWAP_SCREENS_EXCLUDED, R.string.settings_swap_excluded_title, R.string.tour_swap_excluded_body),
 
         sectionIntro(appearance, R.string.tour_appearance_body),
         TourStep(appearance, TourSpot.OVERLAY_THEME, R.string.settings_overlay_theme, R.string.tour_overlay_theme_body),

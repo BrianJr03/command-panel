@@ -27,8 +27,8 @@ import jr.brian.commandpannel.R
 import jr.brian.commandpannel.ui.theme.tccTextStyle
 
 /*
- * Tiles → Swap Screens (#144): the card listing the apps Swap Screens leaves alone, and its app picker. The picker
- * replaces the Tiles section while open (like App dock's); B or Back returns to the card. The pane already scrolls
+ * General → Swap Screens (#144): the card listing the apps Swap Screens leaves alone, and its app picker. The picker
+ * replaces the General section while open (like App dock's); B or Back returns to the card. The pane already scrolls
  * focus in through `PaddedBringIntoView`, so the first and last rows aren't clipped.
  */
 
@@ -49,9 +49,17 @@ internal class SwapExcludedFocus {
 @Composable
 internal fun rememberSwapExcludedFocus(): SwapExcludedFocus = remember { SwapExcludedFocus() }
 
-/** The card: what it's for, the excluded apps with Remove, and Add an app. */
+/**
+ * The card: what it's for, links that jump to the Swap Screens tile and Screen mode button switches, the excluded apps
+ * with Remove, and Add an app.
+ */
 @Composable
-internal fun SwapExcludedCard(ui: SwapExcludedUi, model: SwapExcludedModel, focus: SwapExcludedFocus) {
+internal fun SwapExcludedCard(
+    ui: SwapExcludedUi,
+    model: SwapExcludedModel,
+    focus: SwapExcludedFocus,
+    onJump: (PaneJump) -> Unit,
+) {
     val pending = focus.pending.value
     LaunchedEffect(pending, ui.rows) {
         val target = pending ?: return@LaunchedEffect
@@ -68,6 +76,14 @@ internal fun SwapExcludedCard(ui: SwapExcludedUi, model: SwapExcludedModel, focu
     Card(Modifier.tourTarget(TourSpot.SWAP_SCREENS_EXCLUDED)) {
         CardTitle(stringResource(R.string.settings_swap_excluded_title))
         CardDesc(stringResource(R.string.settings_swap_excluded_desc))
+        Spacer(Modifier.height(4.dp))
+        CardDesc(stringResource(R.string.settings_swap_screens_where))
+        FocusRow(selected = false, onClick = { onJump(PaneJump(SettingsCategory.QUICK_TOGGLES, TourSpot.SWAP_SCREENS_TILE)) }) {
+            Text(stringResource(R.string.settings_swap_screens_tile_link), color = p.textSecondary, fontSize = 13.sp, style = tccTextStyle())
+        }
+        FocusRow(selected = false, onClick = { onJump(PaneJump(SettingsCategory.NAV_BAR, TourSpot.SWAP_SCREENS_NAV_BUTTON)) }) {
+            Text(stringResource(R.string.settings_swap_screens_nav_link), color = p.textSecondary, fontSize = 13.sp, style = tccTextStyle())
+        }
         Spacer(Modifier.height(4.dp))
         if (ui.rows.isEmpty()) {
             InfoLine(stringResource(R.string.settings_swap_excluded_empty), tone = p.textTertiary)

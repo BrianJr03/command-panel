@@ -336,6 +336,9 @@
     <string name="settings_keep_on_screen_desc">When Clear All Tasks runs, keep apps showing on either screen, their companion screens and the home app. Turn off to clear everything except this app, the stock assistant and the system.</string>
     <string name="settings_show_new_dots">Show New Dots</string>
     <string name="settings_show_new_dots_desc">Put a dot on settings that are new after an update. Turning this off only hides the dots: anything you haven\'t seen yet shows again when you turn it back on.</string>
+    <string name="settings_general_app_header">App</string>
+    <string name="settings_general_panel_header">Panel</string>
+    <string name="settings_general_more_header">Backup &amp; tools</string>
     <string name="settings_backup_title">Backup &amp; Restore</string>
     <string name="settings_backup_desc">Export the companion settings to a JSON file, or restore the most recent backup.</string>
     <string name="settings_backup_export">Export</string>
@@ -689,6 +692,9 @@
     <string name="settings_swap_excluded_picker_title">Pick an app to keep in place</string>
     <string name="settings_swap_excluded_search">Search apps</string>
     <string name="settings_swap_excluded_picker_empty">No apps to show.</string>
+    <string name="settings_swap_screens_where">Add it as a tile, or as a button on the Screen mode tab.</string>
+    <string name="settings_swap_screens_tile_link">Add the Swap Screens tile →</string>
+    <string name="settings_swap_screens_nav_link">Add the Swap Screens button →</string>
 
     <!-- Companion: Appearance -->
     <string name="settings_overlay_theme">Overlay theme</string>

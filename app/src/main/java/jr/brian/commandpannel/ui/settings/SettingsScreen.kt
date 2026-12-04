@@ -392,7 +392,7 @@ internal fun SettingsContent(
             if (state.bdsa.active) BdsaStandbyBanner(state, vm)
             else if (state.siblingOwner != null) SiblingStandbyBanner(state, vm)
             when (nav.category) {
-                SettingsCategory.GENERAL -> General(state, vm)
+                SettingsCategory.GENERAL -> General(state, vm) { if (!touring) jump = it }
                 SettingsCategory.QUICK_TOGGLES -> QuickToggles(state, vm, scroll) { viewport.value }
                 SettingsCategory.NAV_BAR -> NavBarSettings(state, vm, scroll) { viewport.value }
                 SettingsCategory.APPEARANCE -> Appearance(
@@ -1093,8 +1093,20 @@ internal fun AppIconBadge(shape: Shape) {
 // ---- General ----
 
 @Composable
-private fun General(state: SettingsState, vm: SettingsViewModel) {
+private fun General(state: SettingsState, vm: SettingsViewModel, onJump: (PaneJump) -> Unit) {
+    // Swap Screens' apps to leave alone (#144): re-read on entry; leaving the section closes its picker.
+    val swapExcluded by vm.swapExcluded.state.collectAsState()
+    val swapFocus = rememberSwapExcludedFocus()
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        vm.swapExcluded.refresh()
+        onDispose { vm.swapExcluded.closePicker() }
+    }
+    if (swapExcluded.pickerOpen) {
+        SwapExcludedPicker(swapExcluded, vm.swapExcluded, swapFocus)
+        return
+    }
     BdsaInactiveNote(state, vm)
+    SectionHeader(stringResource(R.string.settings_general_app_header), Modifier.tourTarget(TourSpot.UPDATES))
     // First: updates, so a new version and What's new are one press away.
     UpdatesCard(state, vm)
     SwitchCard(
@@ -1107,6 +1119,7 @@ private fun General(state: SettingsState, vm: SettingsViewModel) {
         state.replaceStock, vm::setReplaceStock,
         Modifier.tourTarget(TourSpot.REPLACE_STOCK),
     )
+    SectionHeader(stringResource(R.string.settings_general_panel_header), Modifier.tourTarget(TourSpot.OVERLAY_EXTRAS))
     SwitchCard(
         stringResource(R.string.settings_battery_estimate),
         stringResource(R.string.settings_battery_estimate_desc),
@@ -1144,6 +1157,8 @@ private fun General(state: SettingsState, vm: SettingsViewModel) {
         state.showNewDots, vm::setShowNewDots,
         Modifier.tourTarget(TourSpot.SHOW_NEW_DOTS),
     )
+    SwapExcludedCard(swapExcluded, vm.swapExcluded, swapFocus, onJump)
+    SectionHeader(stringResource(R.string.settings_general_more_header), Modifier.tourTarget(TourSpot.BACKUP))
     Card(Modifier.tourTarget(TourSpot.BACKUP)) {
         CardTitle(stringResource(R.string.settings_backup_title))
         CardDesc(stringResource(R.string.settings_backup_desc))
@@ -1622,17 +1637,6 @@ private fun AppPicker(state: SettingsState, vm: SettingsViewModel) {
 
 @Composable
 private fun QuickToggles(state: SettingsState, vm: SettingsViewModel, scroll: ScrollState, viewport: () -> Rect) {
-    // Swap Screens' apps to leave alone (#144): re-read on entry; leaving the section closes its picker.
-    val swapExcluded by vm.swapExcluded.state.collectAsState()
-    val swapFocus = rememberSwapExcludedFocus()
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        vm.swapExcluded.refresh()
-        onDispose { vm.swapExcluded.closePicker() }
-    }
-    if (swapExcluded.pickerOpen) {
-        SwapExcludedPicker(swapExcluded, vm.swapExcluded, swapFocus)
-        return
-    }
     SwitchCard(
         stringResource(R.string.settings_hide_tile_labels),
         stringResource(R.string.settings_hide_tile_labels_desc),
@@ -1660,6 +1664,7 @@ private fun QuickToggles(state: SettingsState, vm: SettingsViewModel, scroll: Sc
                 val isNew = newCard != null && LocalNewBadges.current.state.cardNew(SettingsCategory.QUICK_TOGGLES, newCard)
                 Box(
                     (if (newCard != null) Modifier.newCard(SettingsCategory.QUICK_TOGGLES, newCard) else Modifier)
+                        .then(if (tile == jr.brian.commandpannel.system.QuickSettingTileId.SWAP_SCREENS) Modifier.jumpTarget(TourSpot.SWAP_SCREENS_TILE) else Modifier)
                         .newCornerDot(isNew, p.accent, p.surface),
                 ) {
                     FocusRow(selected = false, onClick = { vm.setTileEnabled(tile.key, !checked) }) {
@@ -1673,7 +1678,6 @@ private fun QuickToggles(state: SettingsState, vm: SettingsViewModel, scroll: Sc
             }
         }
     }
-    SwapExcludedCard(swapExcluded, vm.swapExcluded, swapFocus)
 }
 
 /**
@@ -1928,6 +1932,7 @@ private fun NavBarSettings(state: SettingsState, vm: SettingsViewModel, scroll: 
         stringResource(R.string.settings_nav_swap_screens_button),
         stringResource(R.string.settings_nav_swap_screens_button_desc),
         state.navSwapScreensButton, vm::setNavSwapScreensButton,
+        Modifier.jumpTarget(TourSpot.SWAP_SCREENS_NAV_BUTTON),
     )
     AppDockCard(dock, vm.appDock, dockFocus, scroll, viewport)
     SectionHeader(stringResource(R.string.settings_quick_launch), Modifier.tourTarget(TourSpot.QUICK_LAUNCH))
