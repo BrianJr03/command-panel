@@ -56,6 +56,17 @@ class WhatsNewTourTest {
     @Test
     fun `the pinned tour covers its notes`() {
         val steps = whatsNewTourFor(WHATS_NEW_TOUR_VERSION)!!
+        // Intro, Replay Buffer's sharper clips, frame rate and fill status, fixes, done.
+        assertEquals(6, steps.size)
+        val replay = steps.filter { it.spot == TourSpot.REPLAY }
+        assertEquals(3, replay.size)
+        assertTrue(replay.all { it.section == SettingsCategory.REPLAY })
+        assertEquals(R.string.settings_replay_fps_title, replay[1].titleRes)
+    }
+
+    @Test
+    fun `the 0_17_0 tour still covers its notes`() {
+        val steps = whatsNewTourFor("0.17.0")!!
         // Intro, the Swap Screens tile, button and apps that stay put, General's headings, fixes, done.
         assertEquals(7, steps.size)
         val tile = steps.single { it.spot == TourSpot.SWAP_SCREENS_TILE }

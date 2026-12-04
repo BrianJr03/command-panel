@@ -262,9 +262,9 @@ internal val TOUR_STEPS: List<TourStep> = run {
 
 /**
  * The version the newest what's-new tour belongs to, pinned at "ship it" to the release that brought those changes.
- * The next release's tour goes under its own key. Pinned to the shipped v0.17.0.
+ * The next release's tour goes under its own key. Pinned to the shipped v0.17.1.
  */
-internal const val WHATS_NEW_TOUR_VERSION = "0.17.0"
+internal const val WHATS_NEW_TOUR_VERSION = "0.17.1"
 
 /** The opening step of a what's-new tour: "What's new in <version>", with no section or spotlight. */
 private fun whatsNewIntro(version: String) =
@@ -281,6 +281,16 @@ private val whatsNewDone = TourStep(null, null, R.string.tour_whats_new_done_tit
 internal val WHATS_NEW_TOURS: Map<String, List<TourStep>> = mapOf(
     WHATS_NEW_TOUR_VERSION to listOf(
         whatsNewIntro(WHATS_NEW_TOUR_VERSION),
+        // Replay Buffer: sharper, full-length clips (#150, #152), the frame rate (#93) and fill status (#153).
+        TourStep(SettingsCategory.REPLAY, TourSpot.REPLAY, R.string.tour_new_replay_quality_title, R.string.tour_new_replay_quality_body),
+        TourStep(SettingsCategory.REPLAY, TourSpot.REPLAY, R.string.settings_replay_fps_title, R.string.tour_new_replay_fps_body),
+        TourStep(SettingsCategory.REPLAY, TourSpot.REPLAY, R.string.tour_new_replay_ready_title, R.string.tour_new_replay_ready_body),
+        // Out of memory no longer crashes (#154), and saving on a still screen (#150).
+        TourStep(null, null, R.string.tour_new_fixes_v0171_title, R.string.tour_new_fixes_v0171_body),
+        whatsNewDone,
+    ),
+    "0.17.0" to listOf(
+        whatsNewIntro("0.17.0"),
         // Swap Screens (#141 to #144): the tile, the Screen mode button, then the apps it leaves alone.
         TourStep(SettingsCategory.QUICK_TOGGLES, TourSpot.SWAP_SCREENS_TILE, R.string.tile_name_swap_screens, R.string.tour_new_swap_tile_body),
         TourStep(SettingsCategory.NAV_BAR, TourSpot.SWAP_SCREENS_NAV_BUTTON, R.string.settings_nav_swap_screens_button, R.string.tour_new_swap_button_body),

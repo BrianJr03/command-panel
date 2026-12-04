@@ -6,6 +6,8 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+## v0.17.1
+
 - **Sharper, steadier Replay Buffer clips** (#150)
   - Where: Replay Buffer section, Capture card
   - Spot: none

@@ -1392,6 +1392,13 @@
     <string name="tour_new_general_groups_body">General\'s cards now sit under App, Panel, Swap Screens and Backup &amp; tools headings, so settings are easier to find.</string>
     <string name="tour_new_fixes_v017_title">Fixes</string>
     <string name="tour_new_fixes_v017_body">Clear all tasks no longer clears your home app. In Only bottom screen mode, the panel\'s messages show on the bottom screen. And the Hidden-API check in Diagnostics shows as info instead of failing.</string>
+    <string name="tour_new_replay_quality_title">Sharper replay clips</string>
+    <string name="tour_new_replay_quality_body">Replay Buffer clips now reach the full quality of your Quality setting at a steady frame rate, and they cover the full length you pick, even on Both screens at High.</string>
+    <string name="tour_new_replay_fps_body">Pick 30 or 60 FPS for your clips. 60 FPS is smoother but uses more memory, storage and battery.</string>
+    <string name="tour_new_replay_ready_title">See when it\'s ready</string>
+    <string name="tour_new_replay_ready_body">After you turn Replay Buffer on, a message tells you when it will be ready, and the seconds ready to save count up under Save clip now. Save early and it tells you how long until full-length clips.</string>
+    <string name="tour_new_fixes_v0171_title">Fixes</string>
+    <string name="tour_new_fixes_v0171_body">If memory runs low, Replay Buffer turns itself off and tells you why instead of closing Command Panel. Saving also works now when nothing on screen is moving.</string>
     <string name="tour_new_crash_reports_body">If Command Panel crashes, its report is kept here. Copy it and paste it into a bug report so we can fix it.</string>
     <string name="tour_new_ingame_fps_body">The panel\'s FPS now counts the game\'s own frames: a steady 120 or 60 when a game holds the refresh rate, and 0 when it stops drawing. Turn off In-game FPS here for the old screen-wide count.</string>
     <string name="tour_new_replay_perf_body">Open Performance at the bottom of Replay Buffer to see how much memory it\'s using right now, plus your last clip\'s size, length and save time and the average over recent clips.</string>

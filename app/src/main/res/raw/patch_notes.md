@@ -1,21 +1,21 @@
-## Command Panel v0.17.0
+## Command Panel v0.17.1
 
-Swap Screens: move each screen's app to the other screen with one tap. Plus a tidier General section and a few fixes.
+A Replay Buffer upgrade: 60 FPS clips, sharper quality, and clips that always cover the length you pick.
 
 ### New
-- **Swap Screens tile.** Add it in Tiles (under Tools) and tap it on the panel to move the top screen's app to the bottom screen and the bottom one's to the top. Needs root.
-- **Swap Screens button.** Prefer the Screen mode tab? Turn on Swap Screens button in Nav Bar to get a Swap Screens button next to the screen modes.
-- **Apps that stay put.** Some games and emulators restart when they change screens. Add them in General, under Swap Screens, and Swap Screens leaves them where they are. Its links take you straight to the tile and the button.
-- **General is grouped.** General's cards now sit under App, Panel, Swap Screens, and Backup & tools headings, so settings are easier to find.
+- **60 FPS Replay Buffer.** Pick 30 or 60 FPS under Frame rate on Replay Buffer's Capture card. 60 FPS is smoother but uses more memory, storage and battery.
+- **See when Replay Buffer is ready.** After you turn it on, a message tells you when it will be ready, and the Capture card counts up the seconds ready to save. Save early and it tells you how long until full-length clips.
 
 ### Fixes
-- **Clear all tasks keeps your home app.** On the Thor, Clear all tasks now recognizes the home app and never clears it.
-- **Panel messages in Only bottom screen.** In Only bottom screen mode, the panel's messages now show on the bottom screen, where you can see them.
-- **Hidden-API check no longer fails.** In Diagnostics, the Hidden-API check now shows as info on the Thor's Android version. Command Panel doesn't need it, so there's nothing to fix.
+- **Sharper replay clips.** Clips now reach the full quality of your Quality setting at a steady frame rate, instead of coming out soft or choppy.
+- **Saving works on a still screen.** Saving a clip no longer fails when nothing on screen is moving.
+- **Clips match the length you pick.** A 90 second window now saves 90 seconds, even on Both screens at High quality.
+- **No crash when memory runs low.** If memory runs out, Replay Buffer turns itself off and tells you why instead of closing Command Panel. A save that runs out of memory says so, and the buffer keeps running.
+- **Replay Buffer switch stays in sync.** Turning Replay Buffer on or off from the panel tile now updates the switch in the companion.
 
-See the [v0.16.3 notes](https://github.com/BrianJr03/command-panel/releases/tag/v0.16.3) for the previous release.
+See the [v0.17.0 notes](https://github.com/BrianJr03/command-panel/releases/tag/v0.17.0) for the previous release.
 
-> **About `tcp-sc-0.17.0.apk`:** an optional helper app, TCP SC. It's a shortcut for Replay Buffer: open it from a home screen shortcut, a gesture app or an app like Back Button Hero to save a clip. You only need it for that, and Command Panel can install it for you from its Replay Buffer section. If you install it by hand, install it after Command Panel.
+> **About `tcp-sc-0.17.1.apk`:** an optional helper app, TCP SC. It's a shortcut for Replay Buffer: open it from a home screen shortcut, a gesture app or an app like Back Button Hero to save a clip. You only need it for that, and Command Panel can install it for you from its Replay Buffer section. If you install it by hand, install it after Command Panel.
 
 ---
 *Licensed under the GPL v3. Bundles OFL fonts (see THIRD_PARTY_NOTICES); AYN's icons are loaded from the stock app on your device, not shipped.*
