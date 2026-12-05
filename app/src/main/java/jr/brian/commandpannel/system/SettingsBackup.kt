@@ -34,6 +34,8 @@ object SettingsBackup {
         SystemShadePrefs.ENABLED, SystemShadePrefs.NOTIFICATIONS, SystemShadePrefs.MEDIA,
         // Swap Screens' apps to leave alone (#144), a String set.
         SwapScreensPrefs.EXCLUDED,
+        // Per-app keyboards (#157): the switch and the rules (not the restore state, which is this device's own).
+        ImeRulesPrefs.ENABLED, ImeRulesPrefs.RULES,
     ) + RailLayout.KEYS
 
     /** Serializes the exported prefs to JSON. Pure, so it is unit-tested. */

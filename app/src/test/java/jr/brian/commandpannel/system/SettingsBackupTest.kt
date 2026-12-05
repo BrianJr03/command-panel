@@ -69,6 +69,14 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun perAppKeyboardRulesAreBackedUpButNotTheRestoreState() {
+        val rules = ImeRulesPrefs.encodeRules(mapOf("com.android.settings" to "org.futo.inputmethod.latin/.LatinIME"))
+        val kept = mapOf(ImeRulesPrefs.ENABLED to true, ImeRulesPrefs.RULES to rules)
+        val prefs = kept + mapOf(ImeRulesPrefs.RESTORE_POINT to "a/.A", ImeRulesPrefs.LAST_SET to "b/.B")
+        assertEquals(kept, SettingsBackup.decode(SettingsBackup.encode(prefs, "1.0")))
+    }
+
+    @Test
     fun onlyNamesExportWritesAreBackups() {
         assertTrue(SettingsBackup.isBackupName("command-panel-backup-20261121-134500.json"))
         // Planted files in the shared folder: shell metacharacters, spaces, other names, paths.

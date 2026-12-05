@@ -224,6 +224,8 @@ class RootHelperService(
 
     override fun getPinScreenMode(): Int = ImePin.get()
 
+    override fun focusedTask(): Bundle = FocusedTask.read()
+
     override fun setPinScreenMode(mode: Int): Boolean = ImePin.set(mode)
 
     override fun stopTaskFps() = TaskFps.stop()

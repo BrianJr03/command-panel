@@ -338,6 +338,9 @@ class SettingsViewModel @Inject constructor(
     /** Tiles → Swap Screens → apps it leaves alone (#144). */
     val swapExcluded = SwapExcludedModel(app, viewModelScope, SwapExcludedStore(prefs))
 
+    /** Extras → Keyboard → Per-app keyboard (#157). */
+    val perAppKeyboard = PerAppKeyboardModel(app, viewModelScope, prefs)
+
     private val _state = MutableStateFlow(load())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
@@ -1928,6 +1931,7 @@ class SettingsViewModel @Inject constructor(
         // Quick Launch's and the app dock's pickers (Nav Bar) and ClusterTune's per-app picker and editor.
         appDock.closePicker()
         swapExcluded.closePicker()
+        perAppKeyboard.closeSubViews()
         clusterTuneApps.closeSubViews()
         _state.value = _state.value.copy(tourStep = 0, tourWhatsNew = whatsNew, appPickerOpen = false)
     }

@@ -397,6 +397,23 @@
     <string name="settings_thorkbm_nav_unavailable">The nav bar button comes with a ThorKBM that has plugin mode (2.3.0 or newer). Once one is installed, you can hide it here.</string>
     <string name="settings_thorkbm_tile_title">Keyboard tile</string>
     <string name="settings_thorkbm_tile_desc">A tile in the panel that opens ThorKBM. The same switch as in Tiles.</string>
+    <!-- Keyboard: per-app keyboard (#157) -->
+    <string name="settings_per_app_kb_header">Per-app keyboard</string>
+    <string name="settings_per_app_kb_title">Keyboard by app</string>
+    <string name="settings_per_app_kb_desc">Switch to the keyboard you pick while an app has focus, on either screen. Leaving it puts your keyboard back. If you change the keyboard yourself while in the app, yours stays.</string>
+    <string name="settings_per_app_kb_switch">Switch keyboards by app</string>
+    <string name="settings_per_app_kb_switch_desc">Follows the apps below. Off, your keyboard stays as it is.</string>
+    <string name="settings_per_app_kb_no_permission">Command Panel can\'t change the keyboard without the secure settings permission. Run the checks in Diagnostics.</string>
+    <string name="settings_per_app_kb_one_keyboard">Only one keyboard is turned on. Turn on another in Android\'s keyboard settings to pick it here.</string>
+    <string name="settings_per_app_kb_empty">No apps yet. Your keyboard stays the same in every app.</string>
+    <string name="settings_per_app_kb_not_installed">Keyboard not installed. This app is skipped until it\'s back.</string>
+    <string name="settings_per_app_kb_remove">Remove</string>
+    <string name="settings_per_app_kb_add">Add an app</string>
+    <string name="settings_per_app_kb_picker_title">Pick an app</string>
+    <string name="settings_per_app_kb_search">Search apps</string>
+    <string name="settings_per_app_kb_picker_empty">No apps to show.</string>
+    <string name="settings_per_app_kb_chooser_desc">Pick the keyboard to use while this app has focus. Only keyboards turned on in Android\'s keyboard settings are listed.</string>
+    <string name="settings_per_app_kb_chooser_empty">No keyboards are turned on.</string>
     <string name="settings_clustertune_title">ClusterTune</string>
     <string name="settings_clustertune_desc">ClusterTune caps the Thor\'s CPU and GPU clocks with PServer or root, and keeps them as profiles. Command Panel can switch those profiles for you.</string>
     <string name="settings_clustertune_app_note">Its own app. Command Panel asks it for access once.</string>
@@ -1332,6 +1349,7 @@
     <string name="tour_default_repo_body">Command Panel follows the TCP Themes repo from the start, so new looks show up on their own as they\'re added. Find them under Themes → Packs, or remove the repo here if you\'d rather not.</string>
     <string name="tour_builtin_body">All the looks that ship with Command Panel. Pick one to apply it to the overlay right away.</string>
     <string name="tour_keyboard_body">Get ThorKBM, the keyboard and trackpad app for the Thor, and choose whether the panel shows its nav bar button and Keyboard tile.</string>
+    <string name="tour_per_app_kb_body">Pick a keyboard for an app, and Command Panel switches to it while that app has focus, then puts yours back when you leave.</string>
     <string name="tour_thorkbm_body">Install ThorKBM here once and it keeps itself up to date. After that, the card shows which version you have, and Open starts it.</string>
     <string name="tour_clustertune_body">Use ClusterTune from the panel, if you have it: a tile to switch profiles, a page to tune limits, and settings for each game.</string>
     <string name="tour_clustertune_section_body">Turn on the ClusterTune tile and allow Command Panel in ClusterTune, then pick the profiles each tap cycles through. Swipe to ClusterTune adds a panel page for the live profile and limits, and Per-app gives a game its own settings.</string>

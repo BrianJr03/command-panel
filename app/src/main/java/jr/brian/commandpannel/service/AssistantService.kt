@@ -40,6 +40,7 @@ import jr.brian.commandpannel.system.BackgroundImageDebug
 import jr.brian.commandpannel.system.DisplayTopology
 import jr.brian.commandpannel.system.KeyboardTile
 import jr.brian.commandpannel.system.MonetSeedSync
+import jr.brian.commandpannel.system.PerAppKeyboard
 import jr.brian.commandpannel.system.QuickSettingTileId
 import jr.brian.commandpannel.system.ReplayBufferController
 import jr.brian.commandpannel.system.ScreenModePlan
@@ -112,6 +113,8 @@ class AssistantService : Service() {
     private var replayPlayerWatch: Job? = null
     private lateinit var bdsa: BdsaDetector
     private lateinit var monetSeed: MonetSeedSync
+    /** Per-app keyboards (#157); runs on standby too, since it only touches the keyboard setting. */
+    private lateinit var perAppKeyboard: PerAppKeyboard
     private lateinit var quickLaunchReturn: QuickLaunchReturnWatcher
     /** Installed Panel plugins (their nav buttons) and the session that hands them the bottom screen (#19). */
     private lateinit var plugins: PanelPluginRegistry
@@ -256,6 +259,13 @@ class AssistantService : Service() {
             ACTION_DEBUG_SWAP_SCREENS_TILE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.SWAP_SCREENS.key)
             // The Keyboard Switcher tile's press (#156), logged as `ImeSwitcher: press:`.
             ACTION_DEBUG_KEYBOARD_SWITCHER_TILE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.KEYBOARD_SWITCHER.key)
+            // Per-app keyboards (#157): sets or removes a rule, turns the feature on or off, and logs the state.
+            ACTION_DEBUG_PER_APP_KEYBOARD -> if (BuildConfig.DEBUG) perAppKeyboard.debug(
+                rulePackage = intent.getStringExtra(EXTRA_PACKAGE),
+                ruleIme = intent.getStringExtra(EXTRA_IME),
+                enabled = if (intent.hasExtra(EXTRA_ENABLE)) intent.getBooleanExtra(EXTRA_ENABLE, false) else null,
+                clear = intent.getBooleanExtra(EXTRA_CLEAR, false),
+            )
             // Simulated out of memory (#154), for scripts: `--es where capture` (default) fails the ring's next new
             // chunk while recording, `--es where save` fails the next save while it cuts its clip.
             ACTION_DEBUG_REPLAY_OOM -> if (BuildConfig.DEBUG) {
@@ -333,6 +343,8 @@ class AssistantService : Service() {
         }
         bdsa = BdsaDetector(applicationContext, privileged)
         monetSeed = MonetSeedSync(applicationContext, scope)
+        perAppKeyboard = PerAppKeyboard(applicationContext, privileged, scope)
+        perAppKeyboard.setScreenOn(interactive)
         plugins = PanelPluginRegistry(applicationContext, scope)
         Prefs.of(applicationContext).let {
             navHiddenPlugins.value = PluginNavPrefs.parse(it.getString(PluginNavPrefs.KEY, null))
@@ -421,6 +433,8 @@ class AssistantService : Service() {
             repository.start(scope)
             // After initialize, which grants the secure-settings write the system colors need.
             monetSeed.start()
+            // Also after initialize: puts back a keyboard a rule left (crash, kill, reboot), then watches.
+            perAppKeyboard.start()
             // Decide standby before touching the stock process or screen modes, so Command Panel never acts, even
             // briefly, while Better Dual Screen Assistant or the other build is in control (e.g. at boot).
             val inControl = withContext(Dispatchers.IO) {
@@ -468,6 +482,7 @@ class AssistantService : Service() {
         coexistence.sibling.stop()
         coexistence.onStop()
         monetSeed.stop()
+        perAppKeyboard.stop()
         if (hardwareRunning) tapWaker.stop()
         runCatching { replay.disarm() }
         quickLaunchReturn.cancel()
@@ -631,6 +646,7 @@ class AssistantService : Service() {
     private fun onScreenPower(on: Boolean) {
         screenOff = !on
         repository.setScreenInteractive(on)
+        perAppKeyboard.setScreenOn(on)
         scope.launch(replayOps) {
             val action = if (on) replayPauseGate.onScreenOn(replayEnabled()) else replayPauseGate.onScreenOff(replay.isArmed)
             applyReplayPauseAction(action, if (on) "screen on" else "screen off")
@@ -871,6 +887,7 @@ class AssistantService : Service() {
             addAction(ACTION_DEBUG_SWAP_SCREENS)
             addAction(ACTION_DEBUG_SWAP_SCREENS_TILE)
             addAction(ACTION_DEBUG_KEYBOARD_SWITCHER_TILE)
+            addAction(ACTION_DEBUG_PER_APP_KEYBOARD)
             addAction(ACTION_DEBUG_REPLAY_OOM)
         }
     }
@@ -984,6 +1001,15 @@ class AssistantService : Service() {
          * `press: refused=<no_permission|one_keyboard>` or `set: <id> ok=<bool>` then `press: switched=<id|none>`.
          */
         const val ACTION_DEBUG_KEYBOARD_SWITCHER_TILE = "jr.brian.commandpannel.action.DEBUG_KEYBOARD_SWITCHER_TILE"
+        /**
+         * Debug builds only (#157): [EXTRA_PACKAGE] with [EXTRA_IME] sets that app's rule (no or empty [EXTRA_IME]
+         * removes it), [EXTRA_ENABLE] turns per-app keyboards on or off, [EXTRA_CLEAR] removes every rule. Then logs,
+         * tag `ImeRules`, `debug: enabled=... rules=... restore=... lastSet=... polling=... helper=...`.
+         */
+        const val ACTION_DEBUG_PER_APP_KEYBOARD = "jr.brian.commandpannel.action.DEBUG_PER_APP_KEYBOARD"
+        const val EXTRA_PACKAGE = "pkg"
+        const val EXTRA_IME = "ime"
+        const val EXTRA_CLEAR = "clear"
         /**
          * Debug only (#154): simulates the Replay Buffer running out of memory. [EXTRA_WHERE] `capture` (default) or
          * `save`. Logs `debug replay oom armed: <where>`.

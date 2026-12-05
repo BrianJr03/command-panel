@@ -119,6 +119,8 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     TILE_LABELS, TILE_ORDER, TILE_PICKER,
     /** General's Swap Screens card, the apps it leaves alone (#144). */
     SWAP_SCREENS_EXCLUDED,
+    /** Keyboard's Per-app keyboard card (#157). */
+    PER_APP_KEYBOARD,
     /** Tiles' Swap Screens row and Nav Bar's Swap screens button switch, where the Swap Screens card's links land. */
     SWAP_SCREENS_TILE, SWAP_SCREENS_NAV_BUTTON,
     OVERLAY_THEME, FOLLOW_LOOK, RGB_ACCENT,
@@ -243,6 +245,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
 
         sectionIntro(keyboard, R.string.tour_keyboard_body),
         TourStep(keyboard, TourSpot.THORKBM, R.string.settings_thorkbm_title, R.string.tour_thorkbm_body),
+        TourStep(keyboard, TourSpot.PER_APP_KEYBOARD, R.string.settings_per_app_kb_title, R.string.tour_per_app_kb_body),
 
         sectionIntro(clusterTune, R.string.tour_clustertune_body),
         TourStep(clusterTune, TourSpot.CLUSTERTUNE_SECTION, R.string.settings_clustertune_title, R.string.tour_clustertune_section_body),

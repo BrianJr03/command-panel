@@ -448,10 +448,7 @@ internal fun SettingsContent(
                     returnToReplayStudio = true
                     openReplayStudio()
                 }
-                SettingsCategory.KEYBOARD -> {
-                    ThorKbmCard(state, vm)
-                    ThorKbmPanelToggles(state, vm)
-                }
+                SettingsCategory.KEYBOARD -> KeyboardSection(state, vm)
                 SettingsCategory.CLUSTERTUNE -> ClusterTuneSection(state, vm)
                 SettingsCategory.SYSTEM_SHADE -> SystemShadeSection(vm)
                 SettingsCategory.DIAGNOSTICS -> Diagnostics(state, vm)
@@ -1481,6 +1478,26 @@ private fun ThorKbmCard(state: SettingsState, vm: SettingsViewModel) {
  * only that one has a nav bar button; otherwise one line says why instead of a disabled switch, which the D-pad would
  * skip. The tile switch always shows: without ThorKBM the tile opens this section to install it.
  */
+/** Extras → Keyboard: ThorKBM, its panel toggles and per-app keyboards (#157), whose picker and chooser take over while open. */
+@Composable
+private fun KeyboardSection(state: SettingsState, vm: SettingsViewModel) {
+    val perApp by vm.perAppKeyboard.state.collectAsState()
+    val perAppFocus = rememberSwapExcludedFocus()
+    DisposableEffect(Unit) {
+        vm.perAppKeyboard.refresh()
+        onDispose { vm.perAppKeyboard.closeSubViews() }
+    }
+    when {
+        perApp.pickerOpen -> PerAppKeyboardPicker(perApp, vm.perAppKeyboard, perAppFocus)
+        perApp.chooser != null -> PerAppKeyboardChooserView(perApp, vm.perAppKeyboard, perAppFocus)
+        else -> {
+            ThorKbmCard(state, vm)
+            ThorKbmPanelToggles(state, vm)
+            PerAppKeyboardCard(perApp, vm.perAppKeyboard, perAppFocus)
+        }
+    }
+}
+
 @Composable
 private fun ThorKbmPanelToggles(state: SettingsState, vm: SettingsViewModel) {
     val badges = LocalNewBadges.current.state

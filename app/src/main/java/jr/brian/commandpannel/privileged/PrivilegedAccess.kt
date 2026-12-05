@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.Surface
+import jr.brian.commandpannel.privileged.helper.FocusedTask
 import jr.brian.commandpannel.privileged.helper.ShellRunner
 import jr.brian.commandpannel.privileged.helper.TaskFps
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,9 @@ class PrivilegedAccess @Inject constructor() {
         val panelHz: Float = -1f,
         val nominalHz: Float = -1f,
     )
+
+    /** The focused root task (#157): its app, display, activity type and windowing mode (-1 when unknown). */
+    data class FocusedTaskInfo(val packageName: String, val displayId: Int, val activityType: Int, val windowingMode: Int)
 
     data class InitResult(
         val hiddenApi: Boolean,
@@ -213,6 +217,22 @@ class PrivilegedAccess @Inject constructor() {
     /** SurfaceFlinger's global composite counter straight over the helper binder; null without the helper. */
     fun surfaceFlingerFrameCount(): Long? =
         RootHelper.binder?.let { h -> runCatching { h.surfaceFlingerFrameCount() }.getOrNull()?.takeIf { it >= 0 } }
+
+    /** The focused root task (helper only); null when the helper is down, the call fails or nothing is focused. */
+    fun focusedTask(): FocusedTaskInfo? =
+        RootHelper.binder?.let { h ->
+            runCatching {
+                val b = h.focusedTask()
+                b.getString(FocusedTask.KEY_PACKAGE)?.let { pkg ->
+                    FocusedTaskInfo(
+                        packageName = pkg,
+                        displayId = b.getInt(FocusedTask.KEY_DISPLAY_ID, -1),
+                        activityType = b.getInt(FocusedTask.KEY_ACTIVITY_TYPE, -1),
+                        windowingMode = b.getInt(FocusedTask.KEY_WINDOWING_MODE, -1),
+                    )
+                }
+            }.onFailure { Log.w("PrivilegedAccess", "focusedTask failed", it) }.getOrNull()
+        }
 
     /** AYN's keyboard screen pin (helper only); -1 when the helper is down or the firmware lacks it. */
     fun getPinScreenMode(): Int =

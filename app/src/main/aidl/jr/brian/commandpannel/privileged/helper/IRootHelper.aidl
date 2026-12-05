@@ -101,4 +101,10 @@ interface IRootHelper {
      * screen's task moves last, so it keeps the focus. True when every requested move went through.
      */
     boolean swapDisplayTasks(int topTaskId, int topDisplayId, int bottomTaskId, int bottomDisplayId);
+
+    /**
+     * The focused root task via IActivityTaskManager.getFocusedRootTaskInfo (v14), for per-app keyboards. Keys (see
+     * FocusedTask): "pkg", "displayId", "activityType", "windowingMode". Empty when there's none.
+     */
+    Bundle focusedTask();
 }
