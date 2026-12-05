@@ -707,6 +707,7 @@
     <string name="settings_hide_tile_labels">Hide Tile Names</string>
     <string name="settings_hide_tile_labels_desc">Show only the icons on the overlay\'s tiles. The icons grow to fill the space.</string>
     <string name="settings_tile_order_desc">Drag a tile by its handle, or long-press it, to reorder. With a controller: A to pick up, D-pad to move, A to drop.</string>
+    <string name="settings_tile_open_settings">Open %1$s settings</string>
     <string name="settings_drag_to_reorder">Drag to reorder</string>
     <!-- Swap Screens: apps it leaves alone (#144) -->
     <string name="settings_swap_excluded_header">Swap Screens</string>

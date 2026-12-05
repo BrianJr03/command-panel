@@ -98,14 +98,17 @@ internal fun ClusterTuneSection(state: SettingsState, vm: SettingsViewModel) {
         CardDesc(stringResource(R.string.settings_clustertune_desc))
         InfoLine(stringResource(R.string.settings_clustertune_app_note), tone = p.textTertiary)
         Spacer(Modifier.height(6.dp))
-        SwitchRow(
-            stringResource(R.string.settings_clustertune_switch_title),
-            stringResource(R.string.settings_clustertune_switch_desc),
-            enabled,
-        ) { on ->
-            vm.setTileEnabled(QuickSettingTileId.CLUSTER_TUNE.key, on)
-            // The first call from here, so ClusterTune's access prompt shows on this screen and not over a game.
-            if (on) vm.clusterTune.refresh()
+        // The ClusterTune tile's gear lands on this switch (#158).
+        Box(Modifier.jumpTarget(TourSpot.CLUSTERTUNE_SECTION)) {
+            SwitchRow(
+                stringResource(R.string.settings_clustertune_switch_title),
+                stringResource(R.string.settings_clustertune_switch_desc),
+                enabled,
+            ) { on ->
+                vm.setTileEnabled(QuickSettingTileId.CLUSTER_TUNE.key, on)
+                // The first call from here, so ClusterTune's access prompt shows on this screen and not over a game.
+                if (on) vm.clusterTune.refresh()
+            }
         }
         // Shown with the tile off too while ClusterTune isn't installed, with Get ClusterTune (#113).
         ClusterTuneSetupStatus.shown(enabled, ui.status, ui.installed, ui.needsUpdate)?.let { status ->

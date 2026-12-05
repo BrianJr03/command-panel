@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -338,11 +340,12 @@ internal fun AccentSwitch(checked: Boolean, onChange: (Boolean) -> Unit) = Switc
     ),
 )
 
-/** A focusable selectable row (brightens + scales when focused). */
+/** A focusable selectable row (brightens + scales when focused). [onLongClick] adds a touch long press. */
 @Composable
 internal fun FocusRow(
     selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val f = focusState()
@@ -358,7 +361,18 @@ internal fun FocusRow(
             .clip(shape).background(bg)
             .then(if (f.value) Modifier.border(1.5.dp, p.accent, shape) else Modifier)
             .focusControl(f, onClick)
-            .noRippleClickable(onClick = onClick)
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onLongClick = onLongClick,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier.noRippleClickable(onClick = onClick)
+                },
+            )
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,

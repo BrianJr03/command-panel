@@ -78,8 +78,11 @@ internal fun SwapExcludedCard(
         CardDesc(stringResource(R.string.settings_swap_excluded_desc))
         Spacer(Modifier.height(4.dp))
         CardDesc(stringResource(R.string.settings_swap_screens_where))
-        FocusRow(selected = false, onClick = { onJump(PaneJump(SettingsCategory.QUICK_TOGGLES, TourSpot.SWAP_SCREENS_TILE)) }) {
-            Text(stringResource(R.string.settings_swap_screens_tile_link), color = p.textSecondary, fontSize = 13.sp, style = tccTextStyle())
+        // The Swap Screens tile's gear lands on its first link (#158).
+        Box(Modifier.jumpTarget(TourSpot.SWAP_SCREENS_EXCLUDED)) {
+            FocusRow(selected = false, onClick = { onJump(PaneJump(SettingsCategory.QUICK_TOGGLES, TourSpot.SWAP_SCREENS_TILE)) }) {
+                Text(stringResource(R.string.settings_swap_screens_tile_link), color = p.textSecondary, fontSize = 13.sp, style = tccTextStyle())
+            }
         }
         FocusRow(selected = false, onClick = { onJump(PaneJump(SettingsCategory.NAV_BAR, TourSpot.SWAP_SCREENS_NAV_BUTTON)) }) {
             Text(stringResource(R.string.settings_swap_screens_nav_link), color = p.textSecondary, fontSize = 13.sp, style = tccTextStyle())

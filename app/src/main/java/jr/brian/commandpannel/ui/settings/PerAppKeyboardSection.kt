@@ -56,12 +56,15 @@ internal fun PerAppKeyboardCard(ui: PerAppKeyboardUi, model: PerAppKeyboardModel
             ui.loaded && ui.keyboards.size < 2 -> InfoLine(stringResource(R.string.settings_per_app_kb_one_keyboard), tone = p.textPrimary)
         }
         Spacer(Modifier.height(4.dp))
-        SwitchRow(
-            stringResource(R.string.settings_per_app_kb_switch),
-            stringResource(R.string.settings_per_app_kb_switch_desc),
-            ui.enabled,
-            model::setEnabled,
-        )
+        // The Keyboard switcher tile's gear lands on this switch (#158).
+        Box(Modifier.jumpTarget(TourSpot.PER_APP_KEYBOARD)) {
+            SwitchRow(
+                stringResource(R.string.settings_per_app_kb_switch),
+                stringResource(R.string.settings_per_app_kb_switch_desc),
+                ui.enabled,
+                model::setEnabled,
+            )
+        }
         Spacer(Modifier.height(4.dp))
         if (ui.rows.isEmpty()) InfoLine(stringResource(R.string.settings_per_app_kb_empty), tone = p.textTertiary)
         val keys = ui.rows.map { it.packageName }

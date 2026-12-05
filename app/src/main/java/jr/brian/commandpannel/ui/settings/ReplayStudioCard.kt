@@ -106,7 +106,8 @@ internal fun ReplayStudioCard(
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Box(buttonModifier) { AccentButton(stringResource(R.string.settings_replay_studio_open), onClick = onOpen) }
+                // The Replay Studio tile's gear lands on Open (#158).
+                Box(buttonModifier.jumpTarget(TourSpot.REPLAY_STUDIO)) { AccentButton(stringResource(R.string.settings_replay_studio_open), onClick = onOpen) }
             }
         }
     }

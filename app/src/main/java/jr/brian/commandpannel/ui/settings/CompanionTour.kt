@@ -108,6 +108,8 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     CRASH_REPORTS,
     /** The Replay Studio card that leads Replay, with the "Play on the recorded screen" card under it. */
     REPLAY_STUDIO, REPLAY, SAVE_CLIP,
+    /** Replay's on / off switch card, where the Replay Buffer tile's gear lands (#158). */
+    REPLAY_BUFFER_SWITCH,
     THORKBM,
     /** The ClusterTune section's main card (#95). */
     CLUSTERTUNE_SECTION,

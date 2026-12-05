@@ -168,6 +168,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -425,7 +426,7 @@ internal fun SettingsContent(
             else if (state.siblingOwner != null) SiblingStandbyBanner(state, vm)
             when (nav.category) {
                 SettingsCategory.GENERAL -> General(state, vm) { if (!touring) jump = it }
-                SettingsCategory.QUICK_TOGGLES -> QuickToggles(state, vm, scroll) { viewport.value }
+                SettingsCategory.QUICK_TOGGLES -> QuickToggles(state, vm, scroll, viewport = { viewport.value }) { if (!touring) jump = it }
                 SettingsCategory.NAV_BAR -> NavBarSettings(state, vm, scroll) { viewport.value }
                 SettingsCategory.APPEARANCE -> Appearance(
                     state, vm, gradientsFocus,
@@ -1223,7 +1224,7 @@ private fun ReplayBufferCard(
         stringResource(R.string.tile_name_replay_buffer),
         stringResource(R.string.settings_replay_desc),
         state.replayEnabled, vm::setReplayEnabled,
-        Modifier.tourTarget(TourSpot.REPLAY),
+        Modifier.tourTarget(TourSpot.REPLAY).jumpTarget(TourSpot.REPLAY_BUFFER_SWITCH),
     )
     // First after the main switch: TCP SC, the shortcut that saves clips from other apps and launchers.
     SaveClipCard(state, vm)
@@ -1561,7 +1562,12 @@ private fun ThorKbmDetails(state: SettingsState, vm: SettingsViewModel, previewA
     }
     Spacer(Modifier.height(10.dp))
     // Wraps on a narrow column (Open on GitHub drops to its own row); the D-pad moves across and down between them.
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // The Keyboard tile's gear lands on the first button (#158).
+    FlowRow(
+        Modifier.jumpTarget(TourSpot.THORKBM),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         if (!status.releaseInstalled) {
             // Stays pressable while busy (a disabled control drops gamepad focus); installThorKbm ignores repeats.
             SaveClipAction(
@@ -1697,7 +1703,14 @@ private fun AppPicker(state: SettingsState, vm: SettingsViewModel) {
 // ---- Quick Toggles ----
 
 @Composable
-private fun QuickToggles(state: SettingsState, vm: SettingsViewModel, scroll: ScrollState, viewport: () -> Rect) {
+private fun QuickToggles(
+    state: SettingsState,
+    vm: SettingsViewModel,
+    scroll: ScrollState,
+    viewport: () -> Rect,
+    onJump: (PaneJump) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
     SwitchCard(
         stringResource(R.string.settings_hide_tile_labels),
         stringResource(R.string.settings_hide_tile_labels_desc),
@@ -1723,16 +1736,56 @@ private fun QuickToggles(state: SettingsState, vm: SettingsViewModel, scroll: Sc
                 // A tile new in this update carries a "new" bubble until its row gets focus or a touch.
                 val newCard = NewItems.TILE_CARDS[tile.key]
                 val isNew = newCard != null && LocalNewBadges.current.state.cardNew(SettingsCategory.QUICK_TOGGLES, newCard)
+                val label = stringResource(tile.labelRes)
+                // A tile with its own settings elsewhere (#158): a gear, shown while the row has focus (D-pad Right
+                // reaches it, Left goes back), and a long press on the row, both jump there.
+                val settingsJump = tileSettingsJump(tile)
+                val rowFocus = remember { FocusRequester() }
+                val gearFocus = remember { FocusRequester() }
+                var rowFocused by remember { mutableStateOf(false) }
+                var gearFocused by remember { mutableStateOf(false) }
                 Box(
                     (if (newCard != null) Modifier.newCard(SettingsCategory.QUICK_TOGGLES, newCard) else Modifier)
                         .then(if (tile == QuickSettingTileId.SWAP_SCREENS) Modifier.jumpTarget(TourSpot.SWAP_SCREENS_TILE) else Modifier)
+                        .then(
+                            if (settingsJump == null) Modifier else Modifier.focusRequester(rowFocus)
+                                // hasFocus: the row, its switch or the gear inside it.
+                                .onFocusChanged { rowFocused = it.hasFocus }
+                                .onPreviewKeyEvent { e ->
+                                    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                    when (e.key) {
+                                        // Consumed on the gear too, so Right doesn't go on to the switch.
+                                        Key.DirectionRight -> gearFocused || runCatching { gearFocus.requestFocus() }.isSuccess
+                                        Key.DirectionLeft -> gearFocused && runCatching { rowFocus.requestFocus() }.isSuccess
+                                        else -> false
+                                    }
+                                },
+                        )
                         .newCornerDot(isNew, p.accent, p.surface),
                 ) {
-                    FocusRow(selected = false, onClick = { vm.setTileEnabled(tile.key, !checked) }) {
+                    FocusRow(
+                        selected = false,
+                        onClick = { vm.setTileEnabled(tile.key, !checked) },
+                        onLongClick = settingsJump?.let { j ->
+                            {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onJump(j)
+                            }
+                        },
+                    ) {
                         QuickToggleIcon(state, tile)
                         Spacer(Modifier.width(14.dp))
-                        Text(stringResource(tile.labelRes), color = p.textPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        if (isNew) NewBadgeLabel(stringResource(tile.labelRes))
+                        Text(label, color = p.textPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        if (isNew) NewBadgeLabel(label)
+                        if (settingsJump != null) {
+                            Spacer(Modifier.width(8.dp))
+                            TileSettingsGearSlot(
+                                visible = tileGearVisible(rowFocused, gearFocused),
+                                tileLabel = label,
+                                modifier = Modifier.focusRequester(gearFocus).onFocusChanged { gearFocused = it.isFocused },
+                            ) { onJump(settingsJump) }
+                            Spacer(Modifier.width(12.dp))
+                        }
                         AccentSwitch(checked) { vm.setTileEnabled(tile.key, it) }
                     }
                 }
@@ -2078,7 +2131,8 @@ private fun BackgroundImageCard(state: SettingsState, vm: SettingsViewModel, onJ
         }
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.focusRequester(chooseFocus)) {
+            // The Background image tile's gear lands here (#158).
+            Box(Modifier.focusRequester(chooseFocus).jumpTarget(TourSpot.BACKGROUND_IMAGE)) {
                 Chip(stringResource(if (image == null) R.string.settings_background_image_choose else R.string.settings_background_image_change)) {
                     launcher.launch(BackgroundImageRules.MIME_TYPES)
                 }

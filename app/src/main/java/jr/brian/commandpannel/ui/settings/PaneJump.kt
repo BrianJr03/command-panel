@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui.settings
 
+import android.util.Log
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
+import jr.brian.commandpannel.BuildConfig
 import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -118,7 +120,9 @@ internal fun JumpDriver(
             // On before the scroll, so the spotlight glides with the target into the middle.
             onSpotlight(j.spot)
             scrollPaneTo(targets, j.spot, scroll, viewport, motion, PaneAlign.CENTER)
-            runCatching { jumps.requester(j.spot).requestFocus() }
+            val requested = runCatching { jumps.requester(j.spot).requestFocus() }.isSuccess
+            // For device checks (scripts/verify-tile-settings-gear.sh).
+            if (BuildConfig.DEBUG) Log.d("PaneJump", "jump: ${j.section.key} ${j.spot} requested=$requested")
             delay(JUMP_HOLD_MS)
             onSpotlight(null)
         }
