@@ -6,6 +6,11 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+- **Keyboard Switcher tile** (#156)
+  - Where: Panel > Tiles, tile picker (Tools: Keyboard Switcher), then panel: the Keyboard Switcher tile
+  - Spot: none
+  - Callout: Add the Keyboard Switcher tile under Tiles, then tap it on the panel to switch to your next keyboard. The tile shows the keyboard you're using.
+
 ## v0.17.1
 
 - **Sharper, steadier Replay Buffer clips** (#150)

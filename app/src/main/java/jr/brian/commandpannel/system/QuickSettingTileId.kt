@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -75,7 +76,12 @@ enum class QuickSettingTileId(
      * Moves each screen's app to the other screen (#143, engine #141); the panel closes first. Grayed out without root
      * or outside dual, still pressable to say why. A saved order gets it at the end.
      */
-    SWAP_SCREENS("swap_screens", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.SwapVert), TileInteraction.ACTION);
+    SWAP_SCREENS("swap_screens", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.SwapVert), TileInteraction.ACTION),
+    /**
+     * Cycles the system keyboard (#156, [ImeSwitcher]); the panel shows the current keyboard's name. Grayed out without
+     * WRITE_SECURE_SETTINGS or with fewer than two keyboards, still pressable to say why. A saved order gets it at the end.
+     */
+    KEYBOARD_SWITCHER("keyboard_switcher", TileCategory.TOOLS, false, TileIcon.Vector(Icons.Filled.Language), TileInteraction.TOGGLE);
 
     /** Display name for the companion app's enable/disable list. */
     @get:StringRes
@@ -108,6 +114,7 @@ enum class QuickSettingTileId(
         BACKGROUND_IMAGE -> R.string.tile_name_background_image
         CLUSTER_TUNE -> R.string.tile_clustertune_name
         SWAP_SCREENS -> R.string.tile_name_swap_screens
+        KEYBOARD_SWITCHER -> R.string.tile_name_keyboard_switcher
     }
 
     companion object {

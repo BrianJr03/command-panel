@@ -75,6 +75,7 @@ class SettingsRepository(
     private val settings = SystemSettings(context.contentResolver, privileged)
     private val prefs = Prefs.of(context)
     private val screenshotter = Screenshotter(context, privileged)
+    private val imeSwitcher = ImeSwitcher(context)
 
     /** ClusterTune's API (#94), on its own thread: never on [rootWrites], since a call can wait on an access prompt. */
     val clusterTune = ClusterTuneRepository.get(context)
@@ -190,6 +191,10 @@ class SettingsRepository(
         }
         listOf(GLOBAL_BLUETOOTH_ON, GLOBAL_ZEN_MODE).forEach {
             context.contentResolver.registerContentObserver(Settings.Global.getUriFor(it), false, observer)
+        }
+        // The Keyboard Switcher tile shows the current keyboard, which can change anywhere.
+        listOf(Settings.Secure.DEFAULT_INPUT_METHOD, Settings.Secure.ENABLED_INPUT_METHODS).forEach {
+            context.contentResolver.registerContentObserver(Settings.Secure.getUriFor(it), false, observer)
         }
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
         refreshFromSettings()
@@ -471,6 +476,8 @@ class SettingsRepository(
         val theme = settings.getInt(Keys.THEME_MODE, 4)
         val light = SystemSettings.StickLight.isOn(settings.getString(Keys.JOYSTICK_LIGHT))
         val clusterTuneUi = clusterTune.ui.value
+        // Read only when the Keyboard Switcher tile is on the panel (a binder call and a label lookup per keyboard).
+        val imes by lazy { imeSwitcher.list() }
         return enabledTileKeys().mapNotNull { key ->
             val id = QuickSettingTileId.fromKey(key) ?: return@mapNotNull null
             // Focus Lock is hidden outside dual mode, like stock.
@@ -511,6 +518,10 @@ class SettingsRepository(
                     title to ClusterTuneTile.active(clusterTuneUi)
                 }
                 QuickSettingTileId.SWAP_SCREENS -> str(R.string.tile_swap_screens) to false
+                QuickSettingTileId.KEYBOARD_SWITCHER -> {
+                    val current = imeSwitcher.current()
+                    (imes.firstOrNull { it.id == current }?.label ?: str(R.string.tile_keyboard_switcher)) to false
+                }
             }
             if (id == QuickSettingTileId.SWAP_SCREENS) {
                 // Grayed out without root or outside dual, but still pressable so a tap can say why.
@@ -522,6 +533,12 @@ class SettingsRepository(
                 return@mapNotNull QuickTile(
                     key, ClusterTuneTile.tileIcon(clusterTuneUi), title, active,
                     unavailable = !ready, pressWhenUnavailable = true,
+                )
+            }
+            if (id == QuickSettingTileId.KEYBOARD_SWITCHER) {
+                // Grayed out without the permission or a second keyboard, but still pressable so a tap can say why.
+                return@mapNotNull QuickTile(
+                    key, id.icon, title, active, unavailable = imeSwitcher.refusal(imes) != null, pressWhenUnavailable = true,
                 )
             }
             val unavailable = id == QuickSettingTileId.BACKGROUND_IMAGE && !BackgroundImageTile.available(background)
@@ -734,6 +751,7 @@ class SettingsRepository(
             "gamepad_mouse_mode" -> toggleIntKey("global_gamepad_to_mouse_mode", 0)
             "clear_all_tasks" -> clearAllTasks()
             "swap_screens" -> swapScreens()
+            "keyboard_switcher" -> switchKeyboard()
             // Only while a background (image or gradient) is set (the tile is grayed out otherwise).
             "background_image" -> if (BackgroundImageTile.available(BackgroundSetting.read(prefs))) {
                 prefs.edit().putBoolean(BackgroundImageTile.PREF, !prefs.getBoolean(BackgroundImageTile.PREF, true)).apply()
@@ -955,6 +973,20 @@ class SettingsRepository(
         }
     }
 
+    /** Keyboard Switcher tile (#156): switches to the next enabled keyboard, or says why it can't. */
+    private fun switchKeyboard() {
+        val enabled = imeSwitcher.list()
+        val refusal = imeSwitcher.refusal(enabled)
+        if (refusal != null) {
+            Log.i(IME_TAG, "press: refused=${refusal.logName}")
+            onToast(str(refusal.messageRes))
+            return
+        }
+        val switched = imeSwitcher.next()
+        Log.i(IME_TAG, "press: switched=${switched?.id ?: "none"}")
+        if (switched == null) onToast(str(R.string.msg_ime_switch_failed))
+    }
+
     /**
      * Swap Screens (#143), the one entry point for the tile and the Screen mode tab's button. A press the guards turn
      * down ([SwapScreensGuard.refusal]) only says why, with the panel left open. Otherwise the panel closes (and stays
@@ -1146,6 +1178,8 @@ class SettingsRepository(
         const val SWAP_HIDE_DELAY_MS = 300L
         /** [ScreenSwap]'s own tag, so a script reads the press and the result from one log. */
         const val SWAP_TAG = "ScreenSwap"
+        /** The Keyboard Switcher tile's press (#156), with [ImeSwitcher]'s own lines, for scripts. */
+        const val IME_TAG = "ImeSwitcher"
         const val PREF_BATTERY_ESTIMATE = "battery_estimate"
         /** The Dual Screen volume slider's last spot, 0..1. */
         const val PREF_DUAL_VOLUME = "dual_volume"

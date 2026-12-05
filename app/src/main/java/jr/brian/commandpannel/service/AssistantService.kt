@@ -254,6 +254,8 @@ class AssistantService : Service() {
             }
             // The Swap screens tile's press (#143): guards, panel hide, swap and message, logged as `ScreenSwap: press:`.
             ACTION_DEBUG_SWAP_SCREENS_TILE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.SWAP_SCREENS.key)
+            // The Keyboard Switcher tile's press (#156), logged as `ImeSwitcher: press:`.
+            ACTION_DEBUG_KEYBOARD_SWITCHER_TILE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.KEYBOARD_SWITCHER.key)
             // Simulated out of memory (#154), for scripts: `--es where capture` (default) fails the ring's next new
             // chunk while recording, `--es where save` fails the next save while it cuts its clip.
             ACTION_DEBUG_REPLAY_OOM -> if (BuildConfig.DEBUG) {
@@ -868,6 +870,7 @@ class AssistantService : Service() {
             addAction(ACTION_DEBUG_CLUSTERTUNE_CYCLE)
             addAction(ACTION_DEBUG_SWAP_SCREENS)
             addAction(ACTION_DEBUG_SWAP_SCREENS_TILE)
+            addAction(ACTION_DEBUG_KEYBOARD_SWITCHER_TILE)
             addAction(ACTION_DEBUG_REPLAY_OOM)
         }
     }
@@ -976,6 +979,11 @@ class AssistantService : Service() {
          * then `press: toast=<none|nothing|excluded|failed|no_root|no_bottom_screen>`.
          */
         const val ACTION_DEBUG_SWAP_SCREENS_TILE = "jr.brian.commandpannel.action.DEBUG_SWAP_SCREENS_TILE"
+        /**
+         * Debug builds only: press the Keyboard Switcher tile (#156). Logs, tag `ImeSwitcher`,
+         * `press: refused=<no_permission|one_keyboard>` or `set: <id> ok=<bool>` then `press: switched=<id|none>`.
+         */
+        const val ACTION_DEBUG_KEYBOARD_SWITCHER_TILE = "jr.brian.commandpannel.action.DEBUG_KEYBOARD_SWITCHER_TILE"
         /**
          * Debug only (#154): simulates the Replay Buffer running out of memory. [EXTRA_WHERE] `capture` (default) or
          * `save`. Logs `debug replay oom armed: <where>`.

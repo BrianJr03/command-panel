@@ -101,6 +101,7 @@ class SwapScreensGuardTest {
         assertEquals(TileInteraction.ACTION, id.interaction)
         assertFalse(id.defaultEnabled)
         assertFalse("swap_screens" in QuickSettingTileId.defaultEnabledKeys)
-        assertEquals("swap_screens", QuickSettingTileId.orderedKeys("wifi,bluetooth").last())
+        // After the saved tiles (newer tiles, like Keyboard Switcher, come after it).
+        assertTrue(QuickSettingTileId.orderedKeys("wifi,bluetooth").indexOf("swap_screens") > 1)
     }
 }

@@ -138,6 +138,9 @@
     <string name="msg_swap_screens_nothing">No apps to swap.</string>
     <string name="msg_swap_screens_excluded">%1$s stays on its screen, so nothing moved.</string>
     <string name="msg_swap_screens_failed">Couldn\'t swap the screens. Try again, or run the checks in Diagnostics.</string>
+    <string name="msg_ime_switch_no_permission">Keyboard Switcher needs the secure settings permission. Run the checks in Diagnostics.</string>
+    <string name="msg_ime_switch_one_keyboard">Only one keyboard is turned on. Turn on another in Android\'s keyboard settings.</string>
+    <string name="msg_ime_switch_failed">Couldn\'t switch the keyboard. Try again.</string>
 
     <!-- Overlay: Mode tab -->
     <string name="mode_dual_screen_display">Dual-screen\ndisplay</string>
@@ -217,6 +220,7 @@
     <string name="tile_name_replay_studio">Replay Studio</string>
     <string name="tile_name_background_image">Background</string>
     <string name="tile_name_swap_screens">Swap Screens</string>
+    <string name="tile_name_keyboard_switcher">Keyboard Switcher</string>
     <string name="tile_category_stock">Stock</string>
     <string name="tile_category_android">Android System</string>
     <string name="tile_category_tools">Tools</string>
@@ -236,6 +240,7 @@
     <string name="tile_replay_studio">Replay\nStudio</string>
     <string name="tile_background_image">Background</string>
     <string name="tile_swap_screens">Swap\nScreens</string>
+    <string name="tile_keyboard_switcher">Switch\nKeyboard</string>
     <string name="tile_trigger_digital">Trigger:\nDigital</string>
     <string name="tile_trigger_analog">Trigger:\nAnalog</string>
     <string name="tile_trigger_both">Trigger:\nBoth</string>
