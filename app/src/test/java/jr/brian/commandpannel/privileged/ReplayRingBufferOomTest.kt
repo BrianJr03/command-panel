@@ -1,6 +1,7 @@
 package jr.brian.commandpannel.privileged
 
 import jr.brian.commandpannel.R
+import jr.brian.commandpannel.system.ReplayBufferController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -122,9 +123,9 @@ class ReplayRingBufferOomTest {
     fun `out of memory has its own save message`() {
         assertEquals(
             R.string.msg_replay_save_out_of_memory,
-            jr.brian.commandpannel.system.ReplayBufferController.saveFailedMessageRes(ScreenRecorderEngine.REPLAY_ERR_OUT_OF_MEMORY),
+            ReplayBufferController.saveFailedMessageRes(ScreenRecorderEngine.REPLAY_ERR_OUT_OF_MEMORY),
         )
-        assertNull(jr.brian.commandpannel.system.ReplayBufferController.saveFailedMessageRes(ScreenRecorderEngine.REPLAY_ERR_EMPTY))
-        assertNull(jr.brian.commandpannel.system.ReplayBufferController.saveFailedMessageRes("write_failed"))
+        assertNull(ReplayBufferController.saveFailedMessageRes(ScreenRecorderEngine.REPLAY_ERR_EMPTY))
+        assertNull(ReplayBufferController.saveFailedMessageRes("write_failed"))
     }
 }

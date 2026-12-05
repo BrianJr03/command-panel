@@ -1,6 +1,7 @@
 package jr.brian.commandpannel.overlay
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -48,7 +49,7 @@ class OverlayToast(private val context: Context) {
         val density = displayContext.resources.displayMetrics.density
         val label = TextView(displayContext).apply {
             text = message
-            setTextColor(android.graphics.Color.WHITE)
+            setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             maxWidth = (420 * density).toInt()
         }

@@ -8,6 +8,7 @@ import jr.brian.commandpannel.system.GradientRules
 import jr.brian.commandpannel.system.GradientSpec
 import jr.brian.commandpannel.system.GradientStop
 import jr.brian.commandpannel.system.GradientStyle
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -55,7 +56,7 @@ internal object GradientStudioRules {
     )
 
     /** Index of the named step closest to [speed]. */
-    fun speedIndex(speed: Float): Int = SPEED_STEPS.indices.minBy { kotlin.math.abs(SPEED_STEPS[it].speed - speed) }
+    fun speedIndex(speed: Float): Int = SPEED_STEPS.indices.minBy { abs(SPEED_STEPS[it].speed - speed) }
 
     /**
      * The next named speed from [speed] in [direction] (-1 or +1). From a speed between two steps (set in Fine-tune) it

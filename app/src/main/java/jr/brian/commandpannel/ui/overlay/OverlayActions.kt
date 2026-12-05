@@ -1,5 +1,10 @@
 package jr.brian.commandpannel.ui.overlay
 
+import android.content.ComponentName
+import android.graphics.Bitmap
+import jr.brian.commandpannel.system.OverlayLayout
+import jr.brian.commandpannel.ui.theme.TccUiLook
+
 /**
  * Controls the overlay exposes. The service's repository implements these; previews/tests pass [None].
  * `committed = false` during a slider drag (temporary write), `true` on release (persist).
@@ -42,10 +47,10 @@ interface OverlayActions {
     fun setNavTab(tab: OverlayTab)
 
     /** Persists a new overlay card arrangement (from Arrange mode). */
-    fun setOverlayLayout(layout: jr.brian.commandpannel.system.OverlayLayout)
+    fun setOverlayLayout(layout: OverlayLayout)
 
     /** Applies a built-in look to the overlay (the onboarding's theme step). */
-    fun setLook(look: jr.brian.commandpannel.ui.theme.TccUiLook)
+    fun setLook(look: TccUiLook)
 
     /** Moves the first-run onboarding to [step]. */
     fun setOnboardingStep(step: OverlayOnboardingStep)
@@ -57,7 +62,7 @@ interface OverlayActions {
     fun openPanelPlugin(key: String) {}
 
     /** The nav bar's app dock (#103): opens [component] like Quick Launch. A no-op elsewhere. */
-    fun launchDockApp(component: android.content.ComponentName) {}
+    fun launchDockApp(component: ComponentName) {}
 
     /** Saves that the panel's swipe [hint] has been shown or used (#114). A no-op elsewhere. */
     fun markPanelHintSeen(hint: PanelHints.Hint) {}
@@ -96,7 +101,7 @@ interface OverlayActions {
      * System Shade (#117): the bitmap behind an icon or art id from [OverlayUiState.shade] (a notification's
      * `smallIconId` / `largeIconId`, the media card's `artId`), or null when there is none. A no-op elsewhere.
      */
-    fun shadeImage(id: String): android.graphics.Bitmap? = null
+    fun shadeImage(id: String): Bitmap? = null
 
     /** System Shade: opens notification [key]'s content on the top screen and closes the panel. A no-op elsewhere. */
     fun openShadeNotification(key: String) {}
@@ -147,8 +152,8 @@ interface OverlayActions {
         override fun openRecents() {}
         override fun launchCompanion(section: String?) {}
         override fun setNavTab(tab: OverlayTab) {}
-        override fun setOverlayLayout(layout: jr.brian.commandpannel.system.OverlayLayout) {}
-        override fun setLook(look: jr.brian.commandpannel.ui.theme.TccUiLook) {}
+        override fun setOverlayLayout(layout: OverlayLayout) {}
+        override fun setLook(look: TccUiLook) {}
         override fun setOnboardingStep(step: OverlayOnboardingStep) {}
         override fun endOnboarding() {}
     }

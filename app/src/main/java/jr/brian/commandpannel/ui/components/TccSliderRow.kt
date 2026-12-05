@@ -1,6 +1,7 @@
 package jr.brian.commandpannel.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -106,7 +107,7 @@ fun TccSliderRow(
         ) {
             sliderRenderer.Fill(sliderPaint, maxWidth)
             if (sliderRenderer.showIcon) {
-                androidx.compose.foundation.Image(
+                Image(
                     painter = rememberStockPainter(iconBase),
                     contentDescription = label,
                     colorFilter = stockIconColorFilter(sliderRenderer.iconTint(sliderPaint)),

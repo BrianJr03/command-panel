@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import jr.brian.commandpannel.R
+import jr.brian.commandpannel.ui.components.GamepadGlyph
 import jr.brian.commandpannel.ui.components.OnboardingBackHandler
 import jr.brian.commandpannel.ui.components.GamepadButton
 import jr.brian.commandpannel.ui.components.onboardingControls
@@ -732,7 +733,7 @@ private fun TourStepText(step: TourStep) {
         if (step.controls.isNotEmpty()) Spacer(Modifier.height(2.dp))
         step.controls.forEach { c ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                jr.brian.commandpannel.ui.components.GamepadGlyph(c.button, p.accent, tccTextStyle())
+                GamepadGlyph(c.button, p.accent, tccTextStyle())
                 Spacer(Modifier.width(10.dp))
                 Text(stringResource(c.labelRes), color = p.textSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
             }

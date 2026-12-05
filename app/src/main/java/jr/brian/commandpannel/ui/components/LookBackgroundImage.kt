@@ -54,12 +54,13 @@ import jr.brian.commandpannel.system.PxSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 private const val TAG = "LookBackground"
 /** Frames the panel window drew with the image since the last animation started (for the stop log line). */
-private val renderedFrames = java.util.concurrent.atomic.AtomicInteger()
+private val renderedFrames = AtomicInteger()
 
 /**
  * The look's background image (#57): [image] center-cropped over whatever is behind it (the backdrop) and under the

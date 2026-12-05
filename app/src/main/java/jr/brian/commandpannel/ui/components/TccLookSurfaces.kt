@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui.components
 
+import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -205,7 +206,7 @@ fun DrawScope.drawShapeGlow(shape: Shape, color: Color, radius: Dp = 10.dp) {
     val path = Path().apply { addOutline(outline) }
     val radiusPx = radius.toPx()
     drawIntoCanvas { canvas ->
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color.toArgb()
             setShadowLayer(radiusPx, 0f, radiusPx * 0.25f, color.copy(alpha = 0.75f).toArgb())
         }
@@ -344,7 +345,7 @@ private fun DrawScope.drawHudBrackets(color: Color) {
     drawLine(color, Offset(h, size.height - len), Offset(h, size.height), sw)
 }
 
-private val hudHeaderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+private val hudHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     typeface = Typeface.MONOSPACE
     letterSpacing = 0.06f
 }

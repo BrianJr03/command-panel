@@ -1,5 +1,18 @@
 package jr.brian.commandpannel.ui.overlay
 
+import android.content.ComponentName
+import jr.brian.commandpannel.system.ClusterTuneUi
+import jr.brian.commandpannel.system.CtKeepState
+import jr.brian.commandpannel.system.DockApp
+import jr.brian.commandpannel.system.FanControl
+import jr.brian.commandpannel.system.NavBarButton
+import jr.brian.commandpannel.system.OverlayLayout
+import jr.brian.commandpannel.system.PanelBackground
+import jr.brian.commandpannel.system.SystemShadeUiState
+import jr.brian.commandpannel.ui.components.TileIcon
+import jr.brian.commandpannel.ui.theme.CustomLook
+import jr.brian.commandpannel.ui.theme.TccUiLook
+
 /**
  * Everything the overlay renders. Phase 3 fills it with sample values that match the stock screenshots; phase 4
  * wires each field to its real source (Settings observers, telemetry, audio, etc.).
@@ -24,7 +37,7 @@ data class OverlayUiState(
     val fanMode: Int = 1,            // 0/1/4/5/6
     val fanSpeed: Int = 25000,
     /** The custom fan slider's `fan_speed` range, from FanProvider (fallback until it's read). */
-    val fanSpeedRange: IntRange = jr.brian.commandpannel.system.FanControl.FALLBACK_SPEED_RANGE,
+    val fanSpeedRange: IntRange = FanControl.FALLBACK_SPEED_RANGE,
     val controllerStyle: Int = 1,    // temp_abxy_layout_mode
     val triggerMode: Int = 2,        // trigger_input_mode: 0 digital, 1 analog, 2 both
 
@@ -58,9 +71,9 @@ data class OverlayUiState(
     val suppressBottomTip: Boolean = false,
     val quickLaunchLabel: String? = null,  // fork feature: null = no Launch nav button
     /** Quick Launch app shown on its nav button (icon + name); null keeps the stock "Launch" glyph and label. */
-    val quickLaunchApp: android.content.ComponentName? = null,
+    val quickLaunchApp: ComponentName? = null,
     /** Nav bar button order (companion Nav Bar section). */
-    val navOrder: List<jr.brian.commandpannel.system.NavBarButton> = jr.brian.commandpannel.system.NavBarButton.entries,
+    val navOrder: List<NavBarButton> = NavBarButton.entries,
     /** The app dock switch (#103, `app_dock_enabled`). */
     val dockEnabled: Boolean = false,
     /** Nav bar buttons show icons only (#108, `nav_bar_hide_labels`). */
@@ -79,17 +92,17 @@ data class OverlayUiState(
     val dockSwipeHintSeen: Boolean = true,
     val shadeSwipeHintSeen: Boolean = true,
     /** The app dock's apps in order (#103, `app_dock_apps`); missing apps keep their slot with a null label. */
-    val dockApps: List<jr.brian.commandpannel.system.DockApp> = emptyList(),
+    val dockApps: List<DockApp> = emptyList(),
     /** Installed Panel plugins, one nav button each (empty hides them). Filled by the service, not the repository. */
     val panelPlugins: List<PanelPluginButton> = emptyList(),
     val tiles: List<QuickTile> = QuickTile.STOCK_DEFAULTS,
     val tilePage: Int = 0,
-    val layout: jr.brian.commandpannel.system.OverlayLayout = jr.brian.commandpannel.system.OverlayLayout.DEFAULT,
-    val look: jr.brian.commandpannel.ui.theme.TccUiLook = jr.brian.commandpannel.ui.theme.TccUiLook.DEFAULT,
+    val layout: OverlayLayout = OverlayLayout.DEFAULT,
+    val look: TccUiLook = TccUiLook.DEFAULT,
     /** The active Theme Studio look (overrides on top of [look]), or null for a built-in look. */
-    val customLook: jr.brian.commandpannel.ui.theme.CustomLook? = null,
+    val customLook: CustomLook? = null,
     /** The active background (#61 image, or #64 gradient), shown on any look; null for the look's backdrop. */
-    val background: jr.brian.commandpannel.system.PanelBackground? = null,
+    val background: PanelBackground? = null,
     /**
      * Experimental Animated backgrounds (#61): an animated image plays only while this is on (else its first frame);
      * a gradient moves only while it's on (else it's still, #64).
@@ -110,24 +123,24 @@ data class OverlayUiState(
     /** The ClusterTune tile is in the roster, so the repository reads ClusterTune. */
     val clusterTuneInUse: Boolean = false,
     /** What the ClusterTune page shows. */
-    val clusterTune: jr.brian.commandpannel.system.ClusterTuneUi = jr.brian.commandpannel.system.ClusterTuneUi(),
+    val clusterTune: ClusterTuneUi = ClusterTuneUi(),
     /** A profile change (page or tile) is in flight; further taps are ignored until it's done. */
     val clusterTuneBusy: Boolean = false,
     /** The ClusterTune page's keep-or-revert guard (#98). */
-    val clusterTuneKeep: jr.brian.commandpannel.system.CtKeepState = jr.brian.commandpannel.system.CtKeepState.Idle,
+    val clusterTuneKeep: CtKeepState = CtKeepState.Idle,
     /** "Allow lower limits" (#98): the max sliders go below about half of stock. */
     val clusterTuneAllowLower: Boolean = false,
     /**
      * The System Shade page (#117): its switches, notification access, notifications and media card. Images are ids
      * for [OverlayActions.shadeImage], never bitmaps, so this compares cheaply.
      */
-    val shade: jr.brian.commandpannel.system.SystemShadeUiState = jr.brian.commandpannel.system.SystemShadeUiState(),
+    val shade: SystemShadeUiState = SystemShadeUiState(),
 )
 
 /** A quick-settings tile: its icon (stock drawable or Material vector) and the title for its current value. */
 data class QuickTile(
     val id: String,
-    val icon: jr.brian.commandpannel.ui.components.TileIcon,
+    val icon: TileIcon,
     val title: String,
     val active: Boolean = false,
     /** Grayed out and does nothing when pressed (the Background image tile on a look without an image). */
@@ -136,7 +149,7 @@ data class QuickTile(
     val pressWhenUnavailable: Boolean = false,
 ) {
     companion object {
-        private fun stock(name: String) = jr.brian.commandpannel.ui.components.TileIcon.Stock(name)
+        private fun stock(name: String) = TileIcon.Stock(name)
         val STOCK_DEFAULTS = listOf(
             QuickTile("focus_lock", stock("ic_screen_focus_lock_mode"), "Top screen"),
             QuickTile("performance", stock("ic_qs_performance"), "Standard\nPerformance"),

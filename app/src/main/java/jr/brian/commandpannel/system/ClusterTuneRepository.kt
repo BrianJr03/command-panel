@@ -7,10 +7,13 @@ import android.database.ContentObserver
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
+import jr.brian.commandpannel.R
 import jr.brian.commandpannel.system.ClusterTuneContract as Ct
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -366,10 +369,10 @@ class ClusterTuneRepository private constructor(
     private fun armWatchdog() {
         cancelWatchdog()
         if (!active || !screenInteractive || !link.linked) return
-        val since = android.os.SystemClock.elapsedRealtime()
+        val since = SystemClock.elapsedRealtime()
         watchSince = since
         watchdogJob = scope.launch(Dispatchers.Main.immediate) {
-            delay(CtWatchdog.delayUntilCheck(since, android.os.SystemClock.elapsedRealtime()))
+            delay(CtWatchdog.delayUntilCheck(since, SystemClock.elapsedRealtime()))
             checkWatchdog()
         }
     }
@@ -383,7 +386,7 @@ class ClusterTuneRepository private constructor(
     /** Main thread. Sets [stalled] from the status now. */
     private fun checkWatchdog() {
         _stalled.value = active && CtWatchdog.stalled(
-            client.ui.value.status, watchSince, android.os.SystemClock.elapsedRealtime(),
+            client.ui.value.status, watchSince, SystemClock.elapsedRealtime(),
             screenOn = screenInteractive, held = serviceStarted || holders > 0,
         )
     }
@@ -521,7 +524,7 @@ class ClusterTuneRepository private constructor(
                 tapInFlight.value = false
                 val wrote = outcome is CtWriteOutcome.Done
                 scope.launch(Dispatchers.Main.immediate) {
-                    dispatchKeep(CtKeepEvent.Applied(wrote, android.os.SystemClock.elapsedRealtime(), screenOn = screenInteractive))
+                    dispatchKeep(CtKeepEvent.Applied(wrote, SystemClock.elapsedRealtime(), screenOn = screenInteractive))
                 }
                 onResult(outcome)
             }
@@ -568,8 +571,8 @@ class ClusterTuneRepository private constructor(
                     keepTimer?.cancel()
                     val deadline = (_keep.value as? CtKeepState.Counting)?.deadlineMs ?: return@forEach
                     keepTimer = scope.launch(Dispatchers.Main.immediate) {
-                        delay((deadline - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
-                        dispatchKeep(CtKeepEvent.Timeout(android.os.SystemClock.elapsedRealtime()))
+                        delay((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+                        dispatchKeep(CtKeepEvent.Timeout(SystemClock.elapsedRealtime()))
                     }
                 }
                 CtKeepEffect.CANCEL_TIMER -> { keepTimer?.cancel(); keepTimer = null }
@@ -591,8 +594,8 @@ class ClusterTuneRepository private constructor(
                     }
                 }
                 CtKeepEffect.CANCEL_RETRY -> { keepRetry?.cancel(); keepRetry = null }
-                CtKeepEffect.NOTICE_REVERTED -> _notices.tryEmit(jr.brian.commandpannel.R.string.msg_clustertune_reverted)
-                CtKeepEffect.NOTICE_REVERT_FAILED -> _notices.tryEmit(jr.brian.commandpannel.R.string.msg_clustertune_revert_failed)
+                CtKeepEffect.NOTICE_REVERTED -> _notices.tryEmit(R.string.msg_clustertune_reverted)
+                CtKeepEffect.NOTICE_REVERT_FAILED -> _notices.tryEmit(R.string.msg_clustertune_revert_failed)
             }
         }
     }
@@ -694,7 +697,7 @@ class ClusterTuneRepository private constructor(
             clearSnapshot(raw)
         } else {
             Log.w(TAG, "restore failed, kept for later: $outcome")
-            if (notify) _notices.tryEmit(jr.brian.commandpannel.R.string.msg_clustertune_restore_unavailable)
+            if (notify) _notices.tryEmit(R.string.msg_clustertune_restore_unavailable)
         }
     }
 
@@ -748,7 +751,7 @@ class ClusterTuneRepository private constructor(
             return
         }
         if (!active || !screenInteractive || recheckJob?.isActive == true) return
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = SystemClock.elapsedRealtime()
         val since = accessPendingSince ?: now.also { accessPendingSince = it }
         val wait = CtAccessRecheck.nextDelay(since, now) ?: return
         recheckJob = scope.launch(Dispatchers.Main.immediate) {
@@ -792,7 +795,7 @@ class ClusterTuneRepository private constructor(
         /** "Allow lower limits" on the panel page (#98): lifts the max floor ([ClusterTuneFloor]). Off by default. */
         const val PREF_ALLOW_LOWER = "clustertune_allow_lower"
 
-        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        @OptIn(ExperimentalCoroutinesApi::class)
         private fun newCallDispatcher() = Dispatchers.IO.limitedParallelism(1)
 
         const val DEBOUNCE_MS = 150L

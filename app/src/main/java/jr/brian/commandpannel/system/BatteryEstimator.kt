@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.system
 
+import android.content.res.Resources
 import jr.brian.commandpannel.R
 import kotlin.math.abs
 import kotlin.math.exp
@@ -21,7 +22,7 @@ data class BatteryLabels(
     companion object {
         val ENGLISH = BatteryLabels("~%1\$s", "full in %1\$s", "Limit reached", "Full", "%1\$dm", "%1\$dh", "%1\$dh %2\$dm")
 
-        fun from(res: android.content.res.Resources) = BatteryLabels(
+        fun from(res: Resources) = BatteryLabels(
             timeToEmpty = res.getString(R.string.battery_time_to_empty),
             timeToFull = res.getString(R.string.battery_time_to_full),
             limitReached = res.getString(R.string.battery_limit_reached),

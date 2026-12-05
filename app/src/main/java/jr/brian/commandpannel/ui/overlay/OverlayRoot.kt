@@ -1,5 +1,21 @@
 package jr.brian.commandpannel.ui.overlay
 
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.Log
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalContext
 import jr.brian.commandpannel.BuildConfig
 import jr.brian.commandpannel.R
 import androidx.compose.ui.res.stringResource
@@ -22,6 +38,16 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.Alignment
+import jr.brian.commandpannel.overlay.LocalOverlayPanelSettled
+import jr.brian.commandpannel.overlay.LocalOverlayWindowBlur
+import jr.brian.commandpannel.system.AppDock
+import jr.brian.commandpannel.system.BackgroundImageTile
+import jr.brian.commandpannel.system.NavBarPosition
+import jr.brian.commandpannel.system.PanelBackground
+import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
+import jr.brian.commandpannel.ui.theme.specForLook
+import jr.brian.commandpannel.ui.theme.tccLookColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import jr.brian.commandpannel.system.OverlayCardId
 import jr.brian.commandpannel.system.UserFontStore
@@ -55,20 +81,20 @@ fun OverlayRoot(
         Configuration.UI_MODE_NIGHT_YES
     // When the LED→accent sync is on, the Thor's ambient-LED color becomes the overlay accent, even over a look's own.
     val colors = resolveLookPalette(state.themeMode, nightActive, state.accentOverride, state.customLook?.colors)
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val lookSpec = remember(state.look, state.customLook) {
-        state.customLook?.toSpec(UserFontStore.resolver(context)) ?: jr.brian.commandpannel.ui.theme.specForLook(state.look)
+        state.customLook?.toSpec(UserFontStore.resolver(context)) ?: specForLook(state.look)
     }
     TccTheme(colors) {
-      androidx.compose.runtime.CompositionLocalProvider(
-          jr.brian.commandpannel.ui.theme.LocalTccLookSpec provides lookSpec,
+      CompositionLocalProvider(
+          LocalTccLookSpec provides lookSpec,
       ) {
-        val spec = jr.brian.commandpannel.ui.theme.LocalTccLookSpec.current
-        val lookColors = jr.brian.commandpannel.ui.theme.tccLookColors()
+        val spec = LocalTccLookSpec.current
+        val lookColors = tccLookColors()
         // Aurora Blur asks the overlay window to blur what's behind it; previews have no window and stay opaque.
-        val windowBlur = jr.brian.commandpannel.overlay.LocalOverlayWindowBlur.current
+        val windowBlur = LocalOverlayWindowBlur.current
         val blurRadius = spec.traits.blurRadiusDp.takeIf { spec.traits.blurBehind }
-        androidx.compose.runtime.LaunchedEffect(windowBlur, blurRadius) { windowBlur?.request(blurRadius) }
+        LaunchedEffect(windowBlur, blurRadius) { windowBlur?.request(blurRadius) }
         val arrange = rememberArrangeController(state.layout) { actions.setOverlayLayout(it) }
         // Open on the last-used tab and persist changes, so a reopen lands where the user left off. Keyed on navTab so a
         // caller that picks the tab (Theme Studio's preview) switches it.
@@ -85,34 +111,34 @@ fun OverlayRoot(
         val shadeOn = PanelPageModel.shadeOn(state.systemShade, onboarding, panelWindow)
         val pages = remember(shadeOn, ctPagerOn) { PanelPageModel.pages(shadeOn, ctPagerOn) }
         val pagerOn = PanelPageModel.pagerOn(pages)
-        val pagesNow by androidx.compose.runtime.rememberUpdatedState(pages)
+        val pagesNow by rememberUpdatedState(pages)
         // Each show builds a new panel: it opens on the page the user left it on, or ClusterTune when "Open ClusterTune
         // screen" asked just now.
         val openRequested = remember {
             panelWindow && ClusterTunePageModel.requestFresh(
-                ClusterTunePanelRequest.requestedAt.value, android.os.SystemClock.elapsedRealtime(),
+                ClusterTunePanelRequest.requestedAt.value, SystemClock.elapsedRealtime(),
             )
         }
         val initialPage = remember {
             PanelPageModel.initialPage(pages, openRequested, if (panelWindow) PanelPages.body else PanelPage.MAIN)
         }
-        val pagerState = androidx.compose.foundation.pager.rememberPagerState(initialPage = initialPage) { pages.size }
+        val pagerState = rememberPagerState(initialPage = initialPage) { pages.size }
         // The page showing, by page: a side page turning on or off moves the indexes, not the user.
         var bodyPage by remember { mutableStateOf(PanelPageModel.pageAt(pages, initialPage)) }
-        androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) {
+        LaunchedEffect(pagerState.settledPage) {
             bodyPage = PanelPageModel.pageAt(pagesNow, pagerState.settledPage)
         }
         // A side page turning on keeps the user where they are; turning off the one showing (or onboarding starting)
         // drops back to main, so turning it on again starts there.
-        androidx.compose.runtime.LaunchedEffect(pages) {
+        LaunchedEffect(pages) {
             val target = PanelPageModel.keep(pages, bodyPage)
             val index = PanelPageModel.indexOf(pages, target)
             if (pagerState.currentPage != index) pagerState.requestScrollToPage(index)
             bodyPage = target
         }
-        androidx.compose.runtime.LaunchedEffect(bodyPage) {
+        LaunchedEffect(bodyPage) {
             if (panelWindow) PanelPages.body = bodyPage
-            if (BuildConfig.DEBUG && panelWindow) android.util.Log.d(OverlayDebug.TAG, "panel page ${bodyPage.name}")
+            if (BuildConfig.DEBUG && panelWindow) Log.d(OverlayDebug.TAG, "panel page ${bodyPage.name}")
         }
         // A request took the pager to this page ("Open ClusterTune screen"), so settling there isn't the user's swipe
         // (#114). Cleared once the pager is back on main.
@@ -127,18 +153,18 @@ fun OverlayRoot(
         // The ClusterTune card's lock (#107): not saved, and locked again whenever the page is left (another page settled,
         // or the stand-alone page opened or closed), so it's locked every time the page opens.
         var ctLocked by remember { mutableStateOf(true) }
-        androidx.compose.runtime.LaunchedEffect(bodyPage) { if (bodyPage != PanelPage.CLUSTERTUNE) ctLocked = true }
-        androidx.compose.runtime.LaunchedEffect(ctStandalone) { ctLocked = true }
-        val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+        LaunchedEffect(bodyPage) { if (bodyPage != PanelPage.CLUSTERTUNE) ctLocked = true }
+        LaunchedEffect(ctStandalone) { ctLocked = true }
+        val uiScope = rememberCoroutineScope()
         if (panelWindow) {
-            val pagerOnNow by androidx.compose.runtime.rememberUpdatedState(ctPagerOn)
-            val inUseNow by androidx.compose.runtime.rememberUpdatedState(state.clusterTuneInUse)
-            val settled by androidx.compose.runtime.rememberUpdatedState(jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current?.value == true)
-            androidx.compose.runtime.LaunchedEffect(Unit) {
+            val pagerOnNow by rememberUpdatedState(ctPagerOn)
+            val inUseNow by rememberUpdatedState(state.clusterTuneInUse)
+            val settled by rememberUpdatedState(LocalOverlayPanelSettled.current?.value == true)
+            LaunchedEffect(Unit) {
                 ClusterTunePanelRequest.requestedAt.collect { at ->
                     if (at == null) return@collect
                     ClusterTunePanelRequest.requestedAt.value = null
-                    if (!ClusterTunePageModel.requestFresh(at, android.os.SystemClock.elapsedRealtime())) return@collect
+                    if (!ClusterTunePageModel.requestFresh(at, SystemClock.elapsedRealtime())) return@collect
                     when (ClusterTunePageModel.openTarget(pagerOnNow, inUseNow)) {
                         ClusterTunePageModel.OpenTarget.PAGER_PAGE -> {
                             ctStandalone = false
@@ -162,7 +188,7 @@ fun OverlayRoot(
             if (pagerOn && pagerState.currentPage != main) uiScope.launch { pagerState.animateScrollToPage(main) }
         }
         val arrangeAllowed = PanelPageModel.arrangeAllowed(pages, pagerState.settledPage, ctStandalone)
-        var launchBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        var launchBounds by remember { mutableStateOf<Rect?>(null) }
 
         // Modal tiles open a dialog; instant tiles run their action.
         val onTile: (String) -> Unit = { id ->
@@ -174,23 +200,23 @@ fun OverlayRoot(
             if (mode == 1 && !state.suppressBottomTip) showBottomTip = true else actions.selectMode(mode)
         }
 
-        val dockOn = jr.brian.commandpannel.system.AppDock.pagerOn(state.dockEnabled, state.dockApps.size, onboarding)
+        val dockOn = AppDock.pagerOn(state.dockEnabled, state.dockApps.size, onboarding)
         // First-time swipe hints (#114): once the panel settles, an unseen pager peeks toward page 1 and back, one per
         // open, ClusterTune first. The animator scale is read once per open; with animations off there's no peek.
         val animationsOn = remember {
             PanelHints.animationsOn(
-                android.provider.Settings.Global.getFloat(
-                    context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+                Settings.Global.getFloat(
+                    context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
                 ),
             )
         }
         var peekedThisOpen by remember { mutableStateOf(false) }
         var onboardingThisOpen by remember { mutableStateOf(onboarding) }
-        androidx.compose.runtime.LaunchedEffect(onboarding) { if (onboarding) onboardingThisOpen = true }
+        LaunchedEffect(onboarding) { if (onboarding) onboardingThisOpen = true }
         val hint = PanelHints.next(
             PanelHints.Conditions(
                 panelWindow = panelWindow,
-                settled = jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current?.value == true,
+                settled = LocalOverlayPanelSettled.current?.value == true,
                 animationsOn = animationsOn,
                 onboarding = onboarding,
                 onboardingThisOpen = onboardingThisOpen,
@@ -209,17 +235,17 @@ fun OverlayRoot(
             ),
         )
         // Body hints peek toward their own page, left or right of main (#116); the dock's runs in the nav bar.
-        androidx.compose.runtime.LaunchedEffect(hint) {
+        LaunchedEffect(hint) {
             val peek = hint?.takeIf { it.page != null } ?: return@LaunchedEffect
             val toward = PanelPageModel.indexOf(pagesNow, peek.page!!)
             if (toward < 0) return@LaunchedEffect
-            kotlinx.coroutines.delay(PanelHints.START_DELAY_MS)
+            delay(PanelHints.START_DELAY_MS)
             pagerState.runHintPeek(peek, uiScope, toward = toward, home = PanelPageModel.mainIndex(pagesNow)) {
                 peekedThisOpen = true
                 actions.markPanelHintSeen(peek)
             }
         }
-        androidx.compose.runtime.LaunchedEffect(bodyPage) {
+        LaunchedEffect(bodyPage) {
             for (h in PanelHints.Hint.entries) {
                 if (PanelHints.swipeCounts(h, bodyPage, requestedPage)) actions.markPanelHintSeen(h)
             }
@@ -260,11 +286,11 @@ fun OverlayRoot(
             }
         }
         // Nav bar sits at the top or bottom per the user's arrangement (drag it in Arrange mode); default top.
-        val navAtTop = state.layout.navBarPosition == jr.brian.commandpannel.system.NavBarPosition.TOP
+        val navAtTop = state.layout.navBarPosition == NavBarPosition.TOP
         // The background (an image or, since #64, a gradient; one for every look) sits over the look's backdrop, which
         // stays as the backup: with the Background image tile off and under Aurora Blur the backdrop shows (and an
         // animation isn't decoded at all).
-        val background = jr.brian.commandpannel.system.BackgroundImageTile.shown(
+        val background = BackgroundImageTile.shown(
             state.background, on = state.backgroundImageOn, blurBehind = spec.traits.blurBehind,
         )
         val backdrop = Modifier.tccLookBackdrop(
@@ -276,12 +302,12 @@ fun OverlayRoot(
                 // its own surface under the panel (#60). The scanlines stay over the panel's content.
                 Box(Modifier.matchParentSize().graphicsLayer().then(backdrop))
                 when (background) {
-                    is jr.brian.commandpannel.system.PanelBackground.Image -> LookBackgroundImageLayer(
+                    is PanelBackground.Image -> LookBackgroundImageLayer(
                         background.image, LocalTccColors.current.primaryBackground, Modifier.matchParentSize(),
                         animate = state.animatedBackgrounds,
                     )
                     // A moving gradient also draws on its own surface once the panel is shown (#66).
-                    is jr.brian.commandpannel.system.PanelBackground.Gradient -> GradientBackgroundLayer(
+                    is PanelBackground.Gradient -> GradientBackgroundLayer(
                         background.spec, Modifier.matchParentSize(), animate = state.animatedBackgrounds,
                     )
                 }
@@ -295,9 +321,9 @@ fun OverlayRoot(
                 Spacer(Modifier.height(10.dp))
                 // The header's media buttons step aside while the shade's media card has them (#123).
                 val headerMediaHidden = PanelPageModel.headerMediaHidden(ctStandalone, pages, pagerState.currentPage, state.shade)
-                androidx.compose.runtime.LaunchedEffect(headerMediaHidden) {
+                LaunchedEffect(headerMediaHidden) {
                     if (BuildConfig.DEBUG && panelWindow) {
-                        android.util.Log.d(OverlayDebug.TAG, "header media ${if (headerMediaHidden) "hidden" else "shown"}")
+                        Log.d(OverlayDebug.TAG, "header media ${if (headerMediaHidden) "hidden" else "shown"}")
                     }
                 }
                 if (showStatusBar) {
@@ -308,14 +334,14 @@ fun OverlayRoot(
                 }
                 // The nav bar slides away on the side pages to give them the room (#108, #116), toward its own edge.
                 val navShown = !PanelPageModel.navHidden(ctStandalone, pages, pagerState.currentPage)
-                androidx.compose.runtime.LaunchedEffect(navShown) {
-                    if (BuildConfig.DEBUG && panelWindow) android.util.Log.d(OverlayDebug.TAG, "panel nav ${if (navShown) "shown" else "hidden"}")
+                LaunchedEffect(navShown) {
+                    if (BuildConfig.DEBUG && panelWindow) Log.d(OverlayDebug.TAG, "panel nav ${if (navShown) "shown" else "hidden"}")
                 }
                 val navSlide: @Composable (Alignment.Vertical) -> Unit = { edge ->
-                    androidx.compose.animation.AnimatedVisibility(
+                    AnimatedVisibility(
                         visible = navShown,
-                        enter = androidx.compose.animation.expandVertically(expandFrom = edge) + androidx.compose.animation.fadeIn(),
-                        exit = androidx.compose.animation.shrinkVertically(shrinkTowards = edge) + androidx.compose.animation.fadeOut(),
+                        enter = expandVertically(expandFrom = edge) + fadeIn(),
+                        exit = shrinkVertically(shrinkTowards = edge) + fadeOut(),
                         label = "navBarVisibility",
                     ) { navBar() }
                 }
@@ -349,7 +375,7 @@ fun OverlayRoot(
                 }
                 when {
                     ctStandalone -> clusterTunePage(Modifier.fillMaxWidth().weight(1f)) { ctStandalone = false }
-                    pagerOn -> androidx.compose.foundation.pager.HorizontalPager(
+                    pagerOn -> HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         // The side pages exist only while they're on screen.

@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui.components
 
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.border
@@ -68,7 +69,7 @@ fun Modifier.onboardingControls(
             true
         }
         Key.DirectionUp, Key.DirectionDown, Key.Tab -> true
-        else -> android.view.KeyEvent.isGamepadButton(e.nativeKeyEvent.keyCode)
+        else -> KeyEvent.isGamepadButton(e.nativeKeyEvent.keyCode)
     }
 }
 

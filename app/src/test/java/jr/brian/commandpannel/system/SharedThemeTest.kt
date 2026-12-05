@@ -3,6 +3,7 @@ package jr.brian.commandpannel.system
 import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import jr.brian.commandpannel.plugin.PanelPluginContract
 import jr.brian.commandpannel.ui.settings.companionPaletteFrom
 import jr.brian.commandpannel.ui.theme.CustomLook
 import jr.brian.commandpannel.ui.theme.CustomLookJson
@@ -25,7 +26,7 @@ class SharedThemeTest {
         assertEquals("jr.brian.commandpannel", SharedThemeContract.RELEASE_PACKAGE)
         assertEquals("jr.brian.commandpannel.debug", SharedThemeContract.DEBUG_PACKAGE)
         assertEquals(
-            jr.brian.commandpannel.plugin.PanelPluginContract.COMMAND_PANEL_CERT_SHA256,
+            PanelPluginContract.COMMAND_PANEL_CERT_SHA256,
             SharedThemeContract.RELEASE_CERT_SHA256,
         )
         assertEquals(

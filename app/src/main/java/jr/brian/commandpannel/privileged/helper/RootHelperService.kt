@@ -1,15 +1,20 @@
 package jr.brian.commandpannel.privileged.helper
 
+import android.os.Binder
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Parcel
+import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import jr.brian.commandpannel.privileged.StockSuppressor
+import jr.brian.commandpannel.system.SiblingBuild
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import kotlin.system.exitProcess
 
 /**
@@ -90,7 +95,7 @@ class RootHelperService(
 
     /** Clears the debug / release owner record if it still names this app, so the other build doesn't wait on it. */
     private fun releaseStockOwner() {
-        val key = jr.brian.commandpannel.system.SiblingBuild.KEY
+        val key = SiblingBuild.KEY
         val owner = RootHelperMain.runShell("settings get global $key", 5_000).second.trim()
         if (owner == appPackage) RootHelperMain.runShell("settings delete global $key", 5_000)
     }
@@ -103,7 +108,7 @@ class RootHelperService(
      */
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
         if (code in FIRST_CALL_TRANSACTION..LAST_CALL_TRANSACTION && !callerIsApp()) {
-            val uid = android.os.Binder.getCallingUid()
+            val uid = Binder.getCallingUid()
             Log.w(tag, "refused transaction $code from uid $uid")
             // Written back to the caller as a SecurityException (one-way calls are dropped).
             throw SecurityException("uid $uid may not use the Command Panel root helper")
@@ -114,10 +119,10 @@ class RootHelperService(
     override fun protocolVersion(): Int = HelperProtocol.VERSION
 
     override fun identity(): Bundle = Bundle().apply {
-        putInt("uid", android.os.Process.myUid())
-        putInt("pid", android.os.Process.myPid())
+        putInt("uid", Process.myUid())
+        putInt("pid", Process.myPid())
         putString("context", runCatching {
-            java.io.File("/proc/self/attr/current").readText().trim().trim('\u0000')
+            File("/proc/self/attr/current").readText().trim().trim('\u0000')
         }.getOrDefault(""))
         putString("apk", System.getProperty("java.class.path").orEmpty())
     }
@@ -189,7 +194,7 @@ class RootHelperService(
 
     override fun stopDisplayMirror() = DisplayMirror.stop()
 
-    override fun startAudioCapture(sink: android.os.ParcelFileDescriptor, game: Boolean, mic: Boolean): Boolean =
+    override fun startAudioCapture(sink: ParcelFileDescriptor, game: Boolean, mic: Boolean): Boolean =
         AudioCapture.start(sink, game, mic)
 
     override fun stopAudioCapture() = AudioCapture.stop()
@@ -211,8 +216,8 @@ class RootHelperService(
 
     /** Only the app itself, root, or the helper's own uid may call the helper (see [onTransact]). */
     private fun callerIsApp(): Boolean {
-        val uid = android.os.Binder.getCallingUid()
-        return HelperProtocol.isAllowedCaller(uid, appUid = appUid(), helperUid = android.os.Process.myUid())
+        val uid = Binder.getCallingUid()
+        return HelperProtocol.isAllowedCaller(uid, appUid = appUid(), helperUid = Process.myUid())
     }
 
     override fun taskFps(displayId: Int): Bundle = TaskFps.sample(preferredDisplayId = displayId)

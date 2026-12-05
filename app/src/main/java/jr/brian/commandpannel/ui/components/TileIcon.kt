@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
+import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
 
 /**
  * A tile/button icon source: either a stock app drawable (the 10 stock tiles, nav and mode buttons), a Material
@@ -50,7 +51,7 @@ fun TileIcon.painter(): Painter = when (this) {
     is TileIcon.Vector -> rememberVectorPainter(image)
     is TileIcon.Letter -> {
         val measurer = rememberTextMeasurer()
-        val style = jr.brian.commandpannel.ui.theme.tccDisplayTextStyle()
+        val style = tccDisplayTextStyle()
         remember(letter, measurer, style) { LetterPainter(letter, measurer, style) }
     }
     is TileIcon.App -> {

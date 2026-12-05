@@ -19,11 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -122,7 +124,7 @@ internal fun ClusterTuneAppEditor(ui: ClusterTuneAppsUi, model: ClusterTuneAppsM
     val e = ui.editor ?: return
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        repeat(2) { withFrameNanos { } }
         runCatching { firstFocus.requestFocus() }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -258,7 +260,7 @@ private fun StepSliderRow(
         Modifier.fillMaxWidth()
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
-            .background(if (f.value) p.surfaceHigh else androidx.compose.ui.graphics.Color.Transparent)
+            .background(if (f.value) p.surfaceHigh else Color.Transparent)
             .then(if (f.value) Modifier.border(1.5.dp, p.accent, shape) else Modifier)
             .onKeyEvent { k ->
                 val delta = when (k.key) {

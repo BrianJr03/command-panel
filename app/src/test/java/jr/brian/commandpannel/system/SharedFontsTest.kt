@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.system
 
+import android.content.SharedPreferences
 import jr.brian.commandpannel.ui.theme.BundledFont
 import jr.brian.commandpannel.ui.theme.CustomLook
 import jr.brian.commandpannel.ui.theme.CustomLookJson
@@ -201,14 +202,14 @@ class SharedFontsTest {
 
     private fun userFont(id: String) = FontRef.User(id, "Orbitron")
 
-    private fun prefsOf(vararg values: Pair<String, String>): android.content.SharedPreferences =
+    private fun prefsOf(vararg values: Pair<String, String>): SharedPreferences =
         Proxy.newProxyInstance(
-            android.content.SharedPreferences::class.java.classLoader,
-            arrayOf(android.content.SharedPreferences::class.java),
+            SharedPreferences::class.java.classLoader,
+            arrayOf(SharedPreferences::class.java),
         ) { _, method, args ->
             check(method.name == "getString") { "unexpected call: ${method.name}" }
             values.toMap()[args[0] as String] ?: args[1]
-        } as android.content.SharedPreferences
+        } as SharedPreferences
 
     private companion object {
         const val FONT_ID = "3f2b6c1e-8a4d-4e7a-9b1c-0d2e3f4a5b6c"

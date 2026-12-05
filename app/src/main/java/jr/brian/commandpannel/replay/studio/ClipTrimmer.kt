@@ -12,6 +12,8 @@ import jr.brian.commandpannel.R
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.privileged.RootShell
 import jr.brian.commandpannel.privileged.ScreenRecorderEngine
+import jr.brian.commandpannel.system.ClipCopy
+import jr.brian.commandpannel.system.ReplayStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -251,7 +253,7 @@ class ClipTrimmer(
      */
     private suspend fun place(clip: ReplayClip, tmp: File): String? {
         // A trim goes next to its clip, which may be on a mounted SD card (#75).
-        val mounted = jr.brian.commandpannel.system.ReplayStorage.mountedIds(app)
+        val mounted = ReplayStorage.mountedIds(app)
         val base = ScreenRecorderEngine.replayTrimClipPath(clip.path)
             ?.takeIf { ScreenRecorderEngine.isValidReplayClipOutputPath(it, mounted) }
             ?: throw PlaceError(TrimError.INVALID_PATH)
@@ -265,12 +267,12 @@ class ClipTrimmer(
             ?: throw PlaceError(TrimError.INVALID_PATH)
         // Keeps a file that appeared since the listing; this never overwrites anything.
         val copied = privileged.shell(
-            jr.brian.commandpannel.system.ClipCopy.command(tmp.absolutePath, path, COPY_OK),
-            jr.brian.commandpannel.system.ClipCopy.TIMEOUT_MS,
+            ClipCopy.command(tmp.absolutePath, path, COPY_OK),
+            ClipCopy.TIMEOUT_MS,
         )?.contains(COPY_OK) == true
         if (!copied) {
             Log.w(TAG, "couldn't copy the trim into ${clip.dir}")
-            privileged.shell(jr.brian.commandpannel.system.ClipCopy.cleanupCommand(path))
+            privileged.shell(ClipCopy.cleanupCommand(path))
             return null
         }
         val uri = Uri.fromFile(File(path)).toString()

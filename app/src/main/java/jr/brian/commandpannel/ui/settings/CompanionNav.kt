@@ -14,6 +14,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import jr.brian.commandpannel.CompanionPresence
+import jr.brian.commandpannel.MainActivity
+import jr.brian.commandpannel.replay.studio.ReplayStudioScreen
+import jr.brian.commandpannel.system.GradientSpec
+import jr.brian.commandpannel.ui.theme.CustomLook
 import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
 
 /** The companion's screens: the two-pane settings, the Themes library, Theme Studio, Replay Studio and the gradient library. */
@@ -35,7 +40,7 @@ internal object CompanionRoutes {
      * from outside. Only Replay Studio for now: Theme Studio needs a draft and the Themes library a tab.
      */
     fun forScreen(screen: String?): String? = when (screen) {
-        jr.brian.commandpannel.MainActivity.SCREEN_REPLAY_STUDIO -> REPLAY_STUDIO
+        MainActivity.SCREEN_REPLAY_STUDIO -> REPLAY_STUDIO
         else -> null
     }
 }
@@ -48,14 +53,14 @@ internal object CompanionRoutes {
 internal fun CompanionNavHost(state: SettingsState, vm: SettingsViewModel) {
     val nav = rememberNavController()
     val motion = LocalTccLookSpec.current.traits.animate
-    val openStudio: (jr.brian.commandpannel.ui.theme.CustomLook) -> Unit = { look ->
+    val openStudio: (CustomLook) -> Unit = { look ->
         vm.openStudio(look)
         nav.navigate(CompanionRoutes.STUDIO) { launchSingleTop = true }
     }
     val openThemes: (ThemeLibraryTab) -> Unit = { tab -> nav.navigate(CompanionRoutes.themes(tab)) { launchSingleTop = true } }
     val openReplayStudio: () -> Unit = { nav.navigate(CompanionRoutes.REPLAY_STUDIO) { launchSingleTop = true } }
     val openGradients: () -> Unit = { nav.navigate(CompanionRoutes.GRADIENTS) { launchSingleTop = true } }
-    val openGradientStudio: (jr.brian.commandpannel.system.GradientSpec) -> Unit = { spec ->
+    val openGradientStudio: (GradientSpec) -> Unit = { spec ->
         vm.openGradientStudio(spec)
         nav.navigate(CompanionRoutes.GRADIENT_STUDIO) { launchSingleTop = true }
     }
@@ -68,10 +73,10 @@ internal fun CompanionNavHost(state: SettingsState, vm: SettingsViewModel) {
         nav.popBackStack()
     }
     // A screen asked for from outside (the panel's Replay Studio tile, #49), taken once. Back returns to settings.
-    val requestedScreen by jr.brian.commandpannel.CompanionPresence.requestedScreen.collectAsState()
+    val requestedScreen by CompanionPresence.requestedScreen.collectAsState()
     LaunchedEffect(requestedScreen) {
         val route = CompanionRoutes.forScreen(requestedScreen ?: return@LaunchedEffect)
-        jr.brian.commandpannel.CompanionPresence.requestedScreen.value = null
+        CompanionPresence.requestedScreen.value = null
         if (route != null) nav.navigate(route) { launchSingleTop = true }
     }
     NavHost(
@@ -119,7 +124,7 @@ internal fun CompanionNavHost(state: SettingsState, vm: SettingsViewModel) {
             }
         }
         composable(CompanionRoutes.REPLAY_STUDIO) {
-            jr.brian.commandpannel.replay.studio.ReplayStudioScreen(onClose = { nav.popBackStack() })
+            ReplayStudioScreen(onClose = { nav.popBackStack() })
         }
     }
 }

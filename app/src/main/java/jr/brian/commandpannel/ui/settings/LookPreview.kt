@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import jr.brian.commandpannel.system.NavBarButton
 import jr.brian.commandpannel.system.UserFontStore
 import jr.brian.commandpannel.ui.components.tccLookBackdrop
 import jr.brian.commandpannel.ui.overlay.FrameRatePanel
@@ -109,7 +112,7 @@ internal fun OverlayLookPreview(
                 look = look?.baseLook ?: base,
                 customLook = look,
                 navTab = tab,
-                navOrder = jr.brian.commandpannel.system.NavBarButton.ordered(state.navOrder.joinToString(",")),
+                navOrder = NavBarButton.ordered(state.navOrder.joinToString(",")),
                 layout = state.overlayLayout,
             ),
             showStatusBar = false,
@@ -124,9 +127,9 @@ internal fun OverlayLookPreview(
  */
 @Composable
 internal fun CardsLookPreview(state: SettingsState, look: CustomLook, width: Dp, themeMode: Int, modifier: Modifier = Modifier) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val colors = resolveLookPalette(themeMode, nightActive = themeMode != 3, state.accentOverride, look.colors)
-    val spec = androidx.compose.runtime.remember(look) { look.toSpec(UserFontStore.resolver(context)) }
+    val spec = remember(look) { look.toSpec(UserFontStore.resolver(context)) }
     ScaledPreview(width, modifier = modifier) {
         TccTheme(colors) {
             CompositionLocalProvider(LocalTccLookSpec provides spec) {

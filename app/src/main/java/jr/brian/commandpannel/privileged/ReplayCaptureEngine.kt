@@ -1,12 +1,19 @@
 package jr.brian.commandpannel.privileged
 
 import android.content.Context
+import android.graphics.Rect
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
+import android.os.SystemClock
 import android.util.Log
 import android.view.Display
+import android.view.Surface
+import jr.brian.commandpannel.system.DisplayTopology
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
@@ -34,7 +41,7 @@ class ReplayCaptureEngine(
     /** A physical screen to mirror: its SurfaceFlinger layer stack and real size. */
     private class Screen(val layerStack: Int, val width: Int, val height: Int)
 
-    private val topology = jr.brian.commandpannel.system.DisplayTopology(context)
+    private val topology = DisplayTopology(context)
     private var codec: MediaCodec? = null
     private var compositor: StackedMirrorCompositor? = null
     /** Volatile so [allocatedBytes] can be read from any thread; the drain loop reads it once. */
@@ -52,7 +59,7 @@ class ReplayCaptureEngine(
     /** Bumped by each [start], so an out-of-memory stop only ever stops the capture that ran out. */
     private var generation = 0L
     /** Set by the first out-of-memory error of a capture; the rest (video and audio both hitting it) are ignored. */
-    private val outOfMemory = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val outOfMemory = AtomicBoolean(false)
 
     /** Encoder output format (with CSD) once known; required to mux a clip. */
     @Volatile
@@ -216,7 +223,7 @@ class ReplayCaptureEngine(
      * at the full frame rate (#150).
      */
     private fun mirrorScreens(
-        encoderInput: android.view.Surface,
+        encoderInput: Surface,
         layout: ScreenRecorderEngine.ReplayLayout,
         top: Screen?,
         bottom: Screen?,
@@ -227,7 +234,7 @@ class ReplayCaptureEngine(
             layout.bottom?.let { region -> bottom?.let { it to region } },
         )
         if (sources.isEmpty()) return false
-        val rects = sources.map { (_, r) -> android.graphics.Rect(r.left, r.top, r.left + r.width, r.top + r.height) }
+        val rects = sources.map { (_, r) -> Rect(r.left, r.top, r.left + r.width, r.top + r.height) }
         val comp = StackedMirrorCompositor(encoderInput, layout.width, layout.height, rects, fps)
         if (!comp.start()) return false
         compositor = comp
@@ -314,7 +321,7 @@ class ReplayCaptureEngine(
 
         fun tick(ring: ReplayRingBuffer) {
             if (done) return
-            val now = android.os.SystemClock.elapsedRealtime()
+            val now = SystemClock.elapsedRealtime()
             if (now < nextCheckMs) return
             nextCheckMs = now + 1_000L
             val fill = ring.fill()
@@ -405,8 +412,8 @@ class ReplayCaptureEngine(
  * audio or the mic). The companion shows a note while it is set.
  */
 object ReplaySoundStatus {
-    private val _videoOnly = kotlinx.coroutines.flow.MutableStateFlow(false)
-    val videoOnly: kotlinx.coroutines.flow.StateFlow<Boolean> = _videoOnly
+    private val _videoOnly = MutableStateFlow(false)
+    val videoOnly: StateFlow<Boolean> = _videoOnly
 
     internal fun update(videoOnly: Boolean) {
         _videoOnly.value = videoOnly

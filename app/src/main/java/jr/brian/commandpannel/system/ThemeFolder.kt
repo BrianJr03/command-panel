@@ -2,6 +2,7 @@ package jr.brian.commandpannel.system
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import jr.brian.commandpannel.R
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.privileged.RootShell
 import jr.brian.commandpannel.ui.theme.LookPack
@@ -32,7 +33,7 @@ object ThemeFolder {
     suspend fun ensure(context: Context, privileged: PrivilegedAccess): Boolean {
         val ok = privileged.shell("mkdir -p ${RootShell.q(THEMES)} ${RootShell.q(FONTS)} && echo ok")?.trim() == "ok"
         if (ok && privileged.shell("[ -f ${RootShell.q("$ROOT/$README")} ] && echo yes")?.trim() != "yes") {
-            writeText(context, privileged, "$ROOT/$README", context.getString(jr.brian.commandpannel.R.string.theme_folder_readme))
+            writeText(context, privileged, "$ROOT/$README", context.getString(R.string.theme_folder_readme))
         }
         return ok
     }
@@ -78,7 +79,7 @@ object ThemeFolder {
         return runCatching {
             val src = "$FONTS/${safeName(fileName)}"
             val ok = privileged.shell("cp ${RootShell.q(src)} ${RootShell.q(staged.absolutePath)} && chmod 644 ${RootShell.q(staged.absolutePath)} && echo ok")?.trim() == "ok"
-            if (!ok) throw FontImportException(jr.brian.commandpannel.R.string.msg_font_unreadable)
+            if (!ok) throw FontImportException(R.string.msg_font_unreadable)
             staged.inputStream().use { UserFontStore.register(context, it, fileName).getOrThrow() }
         }.also { staged.delete() }
     }

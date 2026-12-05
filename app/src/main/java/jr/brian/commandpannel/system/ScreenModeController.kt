@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.database.ContentObserver
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +20,7 @@ import jr.brian.commandpannel.system.ScreenModePlan.Panel
 import jr.brian.commandpannel.system.SystemSettings.Keys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -68,7 +70,7 @@ class ScreenModeController(
      * the main thread right away; only the vendor settings, and the focus values read from them, wait in this queue.
      * Not tied to [start]/[stop], so a hand-over's restore still finishes after [stop].
      */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     private fun write(block: suspend () -> Unit) {
@@ -310,7 +312,7 @@ class ScreenModeController(
         val wm = displayContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val size = topology.realSize(display)
         val view = View(displayContext).apply {
-            setBackgroundColor(android.graphics.Color.BLACK)
+            setBackgroundColor(Color.BLACK)
             setOnTouchListener { _, _ -> true }
             if (animate) translationY = size.y * SLIDE_FRACTION
         }

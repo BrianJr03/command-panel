@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui.overlay
 
+import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -210,10 +211,10 @@ internal fun ClusterTuneKeepBar(keep: CtKeepState, actions: OverlayActions) {
     ) {
         when (keep) {
             is CtKeepState.Counting -> {
-                var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+                var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
                 LaunchedEffect(keep.deadlineMs) {
                     while (true) {
-                        now = android.os.SystemClock.elapsedRealtime()
+                        now = SystemClock.elapsedRealtime()
                         if (now >= keep.deadlineMs) break
                         delay(250)
                     }

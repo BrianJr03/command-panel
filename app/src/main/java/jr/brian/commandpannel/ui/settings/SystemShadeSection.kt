@@ -1,6 +1,7 @@
 package jr.brian.commandpannel.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -123,7 +124,7 @@ private fun DimmableSwitchRow(title: String, description: String, checked: Boole
             CardDesc(description)
         }
         Spacer(Modifier.width(16.dp))
-        androidx.compose.foundation.layout.Box(Modifier.alpha(if (active) 1f else DIMMED_ALPHA)) {
+        Box(Modifier.alpha(if (active) 1f else DIMMED_ALPHA)) {
             AccentSwitch(checked, change)
         }
     }

@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,6 +46,7 @@ import jr.brian.commandpannel.system.GradientPresets
 import jr.brian.commandpannel.system.GradientRules
 import jr.brian.commandpannel.system.GradientSpec
 import jr.brian.commandpannel.system.GradientStyle
+import jr.brian.commandpannel.ui.components.GradientBackgroundLayer
 import jr.brian.commandpannel.ui.components.tccLookBackdrop
 import jr.brian.commandpannel.ui.theme.LocalTccColors
 import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
@@ -52,6 +54,7 @@ import jr.brian.commandpannel.ui.theme.lookLabel
 import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
 import jr.brian.commandpannel.ui.theme.tccLookColors
 import jr.brian.commandpannel.ui.theme.tccTextStyle
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -90,7 +93,7 @@ internal fun GradientLibraryScreen(
 ) {
     val newName = stringResource(R.string.gradient_new_name, state.gradients.size + 1)
     val onNew: (() -> Unit)? = onOpenStudio?.let { open ->
-        { open(GradientStudioRules.newGradient(java.util.UUID.randomUUID().toString(), newName)) }
+        { open(GradientStudioRules.newGradient(UUID.randomUUID().toString(), newName)) }
     }
     val onEdit: ((GradientSpec) -> Unit)? = onOpenStudio
     BackHandler(onBack = onClose)
@@ -250,7 +253,7 @@ internal fun BackgroundTileOffHint(onTurnOn: () -> Unit) {
 private fun TileRows(items: List<GradientSpec>, tile: @Composable (GradientSpec, Modifier) -> Unit) {
     items.chunked(TILES_PER_ROW).forEach { row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            row.forEach { spec -> androidx.compose.runtime.key(spec.id) { tile(spec, Modifier.weight(1f)) } }
+            row.forEach { spec -> key(spec.id) { tile(spec, Modifier.weight(1f)) } }
             repeat(TILES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
@@ -351,7 +354,7 @@ private fun GradientTile(
 @Composable
 internal fun GradientTilePreview(spec: GradientSpec, animate: Boolean, modifier: Modifier = Modifier) {
     // The focused tile (moving) uses the panel's renderer; the rest keep the cheap static swatch.
-    if (animate) jr.brian.commandpannel.ui.components.GradientBackgroundLayer(spec, modifier, animate = true)
+    if (animate) GradientBackgroundLayer(spec, modifier, animate = true)
     else Box(modifier.gradientSwatch(spec))
 }
 

@@ -1,13 +1,19 @@
 package jr.brian.thorprobe
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.res.Resources
+import android.graphics.PixelFormat
+import android.graphics.Point
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Parcel
+import android.os.Process
 import android.provider.Settings
 import android.view.Display
 import android.view.Gravity
@@ -72,9 +78,9 @@ object Probes {
     // ---- 0. Environment -----------------------------------------------------
 
     private fun environment(ctx: Context): Result {
-        val uid = android.os.Process.myUid()
-        val model = android.os.Build.MODEL
-        val sdk = android.os.Build.VERSION.SDK_INT
+        val uid = Process.myUid()
+        val model = Build.MODEL
+        val sdk = Build.VERSION.SDK_INT
         return Result(
             "Environment", Verdict.INFO,
             "uid=$uid pkg=${ctx.packageName} model=$model sdk=$sdk " +
@@ -294,12 +300,12 @@ object Probes {
 
     private fun quickstep(ctx: Context): Result {
         val recents = try {
-            val res = android.content.res.Resources.getSystem()
+            val res = Resources.getSystem()
             val id = res.getIdentifier("config_recentsComponentName", "string", "android")
             if (id != 0) res.getString(id) else null
         } catch (t: Throwable) { null }
         if (recents.isNullOrEmpty()) return Result("Quickstep bind", Verdict.INFO, "config_recentsComponentName empty")
-        val cn = android.content.ComponentName.unflattenFromString(recents)
+        val cn = ComponentName.unflattenFromString(recents)
         val intent = Intent("android.intent.action.QUICKSTEP_SERVICE").setPackage(cn?.packageName)
         return bindProbe(ctx, "Quickstep bind", intent, "(recents=$recents)")
     }
@@ -307,8 +313,8 @@ object Probes {
     private fun bindProbe(ctx: Context, name: String, intent: Intent, extra: String = ""): Result {
         var bound = false
         val conn = object : ServiceConnection {
-            override fun onServiceConnected(n: android.content.ComponentName?, s: IBinder?) {}
-            override fun onServiceDisconnected(n: android.content.ComponentName?) {}
+            override fun onServiceConnected(n: ComponentName?, s: IBinder?) {}
+            override fun onServiceDisconnected(n: ComponentName?) {}
         }
         return try {
             bound = ctx.bindService(intent, conn, Context.BIND_AUTO_CREATE)
@@ -350,12 +356,12 @@ object Probes {
                 val dctx = ctx.createDisplayContext(display)
                 wm = dctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
                 @Suppress("DEPRECATION")
-                val size = android.graphics.Point().also { display.getRealSize(it) }
+                val size = Point().also { display.getRealSize(it) }
                 val lp = WindowManager.LayoutParams(
                     64, 64, type,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-                    android.graphics.PixelFormat.TRANSLUCENT
+                    PixelFormat.TRANSLUCENT
                 )
                 lp.gravity = Gravity.CENTER
                 view = View(dctx)

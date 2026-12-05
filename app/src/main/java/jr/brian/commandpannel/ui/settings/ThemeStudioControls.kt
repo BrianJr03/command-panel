@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.compositeOver
 import jr.brian.commandpannel.ui.theme.contrastRatio
+import jr.brian.commandpannel.ui.theme.lookLabel
 import jr.brian.commandpannel.ui.theme.resolveLookPalette
 import androidx.compose.foundation.layout.Column
 import kotlinx.coroutines.withTimeoutOrNull
@@ -363,7 +364,7 @@ internal fun CustomLook.baseSpec(): TccLookSpec = specForLook(baseLook)
 @Composable
 internal fun ControlLabel(@StringRes res: Int) =
     Text(
-        jr.brian.commandpannel.ui.theme.lookLabel(stringResource(res)), color = p.textSecondary, fontSize = 13.sp,
+        lookLabel(stringResource(res)), color = p.textSecondary, fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold, style = tccTextStyle(), modifier = Modifier.padding(top = 4.dp),
     )
 

@@ -1,16 +1,22 @@
 package jr.brian.commandpannel.privileged.helper
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import jr.brian.commandpannel.privileged.PcmJitterBuffer
 import jr.brian.commandpannel.privileged.PcmMixer
 import java.io.FileOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
@@ -70,15 +76,15 @@ internal object AudioCapture {
 
     /** Runs [block] on the helper's main looper and waits for it (up to 5 s); `null` if it timed out or threw. */
     private fun <T> onMainLooper(block: () -> T): T? {
-        val looper = android.os.Looper.getMainLooper()
-        if (android.os.Looper.myLooper() == looper) return runCatching(block).getOrNull()
-        val result = java.util.concurrent.atomic.AtomicReference<T?>()
-        val done = java.util.concurrent.CountDownLatch(1)
-        android.os.Handler(looper).post {
+        val looper = Looper.getMainLooper()
+        if (Looper.myLooper() == looper) return runCatching(block).getOrNull()
+        val result = AtomicReference<T?>()
+        val done = CountDownLatch(1)
+        Handler(looper).post {
             runCatching(block).onSuccess { result.set(it) }.onFailure { Log.w(TAG, "open failed", it) }
             done.countDown()
         }
-        return if (done.await(5, java.util.concurrent.TimeUnit.SECONDS)) result.get() else null
+        return if (done.await(5, TimeUnit.SECONDS)) result.get() else null
     }
 
     @Synchronized
@@ -198,7 +204,7 @@ internal object AudioCapture {
         Loopback(record, policy)
     }.onFailure { Log.w(TAG, "game audio loopback unavailable", it) }.getOrNull()
 
-    @android.annotation.SuppressLint("MissingPermission")
+    @SuppressLint("MissingPermission")
     fun openMic(context: Context): AudioRecord? = runCatching {
         val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         AudioRecord.Builder()

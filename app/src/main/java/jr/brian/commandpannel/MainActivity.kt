@@ -3,6 +3,7 @@ package jr.brian.commandpannel
 import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,6 +16,7 @@ import jr.brian.commandpannel.system.Prefs
 import jr.brian.commandpannel.ui.overlay.OverlayOnboarding
 import jr.brian.commandpannel.ui.settings.SettingsScreen
 import jr.brian.commandpannel.ui.settings.SettingsViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Companion settings screen on the top display. Ensures the assistant service is running, then shows the two-pane
@@ -22,19 +24,19 @@ import jr.brian.commandpannel.ui.settings.SettingsViewModel
  */
 /** Whether the companion is in front (resumed). The overlay's onboarding brings it up when it isn't (same process). */
 object CompanionPresence {
-    val resumed = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val resumed = MutableStateFlow(false)
 
     /** A section ([jr.brian.commandpannel.ui.settings.SettingsCategory.key]) to open, from [MainActivity.EXTRA_SECTION]. */
-    val requestedSection = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val requestedSection = MutableStateFlow<String?>(null)
 
     /** A screen to open on top of settings, from [MainActivity.EXTRA_SCREEN] (for example [MainActivity.SCREEN_REPLAY_STUDIO]). */
-    val requestedScreen = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val requestedScreen = MutableStateFlow<String?>(null)
 
     /** Debug builds only: open the What's new dialog, from [MainActivity.EXTRA_DEBUG_WHATS_NEW] (scripts, #62). */
-    val requestedWhatsNew = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val requestedWhatsNew = MutableStateFlow(false)
 
     /** Debug builds only: start a tour, from [MainActivity.EXTRA_DEBUG_TOUR] (scripts, #110). */
-    val requestedTour = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val requestedTour = MutableStateFlow<String?>(null)
 }
 
 @AndroidEntryPoint
@@ -60,11 +62,11 @@ class MainActivity : ComponentActivity() {
         intent?.removeExtra(EXTRA_SECTION)
         intent?.getStringExtra(EXTRA_SCREEN)?.let { CompanionPresence.requestedScreen.value = it }
         intent?.removeExtra(EXTRA_SCREEN)
-        if (jr.brian.commandpannel.BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_DEBUG_WHATS_NEW, false) == true) {
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_DEBUG_WHATS_NEW, false) == true) {
             CompanionPresence.requestedWhatsNew.value = true
         }
         intent?.removeExtra(EXTRA_DEBUG_WHATS_NEW)
-        if (jr.brian.commandpannel.BuildConfig.DEBUG) intent?.getStringExtra(EXTRA_DEBUG_TOUR)?.let { CompanionPresence.requestedTour.value = it }
+        if (BuildConfig.DEBUG) intent?.getStringExtra(EXTRA_DEBUG_TOUR)?.let { CompanionPresence.requestedTour.value = it }
         intent?.removeExtra(EXTRA_DEBUG_TOUR)
     }
 
@@ -73,7 +75,7 @@ class MainActivity : ComponentActivity() {
         // The companion UI is designed for the top screen; if it was launched on the bottom (or any other)
         // display, move it to the top display so the two-pane layout isn't cramped.
         val currentDisplay = display?.displayId ?: windowManager.defaultDisplay.displayId
-        android.util.Log.i("MainActivity", "onCreate on display $currentDisplay")
+        Log.i("MainActivity", "onCreate on display $currentDisplay")
         if (currentDisplay != Display.DEFAULT_DISPLAY) {
             val moved = runCatching {
                 val opts = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
@@ -87,7 +89,7 @@ class MainActivity : ComponentActivity() {
                     opts.toBundle(),
                 )
             }.isSuccess
-            android.util.Log.i("MainActivity", "relaunch on display 0 requested=$moved")
+            Log.i("MainActivity", "relaunch on display 0 requested=$moved")
             finish()
             return
         }

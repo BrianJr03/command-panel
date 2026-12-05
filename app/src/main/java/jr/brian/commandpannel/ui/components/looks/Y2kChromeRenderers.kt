@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import jr.brian.commandpannel.ui.components.RingGaugeLayout
 import jr.brian.commandpannel.ui.theme.TccLookColors
 import jr.brian.commandpannel.ui.theme.aynDp
+import kotlin.math.abs
 
 /*
  * Y2K Chrome renderers:
@@ -72,7 +73,7 @@ internal fun foilBrush(lc: TccLookColors, size: Size, origin: Offset = Offset.Ze
     Brush.linearGradient(lc.foilColors, start = origin, end = Offset(origin.x + size.width, origin.y + size.height))
 
 /** The gauge arc switches from chrome to foil above [FOIL_THRESHOLD]. */
-internal fun chromeRingUsesFoil(fraction: Float): Boolean = kotlin.math.abs(fraction) > FOIL_THRESHOLD
+internal fun chromeRingUsesFoil(fraction: Float): Boolean = abs(fraction) > FOIL_THRESHOLD
 
 /** Rebuilds chrome / foil brushes only when the drawn size changes (canvases that animate). */
 private class ChromeBrushes(private val lc: TccLookColors) {

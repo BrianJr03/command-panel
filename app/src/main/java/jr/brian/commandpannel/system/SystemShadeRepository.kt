@@ -3,7 +3,10 @@ package jr.brian.commandpannel.system
 import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -18,6 +21,7 @@ import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -112,8 +116,8 @@ class SystemShadeRepository private constructor(private val context: Context) {
      * actions it needs DUMP, which only adb and root have.
      */
     private fun registerDebugReceiver() {
-        val receiver = object : android.content.BroadcastReceiver() {
-            override fun onReceive(ctx: Context, intent: android.content.Intent) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
                 when (intent.getStringExtra("op")) {
                     "previous" -> mediaPrevious()
                     "playpause" -> mediaPlayPause()
@@ -132,7 +136,7 @@ class SystemShadeRepository private constructor(private val context: Context) {
             }
         }
         context.registerReceiver(
-            receiver, android.content.IntentFilter(ACTION_DEBUG_SHADE), android.Manifest.permission.DUMP, main,
+            receiver, IntentFilter(ACTION_DEBUG_SHADE), android.Manifest.permission.DUMP, main,
             Context.RECEIVER_EXPORTED,
         )
     }
@@ -344,7 +348,7 @@ class SystemShadeRepository private constructor(private val context: Context) {
      */
     private fun rebindIfNeeded() {
         val s = _state.value
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = SystemClock.elapsedRealtime()
         if (!ShadeRebind.shouldRebind(s.enabled, s.access, listener != null, snoozed, now, lastRebindAt)) return
         lastRebindAt = now
         val ok = runCatching { NotificationListenerService.requestRebind(listenerComponent) }

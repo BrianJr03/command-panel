@@ -23,8 +23,13 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
+import jr.brian.commandpannel.ui.components.looks.LookPaint
 import jr.brian.commandpannel.ui.components.looks.renderer
 import jr.brian.commandpannel.ui.theme.LocalTccColors
+import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
+import jr.brian.commandpannel.ui.theme.lookLabel
+import jr.brian.commandpannel.ui.theme.tccLookColors
+import jr.brian.commandpannel.ui.theme.tccTextStyle
 
 /**
  * The stock icon-circle button (`TCCButtonView`): a circular icon with a two-line caption, used by the nav bar,
@@ -70,9 +75,9 @@ fun TccIconButton(
     onClick: (() -> Unit)? = null,
 ) {
     val colors = LocalTccColors.current
-    val spec = jr.brian.commandpannel.ui.theme.LocalTccLookSpec.current
-    val lookColors = jr.brian.commandpannel.ui.theme.tccLookColors()
-    val paint = jr.brian.commandpannel.ui.components.looks.LookPaint(spec, colors, lookColors)
+    val spec = LocalTccLookSpec.current
+    val lookColors = tccLookColors()
+    val paint = LookPaint(spec, colors, lookColors)
 
     val isNav = variant == TccTileVariant.NAV_BAR
     val navRenderer = spec.traits.nav.renderer()
@@ -88,7 +93,7 @@ fun TccIconButton(
     val iconTint = if (columnHighlight) navRenderer.iconTint(paint, active)
     else lookTileIconTint(spec, colors, lookColors, active, index)
 
-    val labelText = jr.brian.commandpannel.ui.theme.lookLabel(label).let {
+    val labelText = lookLabel(label).let {
         if (isNav) navRenderer.label(it, active) else it
     }
     val labelColor = when {
@@ -136,7 +141,7 @@ fun TccIconButton(
             // Nav labels stay on one line and are width-capped so a long app name can't push the other buttons.
             maxLines = if (isNav) 1 else 2,
             overflow = TextOverflow.Ellipsis,
-            style = jr.brian.commandpannel.ui.theme.tccTextStyle(),
+            style = tccTextStyle(),
             modifier = if (isNav) Modifier.widthIn(max = circleSize * 2f * navRenderer.labelScale) else Modifier,
         )
     }

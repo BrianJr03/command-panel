@@ -14,6 +14,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import jr.brian.commandpannel.system.UserFontStore
+import jr.brian.commandpannel.ui.theme.LocalTccColors
+import jr.brian.commandpannel.ui.theme.StudioDraft
+import jr.brian.commandpannel.ui.theme.TccLookSpec
 import jr.brian.commandpannel.ui.theme.toSpec
 import jr.brian.commandpannel.ui.theme.LOOK_LINE_CONTRAST
 import jr.brian.commandpannel.ui.theme.LOOK_TEXT_CONTRAST
@@ -100,7 +103,7 @@ val LocalCompanionThemed: ProvidableCompositionLocal<Boolean> = staticCompositio
 
 /** The overlay's palette (theme mode, LED accent, pinned colors) and look spec, as the overlay itself resolves them. */
 @Composable
-internal fun rememberOverlayLook(state: SettingsState): Pair<TccColors, jr.brian.commandpannel.ui.theme.TccLookSpec> {
+internal fun rememberOverlayLook(state: SettingsState): Pair<TccColors, TccLookSpec> {
     val nightActive = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
         Configuration.UI_MODE_NIGHT_YES
     val colors = resolveLookPalette(state.themeMode, nightActive, state.accentOverride, state.overlayCustomLook?.colors)
@@ -132,13 +135,13 @@ fun CompanionTheme(state: SettingsState, content: @Composable () -> Unit) {
     // One call site for [content] either way: toggling Follow look only changes what's provided. Two branches would make
     // Compose rebuild the whole companion (its NavHost included), dropping the user back on General.
     // Theme Studio's unsaved draft stands in for the applied look while Studio is open.
-    val draft by jr.brian.commandpannel.ui.theme.StudioDraft.look.collectAsState()
+    val draft by StudioDraft.look.collectAsState()
     val shown = draft?.let { state.copy(overlayLook = it.baseLook, overlayCustomLook = it) } ?: state
     val followed = if (state.companionFollowLook) rememberOverlayLook(shown) else null
     val colors = followed?.first
     val palette = remember(colors) { colors?.let(::companionPaletteFrom) ?: CompanionPalette.Default }
     CompositionLocalProvider(
-        jr.brian.commandpannel.ui.theme.LocalTccColors provides (colors ?: jr.brian.commandpannel.ui.theme.LocalTccColors.current),
+        LocalTccColors provides (colors ?: LocalTccColors.current),
         LocalTccLookSpec provides (followed?.second ?: StockLookSpec),
         LocalCompanionPalette provides palette,
         LocalCompanionThemed provides (followed != null),

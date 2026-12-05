@@ -1,8 +1,13 @@
 package jr.brian.commandpannel.ui.overlay
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
 import jr.brian.commandpannel.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
+import jr.brian.commandpannel.overlay.LocalOverlayPanelSettled
 import jr.brian.commandpannel.ui.components.noRippleClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,9 +44,12 @@ import jr.brian.commandpannel.ui.components.TccCard
 import jr.brian.commandpannel.ui.components.TccIconButton
 import jr.brian.commandpannel.ui.components.rememberStockPainter
 import jr.brian.commandpannel.ui.components.stockIconColorFilter
+import jr.brian.commandpannel.ui.overlay.arrange.ArrangeController
 import jr.brian.commandpannel.ui.theme.LocalTccColors
+import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
 import jr.brian.commandpannel.ui.theme.RingColors
 import jr.brian.commandpannel.ui.theme.TempColors
+import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
 
 /**
  * Stock Settings tab: frame-rate panel (left) and quick-settings grid (right) across the top 70%, with the hardware
@@ -52,7 +60,7 @@ fun SettingsTab(
     state: OverlayUiState,
     actions: OverlayActions,
     onTile: (String) -> Unit,
-    arrange: jr.brian.commandpannel.ui.overlay.arrange.ArrangeController,
+    arrange: ArrangeController,
     modifier: Modifier = Modifier,
 ) {
     OverlayGrid(OverlayCardGroup.SETTINGS_TAB, state.layout.settingsCells, arrange, modifier) { card, m ->
@@ -69,7 +77,7 @@ fun SettingsTab(
 @Composable
 internal fun FrameRatePanel(state: OverlayUiState, actions: OverlayActions, modifier: Modifier) {
     val colors = LocalTccColors.current
-    val displayStyle = jr.brian.commandpannel.ui.theme.tccDisplayTextStyle()
+    val displayStyle = tccDisplayTextStyle()
     TccCard(modifier) {
         // Tapping the whole card toggles the refresh rate; the rate shows as a small Hz label in the top-left corner
         // (same text style as the FPS counter) to save space. In a big/tall card the counter grows to fill it.
@@ -113,14 +121,14 @@ internal fun QuickTilesPanel(state: OverlayUiState, onTile: (String) -> Unit, mo
     val colors = LocalTccColors.current
     val pages = state.tiles.chunked(QuickTileSizing.PAGE_SIZE)
     // The real panel reopens on the tile page it was left on; previews start on the first.
-    val panelWindow = jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current != null
-    val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+    val panelWindow = LocalOverlayPanelSettled.current != null
+    val pagerState = rememberPagerState(
         initialPage = if (panelWindow) PanelPages.restore(PanelPages.tiles, pages.size) else 0,
         pageCount = { pages.size.coerceAtLeast(1) },
     )
-    if (panelWindow) androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) { PanelPages.tiles = pagerState.settledPage }
+    if (panelWindow) LaunchedEffect(pagerState.settledPage) { PanelPages.tiles = pagerState.settledPage }
     val labelSize = 10.sp
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val density = LocalDensity.current
     TccCard(modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -134,7 +142,7 @@ internal fun QuickTilesPanel(state: OverlayUiState, onTile: (String) -> Unit, mo
                     labelDp = labelDp,
                     hideLabels = state.hideTileLabels,
                 ).dp
-                androidx.compose.foundation.pager.HorizontalPager(
+                HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
                 ) { pageIndex ->
@@ -251,9 +259,9 @@ private fun RowScope.StatBlock(icon: String, iconTint: Color?, title: String, va
         Text(
             value,
             color = colors.primary,
-            fontSize = (28 * jr.brian.commandpannel.ui.theme.LocalTccLookSpec.current.settingsTab.infoValueScale).sp,
+            fontSize = (28 * LocalTccLookSpec.current.settingsTab.infoValueScale).sp,
             fontWeight = FontWeight.Medium,
-            style = jr.brian.commandpannel.ui.theme.tccDisplayTextStyle(),
+            style = tccDisplayTextStyle(),
         )
     }
 }
@@ -274,9 +282,9 @@ private fun InfoRow(icon: String, iconTint: Color?, title: String, value: String
         Text(
             value,
             color = colors.primary,
-            fontSize = (20 * jr.brian.commandpannel.ui.theme.LocalTccLookSpec.current.settingsTab.infoValueScale).sp,
+            fontSize = (20 * LocalTccLookSpec.current.settingsTab.infoValueScale).sp,
             fontWeight = FontWeight.Medium,
-            style = jr.brian.commandpannel.ui.theme.tccDisplayTextStyle(),
+            style = tccDisplayTextStyle(),
         )
     }
 }

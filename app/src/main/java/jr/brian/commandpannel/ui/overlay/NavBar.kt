@@ -21,9 +21,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.OpenInNew
+import jr.brian.commandpannel.overlay.LocalOverlayPanelSettled
 import jr.brian.commandpannel.system.AppDock
 import jr.brian.commandpannel.system.DockApp
 import jr.brian.commandpannel.system.NavBarButton
+import jr.brian.commandpannel.ui.components.TccTileVariant
 import jr.brian.commandpannel.ui.theme.LocalTccColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -120,7 +122,7 @@ private fun DockPager(
 ) {
     val colors = LocalTccColors.current
     // The real panel reopens on the page it was left on (buttons or dock); previews always show the buttons.
-    val panelWindow = jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current != null
+    val panelWindow = LocalOverlayPanelSettled.current != null
     val pagerState = rememberPagerState(initialPage = if (panelWindow && scrollEnabled) PanelPages.restore(PanelPages.nav, 2) else 0) { 2 }
     if (panelWindow) LaunchedEffect(pagerState.settledPage) { PanelPages.nav = pagerState.settledPage }
     LaunchedEffect(scrollEnabled) { if (!scrollEnabled && pagerState.currentPage != 0) pagerState.scrollToPage(0) }
@@ -168,7 +170,7 @@ private fun dockCircle(showLabels: Boolean): Dp = if (showLabels) 52.dp else 60.
 /** The dock's apps, spaced like the nav buttons. A missing app shows the stock glyph and a "Not installed" label. */
 @Composable
 private fun DockRow(apps: List<DockApp>, onDockApp: (ComponentName) -> Unit, showLabels: Boolean, modifier: Modifier) {
-    val nav = jr.brian.commandpannel.ui.components.TccTileVariant.NAV_BAR
+    val nav = TccTileVariant.NAV_BAR
     val missing = stringResource(R.string.overlay_dock_missing)
     Row(
         modifier = modifier.fillMaxSize().padding(horizontal = EDGE_PADDING, vertical = 5.dp),
@@ -220,7 +222,7 @@ private fun NavButtonsRow(
             horizontalArrangement = NavBarArrangement(minGap = MIN_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val nav = jr.brian.commandpannel.ui.components.TccTileVariant.NAV_BAR
+            val nav = TccTileVariant.NAV_BAR
             val shown = order.filter { it != NavBarButton.LAUNCH || quickLaunchLabel != null || forceLaunch }
             val launchModifier = Modifier.onGloballyPositioned { onLaunchPositioned(it.boundsInRoot()) }
             shown.forEachIndexed { index, button ->

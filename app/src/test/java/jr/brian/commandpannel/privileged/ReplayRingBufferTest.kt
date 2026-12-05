@@ -4,7 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.ByteBuffer
+import java.nio.file.Files
 
 class ReplayRingBufferTest {
 
@@ -496,10 +498,10 @@ class ReplayRingBufferTest {
 
     @Test
     fun `symlinked clip folder escaping shared storage is rejected`() {
-        val root = java.nio.file.Files.createTempDirectory("bdsa-replay-root").toFile()
-        val outside = java.nio.file.Files.createTempDirectory("bdsa-replay-outside").toFile()
+        val root = Files.createTempDirectory("bdsa-replay-root").toFile()
+        val outside = Files.createTempDirectory("bdsa-replay-outside").toFile()
         try {
-            java.nio.file.Files.createSymbolicLink(java.io.File(root, "clips").toPath(), outside.toPath())
+            Files.createSymbolicLink(File(root, "clips").toPath(), outside.toPath())
             val path = "${root.path}/clips/Replay_20261114_101500_Top.mp4"
             assertFalse(
                 PrivilegedHelperMain.isValidScopedMediaOutputPath(

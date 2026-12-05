@@ -9,7 +9,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.annotation.StringRes
 import jr.brian.commandpannel.R
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.util.UUID
 
@@ -111,8 +113,8 @@ object BackgroundImageStore {
         RejectReason.ANIMATION_OFF -> R.string.msg_background_animated_off
     }
 
-    private fun readLimited(input: java.io.InputStream): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
+    private fun readLimited(input: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
         val buf = ByteArray(64 * 1024)
         while (true) {
             val n = input.read(buf)

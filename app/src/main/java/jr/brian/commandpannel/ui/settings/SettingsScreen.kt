@@ -1,23 +1,54 @@
 package jr.brian.commandpannel.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import jr.brian.commandpannel.CompanionPresence
+import jr.brian.commandpannel.plugin.PluginNavPrefs
+import jr.brian.commandpannel.privileged.ReplayBitratePreset
+import jr.brian.commandpannel.privileged.ReplaySoundStatus
+import jr.brian.commandpannel.privileged.ReplayTarget
+import jr.brian.commandpannel.privileged.ScreenRecorderEngine
+import jr.brian.commandpannel.replay.studio.AutoDeleteRules
+import jr.brian.commandpannel.system.BackgroundImageRules
+import jr.brian.commandpannel.system.GradientSpec
+import jr.brian.commandpannel.system.NavBarButton
+import jr.brian.commandpannel.system.QuickLaunchAfter
+import jr.brian.commandpannel.system.QuickLaunchDisplay
+import jr.brian.commandpannel.system.QuickSettingTileId
+import jr.brian.commandpannel.system.TileCategory
+import jr.brian.commandpannel.system.update.SaveClipStatus
+import jr.brian.commandpannel.ui.components.TccIconButton
 import jr.brian.commandpannel.ui.components.noRippleClickable
 import jr.brian.commandpannel.ui.components.tccCard
 import jr.brian.commandpannel.ui.components.tccLookBackdrop
+import jr.brian.commandpannel.ui.overlay.OnboardingCommand
+import jr.brian.commandpannel.ui.overlay.OverlayOnboarding
+import jr.brian.commandpannel.ui.overlay.OverlayOnboardingStep
+import jr.brian.commandpannel.ui.theme.CustomLook
 import jr.brian.commandpannel.ui.theme.LocalTccColors
 import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
 import jr.brian.commandpannel.ui.theme.lookLabel
@@ -61,6 +92,7 @@ import jr.brian.commandpannel.BuildConfig
 import jr.brian.commandpannel.R
 import jr.brian.commandpannel.ui.components.TileIcon
 import jr.brian.commandpannel.ui.components.painter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -195,26 +227,26 @@ fun SettingsScreen(state: SettingsState, vm: SettingsViewModel) {
 internal fun SettingsContent(
     state: SettingsState,
     vm: SettingsViewModel,
-    openStudio: (jr.brian.commandpannel.ui.theme.CustomLook) -> Unit,
+    openStudio: (CustomLook) -> Unit,
     openThemes: (ThemeLibraryTab) -> Unit,
     openReplayStudio: () -> Unit,
     openGradients: () -> Unit,
-    openGradientStudio: (jr.brian.commandpannel.system.GradientSpec) -> Unit,
+    openGradientStudio: (GradientSpec) -> Unit,
 ) {
     // Saveable, so coming back from Theme Studio or the Themes library lands on the same section (and scroll).
-    var nav by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(NavItem.GENERAL) }
+    var nav by rememberSaveable { mutableStateOf(NavItem.GENERAL) }
     // A section asked for from outside (the panel's Keyboard tile opens Keyboard), taken once.
-    val requestedSection by jr.brian.commandpannel.CompanionPresence.requestedSection.collectAsState()
+    val requestedSection by CompanionPresence.requestedSection.collectAsState()
     LaunchedEffect(requestedSection) {
         val item = requestedSection?.let { key -> NavItem.entries.firstOrNull { it.category.key == key } } ?: return@LaunchedEffect
         nav = item
-        jr.brian.commandpannel.CompanionPresence.requestedSection.value = null
+        CompanionPresence.requestedSection.value = null
     }
     // Hoisted so the content pane can send D-pad Left back to the selected rail item.
     val railRequesters = remember { NavItem.entries.associateWith { FocusRequester() } }
     val headerRequesters = remember { RailGroup.entries.associateWith { FocusRequester() } }
     // Focuses the selected section on the rail, or its group's header while that group is collapsed.
-    val expandedNow by androidx.compose.runtime.rememberUpdatedState(state.railExpanded)
+    val expandedNow by rememberUpdatedState(state.railExpanded)
     val focusRail: () -> Unit = {
         val target = railFocusTarget(nav.category, expandedNow)
         runCatching {
@@ -232,7 +264,7 @@ internal fun SettingsContent(
     }
     // Re-detect Better Dual Screen Assistant and the other build whenever the companion comes to the front (e.g. back
     // from BDSA's app).
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(Unit) {
         vm.refreshBdsa()
         vm.refreshSaveClip()
         vm.refreshThorKbm()
@@ -242,7 +274,7 @@ internal fun SettingsContent(
     val scroll = rememberScrollState()
     val focusedBounds = LocalFocusedBounds.current
     // The section the pane was last reset for: returning to this screen keeps its scroll instead of jumping to the top.
-    var scrolledFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<NavItem?>(null) }
+    var scrolledFor by rememberSaveable { mutableStateOf<NavItem?>(null) }
     LaunchedEffect(nav) {
         if (scrolledFor == nav) return@LaunchedEffect
         scrolledFor = nav
@@ -259,39 +291,39 @@ internal fun SettingsContent(
     }
     // Back from the Themes library, focus goes back to the deck card that opened it.
     val deckFocus = remember { FocusRequester() }
-    var returnToDeck by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var returnToDeck by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!returnToDeck) return@LaunchedEffect
         returnToDeck = false
         // After the rail's own first-focus request.
-        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        repeat(2) { withFrameNanos { } }
         runCatching { deckFocus.requestFocus() }
     }
     // Back from Replay Studio, focus goes back to the row that opened it.
     val replayStudioFocus = remember { FocusRequester() }
-    var returnToReplayStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var returnToReplayStudio by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!returnToReplayStudio) return@LaunchedEffect
         returnToReplayStudio = false
-        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        repeat(2) { withFrameNanos { } }
         runCatching { replayStudioFocus.requestFocus() }
     }
     // Back from a studio opened in the Studio section, focus goes back to that card's Open button.
     val studioFocus = remember { List(STUDIO_CARDS) { FocusRequester() } }
-    var returnToStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
+    var returnToStudio by rememberSaveable { mutableStateOf(-1) }
     LaunchedEffect(Unit) {
         val card = returnToStudio.takeIf { it in studioFocus.indices } ?: return@LaunchedEffect
         returnToStudio = -1
-        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        repeat(2) { withFrameNanos { } }
         runCatching { studioFocus[card].requestFocus() }
     }
     // Back from the gradient library, focus goes back to the card's Open button.
     val gradientsFocus = remember { FocusRequester() }
-    var returnToGradients by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var returnToGradients by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!returnToGradients) return@LaunchedEffect
         returnToGradients = false
-        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        repeat(2) { withFrameNanos { } }
         runCatching { gradientsFocus.requestFocus() }
     }
     val tourTargets = remember { TourTargets() }
@@ -309,8 +341,8 @@ internal fun SettingsContent(
     val tourSteps = tourStepsFor(state.tourWhatsNew)
     TourDriver(tourSteps, state.tourStep, tourTargets, scroll, viewport, onSection = { cat -> nav = NavItem.entries.first { it.category == cat } })
     // While the overlay onboarding's theme step runs, the Themes section follows each preset tapped on the bottom screen.
-    val overlayStep by jr.brian.commandpannel.ui.overlay.OverlayOnboarding.activeStep.collectAsState()
-    val followingLook = overlayStep == jr.brian.commandpannel.ui.overlay.OverlayOnboardingStep.THEME && !touring
+    val overlayStep by OverlayOnboarding.activeStep.collectAsState()
+    val followingLook = overlayStep == OverlayOnboardingStep.THEME && !touring
     LookFollowDriver(
         followingLook, state.overlayLookRef, tourTargets, scroll, viewport,
         onThemes = { nav = NavItem.entries.first { it.category == SettingsCategory.THEMES } },
@@ -323,23 +355,23 @@ internal fun SettingsContent(
     }
     // The overlay window can't take focus, so while its onboarding is on screen the companion catches A / B / Y for it.
     // Only while the overlay is listening: hidden mid-onboarding, the companion keeps its own controls.
-    val overlayListening by jr.brian.commandpannel.ui.overlay.OverlayOnboarding.commands.subscriptionCount.collectAsState()
+    val overlayListening by OverlayOnboarding.commands.subscriptionCount.collectAsState()
     val forwardKeys = overlayStep != null && overlayListening > 0 && !touring
-    val forward: (jr.brian.commandpannel.ui.overlay.OnboardingCommand) -> Unit = {
-        jr.brian.commandpannel.ui.overlay.OverlayOnboarding.commands.tryEmit(it)
+    val forward: (OnboardingCommand) -> Unit = {
+        OverlayOnboarding.commands.tryEmit(it)
     }
-    OnboardingBackHandler(enabled = forwardKeys) { forward(jr.brian.commandpannel.ui.overlay.OnboardingCommand.BACK) }
+    OnboardingBackHandler(enabled = forwardKeys) { forward(OnboardingCommand.BACK) }
     Box(
         Modifier.fillMaxSize().onboardingControls(
             enabled = forwardKeys,
-            onNext = { forward(jr.brian.commandpannel.ui.overlay.OnboardingCommand.NEXT) },
-            onBack = { forward(jr.brian.commandpannel.ui.overlay.OnboardingCommand.BACK) },
-            onSkip = { forward(jr.brian.commandpannel.ui.overlay.OnboardingCommand.SKIP) },
+            onNext = { forward(OnboardingCommand.NEXT) },
+            onBack = { forward(OnboardingCommand.BACK) },
+            onSkip = { forward(OnboardingCommand.SKIP) },
             // On the theme step the D-pad and stick move between its three looks; elsewhere they step as usual.
-            onDirection = if (overlayStep == jr.brian.commandpannel.ui.overlay.OverlayOnboardingStep.THEME) { d ->
+            onDirection = if (overlayStep == OverlayOnboardingStep.THEME) { d ->
                 forward(
-                    if (d < 0) jr.brian.commandpannel.ui.overlay.OnboardingCommand.OPTION_PREV
-                    else jr.brian.commandpannel.ui.overlay.OnboardingCommand.OPTION_NEXT,
+                    if (d < 0) OnboardingCommand.OPTION_PREV
+                    else OnboardingCommand.OPTION_NEXT,
                 )
             } else null,
         ),
@@ -552,7 +584,7 @@ private fun NavRail(
         val atTop = id == rows.firstOrNull()?.id
         if (!moving && (atTop || id == rows.lastOrNull()?.id)) scope.launch {
             // Wait a frame so this runs after (and cancels) the focus bring-into-view instead of being undone by it.
-            androidx.compose.runtime.withFrameNanos { }
+            withFrameNanos { }
             val target = if (atTop) 0 else railScroll.maxValue
             if (motion) railScroll.animateScrollTo(target) else railScroll.scrollTo(target)
         }
@@ -639,7 +671,7 @@ private fun RailMoveHintBar(hint: RailMoveHint?) {
                 Text(
                     lookLabel(stringResource(R.string.settings_rail_moving, stringResource(shown.nameRes))),
                     color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, style = tccTextStyle(),
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     stringResource(shown.controlsRes),
@@ -683,7 +715,7 @@ private fun RailGroupBlock(
     LaunchedEffect(open) {
         if (!open || !focusFirst) return@LaunchedEffect
         // Let the group slide open first (like the onboarding's moves), then focus lands on its first section.
-        if (motion) kotlinx.coroutines.delay(RAIL_GROUP_SLIDE_MS.toLong() + RAIL_FOCUS_SETTLE_MS) else androidx.compose.runtime.withFrameNanos { }
+        if (motion) delay(RAIL_GROUP_SLIDE_MS.toLong() + RAIL_FOCUS_SETTLE_MS) else withFrameNanos { }
         val first = reorder.items.firstNotNullOfOrNull { k -> NavItem.entries.firstOrNull { it.category.key == k } }
         if (first != null) runCatching { requesters.getValue(first).requestFocus() }
         focusFirst = false
@@ -761,7 +793,7 @@ private fun RailGroupHeader(
         if (!wasLifted[0]) return@LaunchedEffect
         wasLifted[0] = false
         // After its group's sections open again and the rail settles.
-        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        repeat(2) { withFrameNanos { } }
         runCatching { requester.requestFocus() }
     }
     // Where the header sat when a touch drag began, and its place in the list then. Groups above it fold as the drag
@@ -775,9 +807,9 @@ private fun RailGroupHeader(
         "navBg",
     )
     val motion = LocalTccLookSpec.current.traits.animate
-    val turn by androidx.compose.animation.core.animateFloatAsState(
+    val turn by animateFloatAsState(
         if (open) 180f else 0f,
-        if (motion) androidx.compose.animation.core.tween(180) else androidx.compose.animation.core.snap(),
+        if (motion) tween(180) else snap(),
         label = "railChevron",
     )
     val label = stringResource(group.titleRes)
@@ -861,7 +893,7 @@ private fun RailGroupHeader(
             fontWeight = FontWeight.SemiBold,
             style = tccTextStyle(),
             maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (isNew) NewBadgeLabel(label)
@@ -940,7 +972,7 @@ private fun RailItem(
     val touring = LocalTourTargets.current != null
     LaunchedEffect(on, touring) {
         if (!on || !touring) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
+        withFrameNanos { }
         bring.bringIntoView()
     }
     // Losing focus while picked up (e.g. a tap elsewhere) drops the section where it is.
@@ -1007,7 +1039,7 @@ private fun RailItem(
             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
             style = tccTextStyle(),
             maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (isNew) NewBadgeLabel(stringResource(item.category.titleRes))
@@ -1044,7 +1076,7 @@ private const val RAIL_GROUP_SLIDE_MS = 87
 /** A short beat after the slide before focus lands on the opened group's first section. */
 private const val RAIL_FOCUS_SETTLE_MS = 13L
 
-private fun <T> railGroupSlide() = androidx.compose.animation.core.tween<T>(RAIL_GROUP_SLIDE_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+private fun <T> railGroupSlide() = tween<T>(RAIL_GROUP_SLIDE_MS, easing = FastOutSlowInEasing)
 
 /** The fill of a rail row that's picked up: stronger than the selected row's [CompanionPalette.accentSoft]. */
 @Composable
@@ -1072,7 +1104,7 @@ private fun LiftFeedback(grabbed: Boolean, bring: BringIntoViewRequester) {
         haptics.performHapticFeedback(if (grabbed) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
         if (!grabbed) return@LaunchedEffect
         // The hint grows in over the default animation spec; once it's in, the row may sit under the new bottom edge.
-        kotlinx.coroutines.delay(400)
+        delay(400)
         bring.bringIntoView()
     }
 }
@@ -1097,7 +1129,7 @@ private fun General(state: SettingsState, vm: SettingsViewModel, onJump: (PaneJu
     // Swap Screens' apps to leave alone (#144): re-read on entry; leaving the section closes its picker.
     val swapExcluded by vm.swapExcluded.state.collectAsState()
     val swapFocus = rememberSwapExcludedFocus()
-    androidx.compose.runtime.DisposableEffect(Unit) {
+    DisposableEffect(Unit) {
         vm.swapExcluded.refresh()
         onDispose { vm.swapExcluded.closePicker() }
     }
@@ -1216,7 +1248,7 @@ private fun ReplayBufferCard(
             stringResource(R.string.settings_replay_mic_desc),
             state.replayMic, vm::setReplayMic,
         )
-        val soundNote = jr.brian.commandpannel.privileged.ReplaySoundStatus.note(
+        val soundNote = ReplaySoundStatus.note(
             soundOn = state.replayGameAudio || state.replayMic,
             helperDown = state.replayHelperDown,
             armed = state.replayEnabled,
@@ -1224,8 +1256,8 @@ private fun ReplayBufferCard(
         )
         soundNote?.let { note ->
             val text = when (note) {
-                jr.brian.commandpannel.privileged.ReplaySoundStatus.Note.NO_HELPER -> R.string.settings_replay_sound_no_helper
-                jr.brian.commandpannel.privileged.ReplaySoundStatus.Note.VIDEO_ONLY -> R.string.settings_replay_sound_video_only
+                ReplaySoundStatus.Note.NO_HELPER -> R.string.settings_replay_sound_no_helper
+                ReplaySoundStatus.Note.VIDEO_ONLY -> R.string.settings_replay_sound_video_only
             }
             Spacer(Modifier.height(8.dp))
             InfoLine(stringResource(text), p.danger)
@@ -1237,7 +1269,7 @@ private fun ReplayBufferCard(
         CardTitle(stringResource(R.string.settings_replay_capture))
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            jr.brian.commandpannel.privileged.ReplayTarget.entries.forEach { target ->
+            ReplayTarget.entries.forEach { target ->
                 Chip(stringResource(target.labelRes), selected = state.replayTarget == target) { vm.setReplayTarget(target) }
             }
         }
@@ -1253,7 +1285,7 @@ private fun ReplayBufferCard(
         CardTitle(stringResource(R.string.settings_replay_fps_title))
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            jr.brian.commandpannel.privileged.ScreenRecorderEngine.REPLAY_FPS_OPTIONS.forEach { fps ->
+            ScreenRecorderEngine.REPLAY_FPS_OPTIONS.forEach { fps ->
                 Chip(stringResource(R.string.settings_replay_fps, fps), selected = state.replayFps == fps) { vm.setReplayFps(fps) }
             }
         }
@@ -1261,15 +1293,15 @@ private fun ReplayBufferCard(
         InfoLine(stringResource(R.string.settings_replay_fps_note))
         Spacer(Modifier.height(14.dp))
         CardTitle(stringResource(R.string.settings_replay_quality))
-        jr.brian.commandpannel.privileged.ReplayBitratePreset.entries.forEach { preset ->
+        ReplayBitratePreset.entries.forEach { preset ->
             RadioRow(stringResource(preset.labelRes), state.replayPreset == preset) { vm.setReplayPreset(preset) }
         }
         Spacer(Modifier.height(14.dp))
         CardTitle(stringResource(R.string.settings_replay_location))
         Spacer(Modifier.height(10.dp))
         // The system folder picker; clips are written by the root helper, so no lasting folder permission is needed.
-        val pickFolder = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+        val pickFolder = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocumentTree(),
         ) { uri -> if (uri != null) vm.onReplayFolderPicked(uri) }
         // A refused pick (#74) keeps focus on Choose folder, so the user can try again right away.
         val chooseFolderFocus = remember { FocusRequester() }
@@ -1304,10 +1336,10 @@ private fun ReplayBufferCard(
  */
 @Composable
 private fun ReplayAutoDeleteCard(
-    rules: jr.brian.commandpannel.replay.studio.AutoDeleteRules,
-    onChange: (jr.brian.commandpannel.replay.studio.AutoDeleteRules) -> Unit,
+    rules: AutoDeleteRules,
+    onChange: (AutoDeleteRules) -> Unit,
 ) {
-    val presets = jr.brian.commandpannel.replay.studio.AutoDeleteRules
+    val presets = AutoDeleteRules
     val isNew = LocalNewBadges.current.state.cardNew(SettingsCategory.REPLAY, NewItems.CARD_REPLAY_AUTO_DELETE)
     val title = stringResource(R.string.settings_replay_autodelete)
     Card(
@@ -1333,7 +1365,7 @@ private fun ReplayAutoDeleteCard(
             Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 presets.AGE_DAY_PRESETS.forEach { days ->
                     Chip(
-                        androidx.compose.ui.res.pluralStringResource(R.plurals.settings_replay_autodelete_days, days, days),
+                        pluralStringResource(R.plurals.settings_replay_autodelete_days, days, days),
                         selected = rules.ageDays == days,
                     ) { onChange(rules.copy(ageDays = days)) }
                 }
@@ -1375,31 +1407,31 @@ private fun SaveClipCard(state: SettingsState, vm: SettingsViewModel) {
         CardDesc(stringResource(R.string.settings_save_clip_desc))
         Spacer(Modifier.height(10.dp))
         when {
-            status is jr.brian.commandpannel.system.update.SaveClipStatus.Ready && !BuildConfig.DEBUG ->
+            status is SaveClipStatus.Ready && !BuildConfig.DEBUG ->
                 // installSaveClip only toasts that it's already installed.
                 SaveClipAction(stringResource(R.string.settings_save_clip_ready, status.version), filled = false, onClick = vm::installSaveClip)
-            status is jr.brian.commandpannel.system.update.SaveClipStatus.Ready ->
+            status is SaveClipStatus.Ready ->
                 Text(stringResource(R.string.settings_save_clip_ready, status.version), color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, style = tccTextStyle())
             else -> Text(
                 stringResource(
-                    if (status is jr.brian.commandpannel.system.update.SaveClipStatus.NoPermission) R.string.settings_save_clip_no_permission
+                    if (status is SaveClipStatus.NoPermission) R.string.settings_save_clip_no_permission
                     else R.string.settings_save_clip_missing,
                 ),
-                color = if (status is jr.brian.commandpannel.system.update.SaveClipStatus.NoPermission) p.textPrimary else p.textSecondary,
+                color = if (status is SaveClipStatus.NoPermission) p.textPrimary else p.textSecondary,
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, style = tccTextStyle(),
             )
         }
         if (BuildConfig.DEBUG) {
             Spacer(Modifier.height(6.dp))
             InfoLine(stringResource(R.string.settings_save_clip_debug_note))
-        } else if (status !is jr.brian.commandpannel.system.update.SaveClipStatus.Ready) {
+        } else if (status !is SaveClipStatus.Ready) {
             Spacer(Modifier.height(10.dp))
             // Stays pressable while busy (a disabled control drops gamepad focus); installSaveClip ignores repeats.
             SaveClipAction(
                 stringResource(
                     when {
                         state.saveClipBusy -> R.string.settings_save_clip_installing
-                        status is jr.brian.commandpannel.system.update.SaveClipStatus.NoPermission -> R.string.settings_save_clip_reinstall
+                        status is SaveClipStatus.NoPermission -> R.string.settings_save_clip_reinstall
                         else -> R.string.settings_save_clip_install
                     },
                 ),
@@ -1460,7 +1492,7 @@ private fun ThorKbmPanelToggles(state: SettingsState, vm: SettingsViewModel) {
             Box(Modifier.newCard(SettingsCategory.KEYBOARD, NewItems.CARD_THORKBM_NAV).newCornerDot(isNew, p.accent, p.surface)) {
                 SwitchRow(
                     title, stringResource(R.string.settings_thorkbm_nav_desc),
-                    jr.brian.commandpannel.plugin.PluginNavPrefs.shown(state.thorKbmPluginKeys, state.navHiddenPlugins),
+                    PluginNavPrefs.shown(state.thorKbmPluginKeys, state.navHiddenPlugins),
                     vm::setThorKbmNavShown,
                 )
                 if (isNew) NewBadgeLabel(title)
@@ -1471,7 +1503,7 @@ private fun ThorKbmPanelToggles(state: SettingsState, vm: SettingsViewModel) {
                 InfoLine(stringResource(R.string.settings_thorkbm_nav_unavailable), tone = p.textTertiary)
             }
         }
-        val tileKey = jr.brian.commandpannel.system.QuickSettingTileId.KEYBOARD.key
+        val tileKey = QuickSettingTileId.KEYBOARD.key
         val tileNew = badges.cardNew(SettingsCategory.KEYBOARD, NewItems.CARD_THORKBM_TILE)
         val tileTitle = stringResource(R.string.settings_thorkbm_tile_title)
         Box(Modifier.newCard(SettingsCategory.KEYBOARD, NewItems.CARD_THORKBM_TILE).newCornerDot(tileNew, p.accent, p.surface)) {
@@ -1609,18 +1641,18 @@ private fun QuickLaunchCard(state: SettingsState, vm: SettingsViewModel, dock: A
         if (AppDockSlots.showLaunchOptions(state.quickLaunchLabel != null, dock.enabled, dock.keys)) {
             Spacer(Modifier.height(10.dp))
             CardDesc(stringResource(R.string.settings_open_on))
-            jr.brian.commandpannel.system.QuickLaunchDisplay.entries.forEach { d ->
+            QuickLaunchDisplay.entries.forEach { d ->
                 RadioRow(stringResource(d.labelRes), state.quickLaunchDisplay == d) { vm.setQuickLaunchDisplay(d) }
             }
             Spacer(Modifier.height(10.dp))
             CardDesc(stringResource(R.string.settings_after_launch))
-            jr.brian.commandpannel.system.QuickLaunchAfter.entries.forEach { a ->
+            QuickLaunchAfter.entries.forEach { a ->
                 RadioRow(stringResource(a.labelRes), state.quickLaunchAfter == a) { vm.setQuickLaunchAfter(a) }
             }
             val after = state.quickLaunchAfter
             if (after.effectiveFor(state.quickLaunchDisplay) != after) {
                 CardDesc(stringResource(R.string.settings_after_launch_keep_open_note))
-            } else if (after == jr.brian.commandpannel.system.QuickLaunchAfter.REOPEN) {
+            } else if (after == QuickLaunchAfter.REOPEN) {
                 CardDesc(stringResource(R.string.settings_after_launch_reopen_note))
             }
         }
@@ -1660,23 +1692,23 @@ private fun QuickToggles(state: SettingsState, vm: SettingsViewModel, scroll: Sc
         modifier = Modifier.tourTarget(TourSpot.TILE_ORDER),
         items = state.orderedEnabledTiles,
         description = stringResource(R.string.settings_tile_order_desc),
-        label = { jr.brian.commandpannel.system.QuickSettingTileId.fromKey(it)?.let { id -> stringResource(id.labelRes) } ?: it },
-        leading = { key -> jr.brian.commandpannel.system.QuickSettingTileId.fromKey(key)?.let { QuickToggleIcon(state, it) } },
+        label = { QuickSettingTileId.fromKey(it)?.let { id -> stringResource(id.labelRes) } ?: it },
+        leading = { key -> QuickSettingTileId.fromKey(key)?.let { QuickToggleIcon(state, it) } },
         onCommit = vm::reorderTiles,
         scroll = scroll,
         viewport = viewport,
     )
-    jr.brian.commandpannel.system.TileCategory.entries.forEach { cat ->
+    TileCategory.entries.forEach { cat ->
         SectionHeader(stringResource(cat.titleRes), Modifier.tourTarget(TourSpot.TILE_PICKER))
         Card(Modifier.tourTarget(TourSpot.TILE_PICKER)) {
-            jr.brian.commandpannel.system.QuickSettingTileId.entries.filter { it.category == cat }.forEach { tile ->
+            QuickSettingTileId.entries.filter { it.category == cat }.forEach { tile ->
                 val checked = tile.key in state.enabledTiles
                 // A tile new in this update carries a "new" bubble until its row gets focus or a touch.
                 val newCard = NewItems.TILE_CARDS[tile.key]
                 val isNew = newCard != null && LocalNewBadges.current.state.cardNew(SettingsCategory.QUICK_TOGGLES, newCard)
                 Box(
                     (if (newCard != null) Modifier.newCard(SettingsCategory.QUICK_TOGGLES, newCard) else Modifier)
-                        .then(if (tile == jr.brian.commandpannel.system.QuickSettingTileId.SWAP_SCREENS) Modifier.jumpTarget(TourSpot.SWAP_SCREENS_TILE) else Modifier)
+                        .then(if (tile == QuickSettingTileId.SWAP_SCREENS) Modifier.jumpTarget(TourSpot.SWAP_SCREENS_TILE) else Modifier)
                         .newCornerDot(isNew, p.accent, p.surface),
                 ) {
                     FocusRow(selected = false, onClick = { vm.setTileEnabled(tile.key, !checked) }) {
@@ -1697,9 +1729,9 @@ private fun QuickToggles(state: SettingsState, vm: SettingsViewModel, scroll: Sc
  * its theme, so it changes along with the look. (Its on / off state isn't shown; this is a settings row.)
  */
 @Composable
-private fun QuickToggleIcon(state: SettingsState, tile: jr.brian.commandpannel.system.QuickSettingTileId) {
+private fun QuickToggleIcon(state: SettingsState, tile: QuickSettingTileId) {
     OverlayLookScope(state) {
-        jr.brian.commandpannel.ui.components.TccIconButton(
+        TccIconButton(
             icon = tile.icon,
             label = stringResource(tile.labelRes),
             circleSize = 34.dp,
@@ -1899,7 +1931,7 @@ private fun NavBarSettings(state: SettingsState, vm: SettingsViewModel, scroll: 
     // App dock (#104): re-read on entry (an app may be gone since); leaving the section closes its picker.
     val dock by vm.appDock.state.collectAsState()
     val dockFocus = rememberAppDockFocus()
-    androidx.compose.runtime.DisposableEffect(Unit) {
+    DisposableEffect(Unit) {
         vm.appDock.refresh()
         onDispose { vm.appDock.closePicker() }
     }
@@ -1913,21 +1945,21 @@ private fun NavBarSettings(state: SettingsState, vm: SettingsViewModel, scroll: 
         items = state.navOrder,
         description = stringResource(R.string.settings_button_order_desc),
         label = { key ->
-            val button = jr.brian.commandpannel.system.NavBarButton.fromKey(key)
-            if (button == jr.brian.commandpannel.system.NavBarButton.LAUNCH && state.quickLaunchLabel != null && state.quickLaunchShowApp) {
+            val button = NavBarButton.fromKey(key)
+            if (button == NavBarButton.LAUNCH && state.quickLaunchLabel != null && state.quickLaunchShowApp) {
                 state.quickLaunchLabel
             } else {
                 button?.let { stringResource(it.labelRes) } ?: key
             }
         },
         note = { key ->
-            when (jr.brian.commandpannel.system.NavBarButton.fromKey(key)) {
-                jr.brian.commandpannel.system.NavBarButton.MODE -> stringResource(R.string.settings_nav_note_mode)
-                jr.brian.commandpannel.system.NavBarButton.TASK -> stringResource(R.string.settings_nav_note_task)
-                jr.brian.commandpannel.system.NavBarButton.LAUNCH ->
+            when (NavBarButton.fromKey(key)) {
+                NavBarButton.MODE -> stringResource(R.string.settings_nav_note_mode)
+                NavBarButton.TASK -> stringResource(R.string.settings_nav_note_task)
+                NavBarButton.LAUNCH ->
                     stringResource(if (state.quickLaunchLabel == null) R.string.settings_nav_note_launch_hidden else R.string.settings_quick_launch)
-                jr.brian.commandpannel.system.NavBarButton.SETTINGS -> stringResource(R.string.settings_nav_note_settings)
-                jr.brian.commandpannel.system.NavBarButton.APP -> stringResource(R.string.settings_nav_note_app)
+                NavBarButton.SETTINGS -> stringResource(R.string.settings_nav_note_settings)
+                NavBarButton.APP -> stringResource(R.string.settings_nav_note_app)
                 null -> null
             }
         },
@@ -2006,8 +2038,8 @@ private fun Appearance(
  */
 @Composable
 private fun BackgroundImageCard(state: SettingsState, vm: SettingsViewModel, onJump: (PaneJump) -> Unit) {
-    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) vm.importBackgroundImage(uri) }
     val image = state.backgroundImage
     // Remove disappears once pressed; focus goes to Choose instead of falling to the screen's first control.
@@ -2031,7 +2063,7 @@ private fun BackgroundImageCard(state: SettingsState, vm: SettingsViewModel, onJ
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.focusRequester(chooseFocus)) {
                 Chip(stringResource(if (image == null) R.string.settings_background_image_choose else R.string.settings_background_image_change)) {
-                    launcher.launch(jr.brian.commandpannel.system.BackgroundImageRules.MIME_TYPES)
+                    launcher.launch(BackgroundImageRules.MIME_TYPES)
                 }
             }
             if (image != null) Chip(stringResource(R.string.settings_background_image_remove)) {
@@ -2081,7 +2113,7 @@ private fun GradientsCard(
                 p.accent,
             )
             state.gradients.isNotEmpty() -> InfoLine(
-                androidx.compose.ui.res.pluralStringResource(R.plurals.settings_gradients_count, state.gradients.size, state.gradients.size),
+                pluralStringResource(R.plurals.settings_gradients_count, state.gradients.size, state.gradients.size),
             )
         }
         Spacer(Modifier.height(4.dp))

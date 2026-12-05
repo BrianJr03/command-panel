@@ -3,6 +3,7 @@ package jr.brian.commandpannel.privileged
 import android.content.Context
 import android.os.Binder
 import android.os.IBinder
+import android.os.Process
 import android.util.Log
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -114,7 +115,7 @@ object RootHelper {
                 append(HelperProtocol.MAIN_CLASS).append(' ')
                 append(context.packageName).append(' ')
                 // The helper answers only this uid (and root); see RootHelperService.onTransact.
-                append(android.os.Process.myUid())
+                append(Process.myUid())
                 append(" >/dev/null 2>&1 &")
             }
             VendorRootShell.exec(cmd, wait = false)

@@ -29,6 +29,7 @@ import jr.brian.commandpannel.R
 import jr.brian.commandpannel.replay.studio.ReplayStudioSummaryViewModel
 import jr.brian.commandpannel.system.GradientSpec
 import jr.brian.commandpannel.ui.theme.CustomLook
+import java.util.UUID
 
 /** The Studio section's cards, one focus requester each, in order: Theme, Gradient, Replay. */
 internal const val STUDIO_CARDS = 3
@@ -52,7 +53,7 @@ internal fun StudioSection(
     val newLookName = stringResource(R.string.theme_new_look_name, state.customLooks.size + 1)
     val newGradientName = stringResource(R.string.gradient_new_name, state.gradients.size + 1)
     val newGradient = remember(newGradientName) {
-        GradientStudioRules.newGradient(java.util.UUID.randomUUID().toString(), newGradientName)
+        GradientStudioRules.newGradient(UUID.randomUUID().toString(), newGradientName)
     }
     StudioCard(
         R.string.settings_studio_theme_title, R.string.settings_studio_theme_desc, focus[0],

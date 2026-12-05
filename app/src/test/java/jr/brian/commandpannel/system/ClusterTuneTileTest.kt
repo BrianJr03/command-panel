@@ -2,6 +2,11 @@ package jr.brian.commandpannel.system
 
 import jr.brian.commandpannel.R
 import jr.brian.commandpannel.system.ClusterTuneContract as Ct
+import jr.brian.commandpannel.ui.components.TileIcon
+import jr.brian.commandpannel.ui.settings.ClusterTuneRestore
+import jr.brian.commandpannel.ui.settings.ClusterTuneRestoreAction
+import jr.brian.commandpannel.ui.settings.ClusterTuneRestoreSnapshot
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -165,12 +170,12 @@ class ClusterTuneTileTest {
     @Test
     fun `restore uses the saved profile while it exists, else every saved value`() {
         val snap = ClusterTuneSnapshot.of(tuning)
-        val profile = jr.brian.commandpannel.ui.settings.ClusterTuneRestoreSnapshot.Profile("bundled_cq8725s_medium")
+        val profile = ClusterTuneRestoreSnapshot.Profile("bundled_cq8725s_medium")
         assertEquals(profile, ClusterTuneSnapshot.toRestore(snap, setOf("bundled_cq8725s_medium")))
         assertEquals(profile, ClusterTuneSnapshot.toRestore(snap, null))
         val custom = ClusterTuneSnapshot.toRestore(snap, setOf(Ct.PROFILE_STOCK))
-            as jr.brian.commandpannel.ui.settings.ClusterTuneRestoreSnapshot.Custom
-        val o = org.json.JSONObject(custom.tuningJson)
+            as ClusterTuneRestoreSnapshot.Custom
+        val o = JSONObject(custom.tuningJson)
         val cpu0 = o.getJSONArray("cpu").getJSONObject(0)
         assertEquals(2227200L, cpu0.getLong("max_khz"))
         assertTrue(cpu0.isNull("min_khz"))
@@ -180,8 +185,8 @@ class ClusterTuneTileTest {
         // Nothing saved: an empty custom tuning, which the decision reports as missing.
         assertNull(ClusterTuneSnapshot.valuesJson(CtSnapshot(null, emptyList(), null)))
         assertEquals(
-            jr.brian.commandpannel.ui.settings.ClusterTuneRestoreAction.Report(R.string.msg_clustertune_restore_missing, clearSnapshot = true),
-            jr.brian.commandpannel.ui.settings.ClusterTuneRestore.decide(
+            ClusterTuneRestoreAction.Report(R.string.msg_clustertune_restore_missing, clearSnapshot = true),
+            ClusterTuneRestore.decide(
                 ClusterTuneSnapshot.toRestore(CtSnapshot(null, emptyList(), null), null), ready = true, null, null,
             ),
         )
@@ -239,7 +244,7 @@ class ClusterTuneTileTest {
         assertNull(ClusterTuneTile.letterFor(live("mine", " - ")))
         assertNull(ClusterTuneTile.letterFor(live("bundled_small", "Small", ClusterTuneStatus.AccessDenied)))
         assertEquals(
-            jr.brian.commandpannel.ui.components.TileIcon.Letter("S"),
+            TileIcon.Letter("S"),
             ClusterTuneTile.tileIcon(live("bundled_small", "Small Underclock")),
         )
     }

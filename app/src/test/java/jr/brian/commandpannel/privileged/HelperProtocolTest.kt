@@ -1,6 +1,7 @@
 package jr.brian.commandpannel.privileged
 
 import jr.brian.commandpannel.privileged.helper.HelperProtocol
+import jr.brian.commandpannel.privileged.helper.IRootHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,7 +35,7 @@ class HelperProtocolTest {
     fun protocolCoversSwapDisplayTasks() {
         // swapDisplayTasks arrived in v13; an older helper is shut down on connect and the swap falls back to the shell.
         assertTrue(HelperProtocol.VERSION >= 13)
-        assertTrue(jr.brian.commandpannel.privileged.helper.IRootHelper::class.java.methods.any { it.name == "swapDisplayTasks" })
+        assertTrue(IRootHelper::class.java.methods.any { it.name == "swapDisplayTasks" })
     }
 
     @Test

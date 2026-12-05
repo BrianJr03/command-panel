@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.ui.theme.CustomLook
+import jr.brian.commandpannel.ui.theme.FontSource
 import jr.brian.commandpannel.ui.theme.LookPack
 import jr.brian.commandpannel.ui.theme.LookPackJson
 import org.json.JSONArray
@@ -162,7 +163,7 @@ object ThemeSources {
         val packs = mutableListOf<LookPack>()
         var removedLooks = 0
         val fontLooks = mutableListOf<CustomLook>()
-        var fonts = emptyMap<String, jr.brian.commandpannel.ui.theme.FontSource>()
+        var fonts = emptyMap<String, FontSource>()
         var limitedUntil: Long? = null
         for (path in changed) {
             // Out of GitHub requests: keep what's done so far; the packs not fetched yet sync next time.

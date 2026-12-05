@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui.overlay
 
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -99,7 +100,7 @@ fun SystemShadeMediaCard(media: ShadeMedia, actions: OverlayActions, modifier: M
     val colors = LocalTccColors.current
     val ui = remember(media) { ShadeMediaCardModel.from(media) }
     if (BuildConfig.DEBUG) {
-        LaunchedEffect(ui.playing) { android.util.Log.d(OverlayDebug.TAG, "shade media playing=${ui.playing}") }
+        LaunchedEffect(ui.playing) { Log.d(OverlayDebug.TAG, "shade media playing=${ui.playing}") }
     }
     val open = if (ui.openable) Modifier.noRippleClickable { actions.openShadeMedia() } else Modifier
     TccCard(modifier.fillMaxWidth().debugBounds("shade_media_card")) {

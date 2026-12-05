@@ -1,9 +1,71 @@
 package jr.brian.commandpannel.ui.settings
 
+import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.DocumentsContract
+import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
+import jr.brian.commandpannel.BuildConfig
+import jr.brian.commandpannel.CompanionPresence
+import jr.brian.commandpannel.plugin.PanelPluginRegistry
+import jr.brian.commandpannel.plugin.PluginNavPrefs
+import jr.brian.commandpannel.privileged.ReplayBitratePreset
+import jr.brian.commandpannel.privileged.ReplayClipsLocation
+import jr.brian.commandpannel.privileged.ReplaySoundStatus
+import jr.brian.commandpannel.privileged.ReplayStats
+import jr.brian.commandpannel.privileged.ReplayStatsStore
+import jr.brian.commandpannel.privileged.ReplayTarget
+import jr.brian.commandpannel.privileged.ReplayVolumes
+import jr.brian.commandpannel.privileged.RootHelper
+import jr.brian.commandpannel.privileged.ScreenRecorderEngine
+import jr.brian.commandpannel.replay.studio.AutoDeleteRules
+import jr.brian.commandpannel.replay.studio.ClipRepository
 import jr.brian.commandpannel.system.BackgroundImage
 import jr.brian.commandpannel.system.BackgroundImageSetting
 import jr.brian.commandpannel.system.BackgroundImageStore
+import jr.brian.commandpannel.system.BackgroundImageTile
 import jr.brian.commandpannel.system.BackgroundImportException
+import jr.brian.commandpannel.system.BackgroundSetting
+import jr.brian.commandpannel.system.ClusterTuneRepository
+import jr.brian.commandpannel.system.FolderPack
+import jr.brian.commandpannel.system.GitHubRateLimitedException
+import jr.brian.commandpannel.system.GradientJson
+import jr.brian.commandpannel.system.GradientSpec
+import jr.brian.commandpannel.system.GradientStore
+import jr.brian.commandpannel.system.HttpStatusException
+import jr.brian.commandpannel.system.KeyboardTile
+import jr.brian.commandpannel.system.MonetSeedSync
+import jr.brian.commandpannel.system.NavBarButton
+import jr.brian.commandpannel.system.NavBarPosition
+import jr.brian.commandpannel.system.OverlayLayout
+import jr.brian.commandpannel.system.QuickSettingTileId
+import jr.brian.commandpannel.system.ReplayBufferController
+import jr.brian.commandpannel.system.ReplayStorage
+import jr.brian.commandpannel.system.SettingsBackup
+import jr.brian.commandpannel.system.SiblingBuild
+import jr.brian.commandpannel.system.SwapScreensPrefs
+import jr.brian.commandpannel.system.SyncResult
+import jr.brian.commandpannel.system.TelemetryMonitor
+import jr.brian.commandpannel.system.ThemeSource
+import jr.brian.commandpannel.system.update.ReleaseInfo
+import jr.brian.commandpannel.system.update.SaveClipInstaller
+import jr.brian.commandpannel.system.update.SaveClipStatus
+import jr.brian.commandpannel.system.update.ThorKbmInstaller
+import jr.brian.commandpannel.system.update.ThorKbmStatus
+import jr.brian.commandpannel.system.update.UpdateCheck
+import jr.brian.commandpannel.system.update.UpdateChecker
+import jr.brian.commandpannel.system.update.UpdateInstaller
+import jr.brian.commandpannel.system.update.UpdatePrefs
 import jr.brian.commandpannel.ui.overlay.OverlayOnboarding
 import android.app.Application
 import android.content.Intent
@@ -29,13 +91,17 @@ import jr.brian.commandpannel.system.FontNeeds
 import jr.brian.commandpannel.system.PackInstaller
 import jr.brian.commandpannel.system.ThemeFolder
 import jr.brian.commandpannel.system.ThemeSources
+import jr.brian.commandpannel.ui.overlay.PanelHints
+import jr.brian.commandpannel.ui.theme.CustomLookJson
 import jr.brian.commandpannel.ui.theme.LookPack
 import jr.brian.commandpannel.ui.theme.LookPackJson
 import jr.brian.commandpannel.system.UserFont
 import jr.brian.commandpannel.system.UserFontStore
 import jr.brian.commandpannel.ui.theme.CustomLook
 import jr.brian.commandpannel.ui.theme.LookRef
+import jr.brian.commandpannel.ui.theme.TccUiLook
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +110,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 
 /** The companion's sections, in their default rail order; [key] is what the saved order (`rail_order`) stores. */
@@ -96,7 +169,7 @@ data class SettingsState(
     /** The last background image change's outcome ("Background image set", or why it was refused). */
     val backgroundMessage: String? = null,
     /** Saved gradient backgrounds (#64), for Appearance's card and the gradient library (#67). */
-    val gradients: List<jr.brian.commandpannel.system.GradientSpec> = emptyList(),
+    val gradients: List<GradientSpec> = emptyList(),
     /** The panel's Background tile (#58, #72): off hides whatever background is set (#78 says so in settings). */
     val backgroundTileOn: Boolean = true,
     /** The gradient the panel shows (the active background source), or null when it's the image or the backdrop. */
@@ -120,12 +193,12 @@ data class SettingsState(
     val navSwapScreensButton: Boolean = false,
     val quickLaunchComponent: ComponentName? = null,
     /** Nav bar button keys in display order. */
-    val navOrder: List<String> = jr.brian.commandpannel.system.NavBarButton.entries.map { it.key },
-    val overlayLayout: jr.brian.commandpannel.system.OverlayLayout = jr.brian.commandpannel.system.OverlayLayout.DEFAULT,
+    val navOrder: List<String> = NavBarButton.entries.map { it.key },
+    val overlayLayout: OverlayLayout = OverlayLayout.DEFAULT,
     /** The base look of the active selection (the look itself for built-ins). */
-    val overlayLook: jr.brian.commandpannel.ui.theme.TccUiLook = jr.brian.commandpannel.ui.theme.TccUiLook.DEFAULT,
+    val overlayLook: TccUiLook = TccUiLook.DEFAULT,
     /** What `overlay_look` points at: a built-in look or a saved Theme Studio look. */
-    val overlayLookRef: LookRef = LookRef.BuiltIn(jr.brian.commandpannel.ui.theme.TccUiLook.DEFAULT),
+    val overlayLookRef: LookRef = LookRef.BuiltIn(TccUiLook.DEFAULT),
     /** The active Theme Studio look, or null when a built-in look is selected. */
     val overlayCustomLook: CustomLook? = null,
     val customLooks: List<CustomLook> = emptyList(),
@@ -135,8 +208,8 @@ data class SettingsState(
     /** `false` when the `TCP Themes` folder couldn't be created (no root shell). */
     val themeFolderReady: Boolean = true,
     /** Packs directly in `TCP Themes/themes` (fonts already re-linked for previews). */
-    val folderPacks: List<jr.brian.commandpannel.system.FolderPack> = emptyList(),
-    val themeSources: List<jr.brian.commandpannel.system.ThemeSource> = emptyList(),
+    val folderPacks: List<FolderPack> = emptyList(),
+    val themeSources: List<ThemeSource> = emptyList(),
     /** Fonts the last pack can download, waiting for the user to agree. */
     val pendingFonts: FontNeeds? = null,
     /** A sync or download is running. */
@@ -166,13 +239,13 @@ data class SettingsState(
     /** Which "new" bubbles show on the rail and in the panes. */
     val newBadges: NewBadgeState = NewBadgeState(),
     /** TCP Save Clip (the Replay Buffer shortcut): installed, and paired with this build. */
-    val saveClip: jr.brian.commandpannel.system.update.SaveClipStatus = jr.brian.commandpannel.system.update.SaveClipStatus.Missing,
+    val saveClip: SaveClipStatus = SaveClipStatus.Missing,
     /** A TCP Save Clip download or install is running. */
     val saveClipBusy: Boolean = false,
     /** Result of the last TCP Save Clip install, shown in its card. */
     val saveClipMessage: String? = null,
     /** ThorKBM (the keyboard and mouse app): which builds are installed. */
-    val thorKbm: jr.brian.commandpannel.system.update.ThorKbmStatus = jr.brian.commandpannel.system.update.ThorKbmStatus(),
+    val thorKbm: ThorKbmStatus = ThorKbmStatus(),
     /** A ThorKBM download or install is running. */
     val thorKbmBusy: Boolean = false,
     /** Result of the last ThorKBM install, shown in its card. */
@@ -183,13 +256,13 @@ data class SettingsState(
     val navHiddenPlugins: Set<String> = emptySet(),
     val replayEnabled: Boolean = false,
     val replayWindowSeconds: Int = 30,
-    val replayPreset: jr.brian.commandpannel.privileged.ReplayBitratePreset = jr.brian.commandpannel.privileged.ReplayBitratePreset.BALANCED,
+    val replayPreset: ReplayBitratePreset = ReplayBitratePreset.BALANCED,
     /** Capture frame rate, 30 or 60 (#93). */
-    val replayFps: Int = jr.brian.commandpannel.privileged.ScreenRecorderEngine.DEFAULT_REPLAY_FPS,
+    val replayFps: Int = ScreenRecorderEngine.DEFAULT_REPLAY_FPS,
     val replayMessage: String? = null,
     /** Why the last folder picked for clips was refused (#74), shown under Save location; null after a good pick or Default. */
     val replayFolderMessage: String? = null,
-    val replayTarget: jr.brian.commandpannel.privileged.ReplayTarget = jr.brian.commandpannel.privileged.ReplayTarget.DEFAULT,
+    val replayTarget: ReplayTarget = ReplayTarget.DEFAULT,
     val replayDoublePress: Boolean = false,
     val replayGameAudio: Boolean = true,
     val replayMic: Boolean = false,
@@ -198,15 +271,15 @@ data class SettingsState(
     /** The armed capture asked for sound but couldn't start it, so clips are video only. */
     val replaySoundVideoOnly: Boolean = false,
     /** Replay Buffer stats for the Performance card (#132): the last clip and the recent average. */
-    val replayStats: jr.brian.commandpannel.privileged.ReplayStats = jr.brian.commandpannel.privileged.ReplayStats.EMPTY,
+    val replayStats: ReplayStats = ReplayStats.EMPTY,
     /** Custom clips folder (internal storage or, since #75, an SD card or USB drive), or `null` for TCP Clips. */
-    val replayClipsLocation: jr.brian.commandpannel.privileged.ReplayClipsLocation? = null,
+    val replayClipsLocation: ReplayClipsLocation? = null,
     /** The "Saving to" line under Save location: where clips go, with the card's name for a removable volume. */
     val replayLocationLine: String = "",
     /** The chosen folder's card isn't mounted, so clips go to TCP Clips until it's back (#75). */
     val replayClipsCardMissing: Boolean = false,
     /** "Auto-delete old clips" in the Replay Buffer section (#50). */
-    val replayAutoDelete: jr.brian.commandpannel.replay.studio.AutoDeleteRules = jr.brian.commandpannel.replay.studio.AutoDeleteRules(),
+    val replayAutoDelete: AutoDeleteRules = AutoDeleteRules(),
     val appPickerOpen: Boolean = false,
     val apps: List<QuickLaunchApp> = emptyList(),
     val diagnostics: List<DiagnosticRow> = emptyList(),
@@ -219,17 +292,17 @@ data class SettingsState(
      */
     val tourWhatsNew: String? = null,
     /** The look Theme Studio is editing (possibly not saved yet), or null when it isn't open. */
-    val studioDraft: jr.brian.commandpannel.ui.theme.CustomLook? = null,
+    val studioDraft: CustomLook? = null,
     /** Studio was opened on [unsavedDraft] (Resume), so it starts with unsaved changes. */
     val studioResumed: Boolean = false,
     /** Unsaved Studio work kept from a session that didn't end normally (the app was closed or killed). */
-    val unsavedDraft: jr.brian.commandpannel.ui.theme.CustomLook? = null,
+    val unsavedDraft: CustomLook? = null,
     /** The gradient Gradient Studio is editing (#68, possibly not saved yet), or null when it isn't open. */
-    val gradientDraft: jr.brian.commandpannel.system.GradientSpec? = null,
+    val gradientDraft: GradientSpec? = null,
     /** Gradient Studio was opened on [unsavedGradientDraft] (Resume), so it starts with unsaved changes. */
     val gradientDraftResumed: Boolean = false,
     /** Unsaved Gradient Studio work kept from a session that didn't end normally. */
-    val unsavedGradientDraft: jr.brian.commandpannel.system.GradientSpec? = null,
+    val unsavedGradientDraft: GradientSpec? = null,
 )
 
 @HiltViewModel
@@ -256,7 +329,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Extras → ClusterTune → Per-app (#99). */
     val clusterTuneApps = ClusterTuneAppsModel(
-        app, viewModelScope, jr.brian.commandpannel.system.ClusterTuneRepository.get(app),
+        app, viewModelScope, ClusterTuneRepository.get(app),
     )
 
     /** Panel → Nav Bar → App dock (#104). */
@@ -273,7 +346,7 @@ class SettingsViewModel @Inject constructor(
     private fun load() = SettingsState(
         replaceStock = prefs.getBoolean("replace_stock_assistant", false),
         batteryEstimate = prefs.getBoolean("battery_estimate", false),
-        taskFps = prefs.getBoolean(jr.brian.commandpannel.system.TelemetryMonitor.PREF_TASK_FPS, jr.brian.commandpannel.system.TelemetryMonitor.TASK_FPS_DEFAULT),
+        taskFps = prefs.getBoolean(TelemetryMonitor.PREF_TASK_FPS, TelemetryMonitor.TASK_FPS_DEFAULT),
         hideNetSpeed = prefs.getBoolean("hide_net_speed", false),
         mediaControls = prefs.getBoolean("header_media_controls", false),
         hideTileLabels = prefs.getBoolean("qs_hide_labels", false),
@@ -281,53 +354,53 @@ class SettingsViewModel @Inject constructor(
         showNewDots = prefs.getBoolean(KEY_SHOW_NEW_DOTS, true),
         themeMode = settings.getInt(SystemSettings.Keys.THEME_MODE, 4),
         rgbAccentSync = prefs.getBoolean("rgb_accent_sync", false),
-        osMonetFromLed = jr.brian.commandpannel.system.MonetSeedSync.isEnabled(app),
+        osMonetFromLed = MonetSeedSync.isEnabled(app),
         backgroundImage = BackgroundImageSetting.read(prefs),
         animatedBackgrounds = BackgroundImageSetting.animationsOn(prefs),
-        gradients = jr.brian.commandpannel.system.GradientStore.all(prefs),
-        activeGradientId = jr.brian.commandpannel.system.BackgroundSetting.activeGradientId(prefs),
-        backgroundTileOn = prefs.getBoolean(jr.brian.commandpannel.system.BackgroundImageTile.PREF, true),
-        unsavedGradientDraft = jr.brian.commandpannel.system.GradientJson.decode(prefs.getString(KEY_GRADIENT_DRAFT, null)),
+        gradients = GradientStore.all(prefs),
+        activeGradientId = BackgroundSetting.activeGradientId(prefs),
+        backgroundTileOn = prefs.getBoolean(BackgroundImageTile.PREF, true),
+        unsavedGradientDraft = GradientJson.decode(prefs.getString(KEY_GRADIENT_DRAFT, null)),
         accentOverride = ThorRgbController.accentOverride(app, prefs.getBoolean("rgb_accent_sync", false)),
         companionFollowLook = prefs.getBoolean("companion_follow_look", false),
-        enabledTiles = jr.brian.commandpannel.system.QuickSettingTileId
+        enabledTiles = QuickSettingTileId
             .enabledKeys(prefs.getString("qs_enabled_tiles", null)).toSet(),
-        orderedEnabledTiles = jr.brian.commandpannel.system.QuickSettingTileId
+        orderedEnabledTiles = QuickSettingTileId
             .enabledKeys(prefs.getString("qs_enabled_tiles", null), prefs.getString("qs_tile_order", null)),
         quickLaunchLabel = QuickLaunch.savedLabel(getApplication()),
         quickLaunchDisplay = QuickLaunch.savedDisplay(getApplication()),
         quickLaunchAfter = QuickLaunch.savedAfter(getApplication()),
         quickLaunchShowApp = prefs.getBoolean("quick_launch_show_app", true),
         navHideLabels = prefs.getBoolean("nav_bar_hide_labels", false),
-        navSwapScreensButton = prefs.getBoolean(jr.brian.commandpannel.system.SwapScreensPrefs.NAV_BUTTON, false),
+        navSwapScreensButton = prefs.getBoolean(SwapScreensPrefs.NAV_BUTTON, false),
         quickLaunchComponent = QuickLaunch.savedComponent(getApplication()),
-        navOrder = jr.brian.commandpannel.system.NavBarButton.ordered(prefs.getString("nav_bar_order", null)).map { it.key },
-        overlayLayout = jr.brian.commandpannel.system.OverlayLayout.decode(prefs.getString("overlay_layout", null)),
+        navOrder = NavBarButton.ordered(prefs.getString("nav_bar_order", null)).map { it.key },
+        overlayLayout = OverlayLayout.decode(prefs.getString("overlay_layout", null)),
         overlayLook = CustomLookStore.resolve(prefs).first,
         overlayLookRef = CustomLookStore.selected(prefs),
         overlayCustomLook = CustomLookStore.resolve(prefs).second,
         customLooks = CustomLookStore.all(prefs),
         userFonts = UserFontStore.all(getApplication()),
         replayEnabled = prefs.getBoolean("replay_enabled", false),
-        replayWindowSeconds = jr.brian.commandpannel.privileged.ScreenRecorderEngine
+        replayWindowSeconds = ScreenRecorderEngine
             .normalizeReplayWindowSeconds(prefs.getInt("replay_window_seconds", 30)),
-        replayPreset = jr.brian.commandpannel.privileged.ReplayBitratePreset.fromKey(prefs.getString("replay_bitrate", null)),
-        replayTarget = jr.brian.commandpannel.privileged.ReplayTarget.fromKey(prefs.getString("replay_target", null)),
-        replayFps = jr.brian.commandpannel.privileged.ScreenRecorderEngine.normalizeReplayFps(
-            prefs.getInt(jr.brian.commandpannel.system.ReplayBufferController.PREF_FPS, jr.brian.commandpannel.privileged.ScreenRecorderEngine.DEFAULT_REPLAY_FPS),
+        replayPreset = ReplayBitratePreset.fromKey(prefs.getString("replay_bitrate", null)),
+        replayTarget = ReplayTarget.fromKey(prefs.getString("replay_target", null)),
+        replayFps = ScreenRecorderEngine.normalizeReplayFps(
+            prefs.getInt(ReplayBufferController.PREF_FPS, ScreenRecorderEngine.DEFAULT_REPLAY_FPS),
         ),
         replayDoublePress = prefs.getBoolean(AssistantService.PREF_DOUBLE_PRESS_REPLAY, false),
-        replayGameAudio = prefs.getBoolean(jr.brian.commandpannel.system.ReplayBufferController.PREF_GAME_AUDIO, true),
-        replayMic = prefs.getBoolean(jr.brian.commandpannel.system.ReplayBufferController.PREF_MIC, false),
+        replayGameAudio = prefs.getBoolean(ReplayBufferController.PREF_GAME_AUDIO, true),
+        replayMic = prefs.getBoolean(ReplayBufferController.PREF_MIC, false),
         replayClipsLocation = readReplayClipsLocation(),
         replayLocationLine = replayLocationLine(readReplayClipsLocation()),
         replayClipsCardMissing = replayCardMissing(readReplayClipsLocation()),
-        replayAutoDelete = jr.brian.commandpannel.replay.studio.AutoDeleteRules.read(prefs),
-        saveClip = jr.brian.commandpannel.system.update.SaveClipInstaller.status(getApplication()),
-        thorKbm = jr.brian.commandpannel.system.update.ThorKbmInstaller.status(getApplication()),
+        replayAutoDelete = AutoDeleteRules.read(prefs),
+        saveClip = SaveClipInstaller.status(getApplication()),
+        thorKbm = ThorKbmInstaller.status(getApplication()),
         thorKbmPluginKeys = thorKbmPluginKeys(),
-        navHiddenPlugins = jr.brian.commandpannel.plugin.PluginNavPrefs.parse(
-            prefs.getString(jr.brian.commandpannel.plugin.PluginNavPrefs.KEY, null),
+        navHiddenPlugins = PluginNavPrefs.parse(
+            prefs.getString(PluginNavPrefs.KEY, null),
         ),
         railLayout = RailLayout.read { prefs.getString(it, null) },
         railExpanded = RailLayout.read { prefs.getString(it, null) }.let { layout ->
@@ -337,7 +410,7 @@ class SettingsViewModel @Inject constructor(
     )
 
     /** Auto-delete rules are read on each save and when Replay Studio opens, so saving them is enough. */
-    fun setReplayAutoDelete(rules: jr.brian.commandpannel.replay.studio.AutoDeleteRules) {
+    fun setReplayAutoDelete(rules: AutoDeleteRules) {
         rules.save(prefs)
         _state.value = _state.value.copy(replayAutoDelete = rules)
     }
@@ -363,14 +436,14 @@ class SettingsViewModel @Inject constructor(
      */
     private fun replaySettingMessage(): String {
         if (!_state.value.replayEnabled) return app.getString(R.string.msg_replay_next_arm)
-        app.registerReceiver(object : android.content.BroadcastReceiver() {
-            override fun onReceive(c: android.content.Context, i: Intent) {
+        app.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
                 val armed = i.getBooleanExtra(AssistantService.EXTRA_REPLAY_ARMED, false)
                 val msg = app.getString(if (armed) R.string.msg_replay_rearmed else R.string.msg_replay_rearm_failed)
                 _state.value = _state.value.copy(replayMessage = msg)
                 runCatching { c.unregisterReceiver(this) }
             }
-        }, android.content.IntentFilter(AssistantService.ACTION_REPLAY_REARMED), android.content.Context.RECEIVER_NOT_EXPORTED)
+        }, IntentFilter(AssistantService.ACTION_REPLAY_REARMED), Context.RECEIVER_NOT_EXPORTED)
         AssistantService.control(app, AssistantService.ACTION_REPLAY_REARM)
         return app.getString(R.string.msg_replay_rearming)
     }
@@ -380,50 +453,50 @@ class SettingsViewModel @Inject constructor(
         _state.value = _state.value.copy(replayWindowSeconds = seconds, replayMessage = replaySettingMessage())
     }
 
-    fun setReplayPreset(preset: jr.brian.commandpannel.privileged.ReplayBitratePreset) {
+    fun setReplayPreset(preset: ReplayBitratePreset) {
         prefs.edit().putString("replay_bitrate", preset.key).apply()
         _state.value = _state.value.copy(replayPreset = preset, replayMessage = replaySettingMessage())
     }
 
     fun setReplayFps(fps: Int) {
-        val value = jr.brian.commandpannel.privileged.ScreenRecorderEngine.normalizeReplayFps(fps)
-        prefs.edit().putInt(jr.brian.commandpannel.system.ReplayBufferController.PREF_FPS, value).apply()
+        val value = ScreenRecorderEngine.normalizeReplayFps(fps)
+        prefs.edit().putInt(ReplayBufferController.PREF_FPS, value).apply()
         _state.value = _state.value.copy(replayFps = value, replayMessage = replaySettingMessage())
     }
 
     fun setReplayGameAudio(enable: Boolean) {
-        prefs.edit().putBoolean(jr.brian.commandpannel.system.ReplayBufferController.PREF_GAME_AUDIO, enable).apply()
+        prefs.edit().putBoolean(ReplayBufferController.PREF_GAME_AUDIO, enable).apply()
         _state.value = _state.value.copy(replayGameAudio = enable, replayMessage = replaySettingMessage())
     }
 
     fun setReplayMic(enable: Boolean) {
-        prefs.edit().putBoolean(jr.brian.commandpannel.system.ReplayBufferController.PREF_MIC, enable).apply()
+        prefs.edit().putBoolean(ReplayBufferController.PREF_MIC, enable).apply()
         _state.value = _state.value.copy(replayMic = enable, replayMessage = replaySettingMessage())
     }
 
-    fun setReplayTarget(target: jr.brian.commandpannel.privileged.ReplayTarget) {
+    fun setReplayTarget(target: ReplayTarget) {
         prefs.edit().putString("replay_target", target.key).apply()
         _state.value = _state.value.copy(replayTarget = target, replayMessage = replaySettingMessage())
     }
 
-    private fun readReplayClipsLocation(): jr.brian.commandpannel.privileged.ReplayClipsLocation? =
-        jr.brian.commandpannel.privileged.ReplayClipsLocation.parse(prefs.getString(jr.brian.commandpannel.replay.studio.ClipRepository.PREF_CLIPS_DIR, null))
+    private fun readReplayClipsLocation(): ReplayClipsLocation? =
+        ReplayClipsLocation.parse(prefs.getString(ClipRepository.PREF_CLIPS_DIR, null))
 
     /** Whether [location] is on a removable volume that isn't mounted and writable now. */
-    private fun replayCardMissing(location: jr.brian.commandpannel.privileged.ReplayClipsLocation?): Boolean =
-        location?.volume?.let { jr.brian.commandpannel.system.ReplayStorage.state(app, it) != jr.brian.commandpannel.privileged.ReplayVolumes.State.MOUNTED } == true
+    private fun replayCardMissing(location: ReplayClipsLocation?): Boolean =
+        location?.volume?.let { ReplayStorage.state(app, it) != ReplayVolumes.State.MOUNTED } == true
 
     /** "Saving to ..." for [location]: the full path on internal storage, the folder and the card's name on a card. */
-    private fun replayLocationLine(location: jr.brian.commandpannel.privileged.ReplayClipsLocation?): String {
-        val loc = location ?: jr.brian.commandpannel.privileged.ReplayClipsLocation.DEFAULT
+    private fun replayLocationLine(location: ReplayClipsLocation?): String {
+        val loc = location ?: ReplayClipsLocation.DEFAULT
         val volume = loc.volume ?: return app.getString(R.string.settings_replay_location_current, loc.path)
-        val card = jr.brian.commandpannel.system.ReplayStorage.description(app, volume)
+        val card = ReplayStorage.description(app, volume)
             ?: app.getString(R.string.settings_replay_location_card_fallback, volume)
         return app.getString(R.string.settings_replay_location_current_card, loc.relativeDir, card)
     }
 
     /** The Save location state for [location] (the folder, its "Saving to" line, whether its card is missing). */
-    private fun withReplayLocation(state: SettingsState, location: jr.brian.commandpannel.privileged.ReplayClipsLocation?) =
+    private fun withReplayLocation(state: SettingsState, location: ReplayClipsLocation?) =
         state.copy(
             replayClipsLocation = location,
             replayLocationLine = replayLocationLine(location),
@@ -431,9 +504,9 @@ class SettingsViewModel @Inject constructor(
         )
 
     /** Saves clips to [location], or back to the default folder (TCP Clips) when it's `null`. */
-    fun setReplayClipsLocation(location: jr.brian.commandpannel.privileged.ReplayClipsLocation?) {
+    fun setReplayClipsLocation(location: ReplayClipsLocation?) {
         prefs.edit().apply {
-            if (location == null) remove(jr.brian.commandpannel.replay.studio.ClipRepository.PREF_CLIPS_DIR) else putString(jr.brian.commandpannel.replay.studio.ClipRepository.PREF_CLIPS_DIR, location.encode())
+            if (location == null) remove(ClipRepository.PREF_CLIPS_DIR) else putString(ClipRepository.PREF_CLIPS_DIR, location.encode())
         }.apply()
         val next = withReplayLocation(_state.value, location)
         _state.value = next.copy(replayFolderMessage = null, replayMessage = next.replayLocationLine)
@@ -445,23 +518,23 @@ class SettingsViewModel @Inject constructor(
      * opens TCP Clips, where clips go meanwhile, and stays chosen.
      */
     fun openReplayClipsFolder() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val volumes = jr.brian.commandpannel.privileged.ReplayVolumes
+        viewModelScope.launch(Dispatchers.IO) {
+            val volumes = ReplayVolumes
             val custom = _state.value.replayClipsLocation
-            val resolved = jr.brian.commandpannel.system.ReplayStorage.resolve(app, custom)
+            val resolved = ReplayStorage.resolve(app, custom)
             if (custom != null && !resolved.fellBack &&
                 privileged.shell("[ -d ${jr.brian.commandpannel.privileged.RootShell.q(custom.path)} ] && echo yes || echo no")?.trim() == "no"
             ) {
-                prefs.edit().remove(jr.brian.commandpannel.replay.studio.ClipRepository.PREF_CLIPS_DIR).apply()
+                prefs.edit().remove(ClipRepository.PREF_CLIPS_DIR).apply()
                 _state.value = withReplayLocation(_state.value, null)
             }
             val loc = if (resolved.fellBack) resolved.location
-                else _state.value.replayClipsLocation ?: jr.brian.commandpannel.privileged.ReplayClipsLocation.DEFAULT
+                else _state.value.replayClipsLocation ?: ReplayClipsLocation.DEFAULT
             privileged.shell(volumes.mkdirsCommand(loc.root, loc.path))
             val docVolume = loc.volume ?: volumes.PRIMARY
-            val uri = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "$docVolume:${loc.relativeDir}")
+            val uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "$docVolume:${loc.relativeDir}")
             val intent = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, android.provider.DocumentsContract.Document.MIME_TYPE_DIR)
+                .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
                 // No URI grant flag: the app holds no permission on this document, so asking to pass one on throws.
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             // Prefer the system Files app: other file managers (Super File) can't read a storage document link and
@@ -471,7 +544,7 @@ class SettingsViewModel @Inject constructor(
             }
             if (files != null) intent.setPackage(files)
             runCatching { app.startActivity(intent) }.onFailure {
-                android.util.Log.w("SettingsViewModel", "couldn't open the clips folder", it)
+                Log.w("SettingsViewModel", "couldn't open the clips folder", it)
                 _state.value = _state.value.copy(replayMessage = app.getString(R.string.msg_replay_folder_open_failed))
             }
         }
@@ -481,20 +554,20 @@ class SettingsViewModel @Inject constructor(
      * A folder picked in the system folder picker. Internal storage and (#75) a mounted, writable SD card or USB drive
      * are accepted; anything else is refused with a message shown under Save location (#74).
      */
-    fun onReplayFolderPicked(uri: android.net.Uri) {
-        val volumes = jr.brian.commandpannel.privileged.ReplayVolumes
-        val docId = runCatching { android.provider.DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
+    fun onReplayFolderPicked(uri: Uri) {
+        val volumes = ReplayVolumes
+        val docId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
         // Only the system's storage provider names real volumes (Downloads, Drive and others use their own ids).
         val storage = uri.authority == "com.android.externalstorage.documents"
-        val pick = if (docId != null && storage) volumes.fromTreeDocId(docId) else jr.brian.commandpannel.privileged.ReplayVolumes.Pick.Invalid
-        val location = (pick as? jr.brian.commandpannel.privileged.ReplayVolumes.Pick.Ok)?.location
+        val pick = if (docId != null && storage) volumes.fromTreeDocId(docId) else ReplayVolumes.Pick.Invalid
+        val location = (pick as? ReplayVolumes.Pick.Ok)?.location
         val why = when {
             location == null -> R.string.msg_replay_folder_invalid
             location.volume == null -> null
-            else -> when (jr.brian.commandpannel.system.ReplayStorage.state(app, location.volume)) {
-                jr.brian.commandpannel.privileged.ReplayVolumes.State.MOUNTED -> null
-                jr.brian.commandpannel.privileged.ReplayVolumes.State.READ_ONLY -> R.string.msg_replay_folder_card_read_only
-                jr.brian.commandpannel.privileged.ReplayVolumes.State.MISSING -> R.string.msg_replay_folder_card_missing
+            else -> when (ReplayStorage.state(app, location.volume)) {
+                ReplayVolumes.State.MOUNTED -> null
+                ReplayVolumes.State.READ_ONLY -> R.string.msg_replay_folder_card_read_only
+                ReplayVolumes.State.MISSING -> R.string.msg_replay_folder_card_missing
             }
         }
         if (location == null || why != null) {
@@ -508,13 +581,13 @@ class SettingsViewModel @Inject constructor(
         AssistantService.control(app, AssistantService.ACTION_REPLAY_SAVE)
         _state.value = _state.value.copy(replayMessage = app.getString(R.string.msg_replay_saving))
         // Surface the result the service broadcasts back.
-        val filter = android.content.IntentFilter(AssistantService.ACTION_REPLAY_SAVED)
-        app.registerReceiver(object : android.content.BroadcastReceiver() {
-            override fun onReceive(c: android.content.Context, i: Intent) {
+        val filter = IntentFilter(AssistantService.ACTION_REPLAY_SAVED)
+        app.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
                 val result = i.getStringExtra(AssistantService.EXTRA_REPLAY_RESULT).orEmpty()
                 val fullIn = i.getIntExtra(AssistantService.EXTRA_REPLAY_FULL_IN_SECONDS, 0)
                 val msg = when {
-                    result.startsWith("error:") -> jr.brian.commandpannel.system.ReplayBufferController
+                    result.startsWith("error:") -> ReplayBufferController
                         .saveFailedMessage(app, result.removePrefix("error:"))
                     // Saved before the buffer was full (#153): say how long it is and when clips are full length.
                     fullIn > 0 -> app.resources.getQuantityString(
@@ -528,25 +601,25 @@ class SettingsViewModel @Inject constructor(
                 _state.value = withReplayLocation(_state.value, readReplayClipsLocation()).copy(replayMessage = msg)
                 runCatching { c.unregisterReceiver(this) }
             }
-        }, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+        }, filter, Context.RECEIVER_NOT_EXPORTED)
     }
 
-    fun setLook(look: jr.brian.commandpannel.ui.theme.TccUiLook) = selectLook(LookRef.BuiltIn(look))
+    fun setLook(look: TccUiLook) = selectLook(LookRef.BuiltIn(look))
 
     /** Hands Theme Studio the look to edit; a new one (Mix, Customize, Start from) isn't saved until the user saves. */
-    fun openStudio(look: jr.brian.commandpannel.ui.theme.CustomLook) {
+    fun openStudio(look: CustomLook) {
         _state.value = _state.value.copy(studioDraft = look, studioResumed = look == _state.value.unsavedDraft)
     }
 
     /** Keeps Studio's unsaved [look] (or forgets it, for null) in case the app closes before it's saved. */
-    fun persistStudioDraft(look: jr.brian.commandpannel.ui.theme.CustomLook?) {
+    fun persistStudioDraft(look: CustomLook?) {
         if (look == null) prefs.edit().remove(KEY_STUDIO_DRAFT).apply()
-        else prefs.edit().putString(KEY_STUDIO_DRAFT, jr.brian.commandpannel.ui.theme.CustomLookJson.encode(look).toString()).apply()
+        else prefs.edit().putString(KEY_STUDIO_DRAFT, CustomLookJson.encode(look).toString()).apply()
         _state.value = _state.value.copy(unsavedDraft = look)
     }
 
-    private fun readStudioDraft(): jr.brian.commandpannel.ui.theme.CustomLook? = prefs.getString(KEY_STUDIO_DRAFT, null)?.let {
-        runCatching { jr.brian.commandpannel.ui.theme.CustomLookJson.decode(org.json.JSONObject(it)) }.getOrNull()
+    private fun readStudioDraft(): CustomLook? = prefs.getString(KEY_STUDIO_DRAFT, null)?.let {
+        runCatching { CustomLookJson.decode(JSONObject(it)) }.getOrNull()
     }
 
     fun closeStudio() {
@@ -575,7 +648,7 @@ class SettingsViewModel @Inject constructor(
      * Sets the panel's background image (Appearance, #61) from one picked with the system file picker, for every look.
      * The previous file is deleted. The outcome shows as [SettingsState.backgroundMessage].
      */
-    fun importBackgroundImage(uri: android.net.Uri) {
+    fun importBackgroundImage(uri: Uri) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { BackgroundImageStore.import(app, uri, _state.value.animatedBackgrounds) }
             result.onSuccess { image ->
@@ -585,7 +658,7 @@ class SettingsViewModel @Inject constructor(
             _state.value = _state.value.copy(
                 backgroundImage = BackgroundImageSetting.read(prefs),
                 // Picking an image makes it the active source, so a gradient stops showing.
-                activeGradientId = jr.brian.commandpannel.system.BackgroundSetting.activeGradientId(prefs),
+                activeGradientId = BackgroundSetting.activeGradientId(prefs),
                 backgroundMessage = result.fold(
                     { app.getString(R.string.settings_background_image_set) },
                     { e -> app.getString((e as? BackgroundImportException)?.messageRes ?: R.string.msg_background_invalid) },
@@ -603,10 +676,10 @@ class SettingsViewModel @Inject constructor(
     /** Re-reads the saved gradients and the active source (opening the library, or back in the companion). */
     fun refreshGradients() {
         _state.value = _state.value.copy(
-            gradients = jr.brian.commandpannel.system.GradientStore.all(prefs),
-            activeGradientId = jr.brian.commandpannel.system.BackgroundSetting.activeGradientId(prefs),
+            gradients = GradientStore.all(prefs),
+            activeGradientId = BackgroundSetting.activeGradientId(prefs),
             backgroundImage = BackgroundImageSetting.read(prefs),
-            backgroundTileOn = prefs.getBoolean(jr.brian.commandpannel.system.BackgroundImageTile.PREF, true),
+            backgroundTileOn = prefs.getBoolean(BackgroundImageTile.PREF, true),
         )
     }
 
@@ -615,13 +688,13 @@ class SettingsViewModel @Inject constructor(
      * background that's set shows again.
      */
     fun turnOnBackgroundTile() {
-        prefs.edit().putBoolean(jr.brian.commandpannel.system.BackgroundImageTile.PREF, true).apply()
+        prefs.edit().putBoolean(BackgroundImageTile.PREF, true).apply()
         val msg = app.getString(R.string.msg_background_tile_on)
         _state.value = _state.value.copy(backgroundTileOn = true, gradientMessage = msg, backgroundMessage = msg)
     }
 
     /** Hands Gradient Studio (#68) the gradient to edit; a new one isn't saved until the user saves. */
-    fun openGradientStudio(spec: jr.brian.commandpannel.system.GradientSpec) {
+    fun openGradientStudio(spec: GradientSpec) {
         _state.value = _state.value.copy(gradientDraft = spec, gradientDraftResumed = spec == _state.value.unsavedGradientDraft)
     }
 
@@ -630,9 +703,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Keeps Gradient Studio's unsaved [spec] (or forgets it, for null) in case the app closes before it's saved. */
-    fun persistGradientDraft(spec: jr.brian.commandpannel.system.GradientSpec?) {
+    fun persistGradientDraft(spec: GradientSpec?) {
         if (spec == null) prefs.edit().remove(KEY_GRADIENT_DRAFT).apply()
-        else prefs.edit().putString(KEY_GRADIENT_DRAFT, jr.brian.commandpannel.system.GradientJson.encode(spec).toString()).apply()
+        else prefs.edit().putString(KEY_GRADIENT_DRAFT, GradientJson.encode(spec).toString()).apply()
         _state.value = _state.value.copy(unsavedGradientDraft = spec)
     }
 
@@ -640,9 +713,9 @@ class SettingsViewModel @Inject constructor(
      * Saves (inserts or replaces) a gradient from Gradient Studio, and with [apply] also shows it behind the panel.
      * Returns what was saved (normalized), or null when it isn't a valid gradient.
      */
-    fun saveGradient(spec: jr.brian.commandpannel.system.GradientSpec, apply: Boolean = false): jr.brian.commandpannel.system.GradientSpec? {
-        val saved = jr.brian.commandpannel.system.GradientStore.save(prefs, spec) ?: return null
-        if (apply) jr.brian.commandpannel.system.BackgroundSetting.selectGradient(prefs, saved.id)
+    fun saveGradient(spec: GradientSpec, apply: Boolean = false): GradientSpec? {
+        val saved = GradientStore.save(prefs, spec) ?: return null
+        if (apply) BackgroundSetting.selectGradient(prefs, saved.id)
         refreshGradients()
         _state.value = _state.value.copy(
             gradientMessage = if (apply) app.getString(R.string.msg_gradient_applied) else app.getString(R.string.msg_gradient_saved, saved.name),
@@ -657,8 +730,8 @@ class SettingsViewModel @Inject constructor(
 
     /** Shows saved gradient [id] behind the panel on every look (#67). The stored image is kept to switch back to. */
     fun applyGradient(id: String) {
-        if (jr.brian.commandpannel.system.GradientStore.find(prefs, id) == null) return refreshGradients()
-        jr.brian.commandpannel.system.BackgroundSetting.selectGradient(prefs, id)
+        if (GradientStore.find(prefs, id) == null) return refreshGradients()
+        BackgroundSetting.selectGradient(prefs, id)
         refreshGradients()
         _state.value = _state.value.copy(gradientMessage = app.getString(R.string.msg_gradient_applied))
     }
@@ -666,7 +739,7 @@ class SettingsViewModel @Inject constructor(
     /** Goes back from a gradient to the stored background image ("Use my image instead", #67). */
     fun useBackgroundImage() {
         if (BackgroundImageSetting.read(prefs) == null) return refreshGradients()
-        jr.brian.commandpannel.system.BackgroundSetting.selectImage(prefs)
+        BackgroundSetting.selectImage(prefs)
         refreshGradients()
         val msg = app.getString(R.string.settings_background_image_set)
         _state.value = _state.value.copy(gradientMessage = msg, backgroundMessage = msg)
@@ -674,15 +747,15 @@ class SettingsViewModel @Inject constructor(
 
     /** Saves a copy of gradient [id] ("<name> copy") at the end of the library; returns the copy's id, or null. */
     fun duplicateGradient(id: String): String? {
-        val all = jr.brian.commandpannel.system.GradientStore.all(prefs)
+        val all = GradientStore.all(prefs)
         val spec = all.firstOrNull { it.id == id } ?: return null.also { refreshGradients() }
         val copy = GradientLibrary.duplicate(
-            spec, all, java.util.UUID.randomUUID().toString(),
+            spec, all, UUID.randomUUID().toString(),
             fallbackName = app.getString(R.string.gradient_unnamed),
             copy = { app.getString(R.string.theme_copy_name, it) },
             copyN = { n, i -> app.getString(R.string.theme_copy_name_n, n, i) },
         )
-        val saved = jr.brian.commandpannel.system.GradientStore.save(prefs, copy)
+        val saved = GradientStore.save(prefs, copy)
         refreshGradients()
         _state.value = _state.value.copy(
             gradientMessage = saved?.let { app.getString(R.string.msg_gradient_duplicated, it.name) },
@@ -694,9 +767,9 @@ class SettingsViewModel @Inject constructor(
      * "Use" on a built-in preset (#69): saves an editable copy of [preset] (already named and, for "Match my look",
      * already in the look's colors) into the user's gradients and shows it. Returns the copy's id, or null.
      */
-    fun usePreset(preset: jr.brian.commandpannel.system.GradientSpec): String? {
+    fun usePreset(preset: GradientSpec): String? {
         val saved = GradientLibrary.usePreset(
-            prefs, preset, java.util.UUID.randomUUID().toString(),
+            prefs, preset, UUID.randomUUID().toString(),
             copy = { app.getString(R.string.theme_copy_name, it) },
             copyN = { n, i -> app.getString(R.string.theme_copy_name_n, n, i) },
         )
@@ -709,7 +782,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Deletes gradient [id]; if it was showing, the panel goes back to the stored image (or the backdrop). */
     fun deleteGradient(id: String) {
-        jr.brian.commandpannel.system.GradientStore.delete(prefs, id)
+        GradientStore.delete(prefs, id)
         refreshGradients()
         _state.value = _state.value.copy(gradientMessage = app.getString(R.string.msg_gradient_deleted))
     }
@@ -722,7 +795,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Imports a TTF/OTF picked with the system file picker; reports the outcome through [onResult]. */
-    fun importFont(uri: android.net.Uri, onResult: (Result<UserFont>) -> Unit = {}) {
+    fun importFont(uri: Uri, onResult: (Result<UserFont>) -> Unit = {}) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { UserFontStore.import(app, uri) }
             _state.value = _state.value.copy(userFonts = UserFontStore.all(app))
@@ -770,7 +843,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val needs = withContext(Dispatchers.IO) { PackInstaller.prepareFonts(app, privileged, pack, listOf(look)) }
             reportFonts(null, needs)
-            onReady(PackInstaller.relinked(app, look).copy(id = java.util.UUID.randomUUID().toString(), source = null))
+            onReady(PackInstaller.relinked(app, look).copy(id = UUID.randomUUID().toString(), source = null))
         }
     }
 
@@ -822,7 +895,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Imports a pack or single look picked with the system file picker (files outside the TCP Themes folder). */
-    fun importLook(uri: android.net.Uri) {
+    fun importLook(uri: Uri) {
         viewModelScope.launch {
             val pack = withContext(Dispatchers.IO) {
                 runCatching {
@@ -888,7 +961,7 @@ class SettingsViewModel @Inject constructor(
                     reportFonts(null, r.fontNeeds)
                     limitedUntil = r.limitedUntilMs
                 }.onFailure { e ->
-                    if (e is jr.brian.commandpannel.system.GitHubRateLimitedException) limitedUntil = e.retryAtMs
+                    if (e is GitHubRateLimitedException) limitedUntil = e.retryAtMs
                     else if (failure == null) failure = syncFailedMessage(source, e)
                 }
                 if (limitedUntil != null) break
@@ -906,7 +979,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Runs one repo's sync off the main thread, or returns null when that repo is already syncing. */
-    private suspend fun runSync(source: jr.brian.commandpannel.system.ThemeSource): Result<jr.brian.commandpannel.system.SyncResult>? {
+    private suspend fun runSync(source: ThemeSource): Result<SyncResult>? {
         if (!syncing.add(source.id)) return null
         _state.value = _state.value.copy(themeBusy = true)
         val result = withContext(Dispatchers.IO) { ThemeSources.sync(app, privileged, prefs, source) }
@@ -916,8 +989,8 @@ class SettingsViewModel @Inject constructor(
         return result
     }
 
-    private fun syncFailedMessage(source: jr.brian.commandpannel.system.ThemeSource, e: Throwable): String =
-        if (e is jr.brian.commandpannel.system.GitHubRateLimitedException) rateLimitMessage(e.retryAtMs)
+    private fun syncFailedMessage(source: ThemeSource, e: Throwable): String =
+        if (e is GitHubRateLimitedException) rateLimitMessage(e.retryAtMs)
         else app.getString(R.string.msg_source_failed, source.name, e.message ?: "")
 
     /** "GitHub's hourly limit…, try again in N minutes" for a sync the rate guard held back. */
@@ -943,7 +1016,7 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    private fun updateLayout(transform: (jr.brian.commandpannel.system.OverlayLayout) -> jr.brian.commandpannel.system.OverlayLayout) {
+    private fun updateLayout(transform: (OverlayLayout) -> OverlayLayout) {
         val next = transform(_state.value.overlayLayout)
         prefs.edit().putString("overlay_layout", next.encode()).apply()
         _state.value = _state.value.copy(overlayLayout = next)
@@ -951,11 +1024,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setNavBarTop(top: Boolean) = updateLayout {
         it.withNavBarPosition(
-            if (top) jr.brian.commandpannel.system.NavBarPosition.TOP
-            else jr.brian.commandpannel.system.NavBarPosition.BOTTOM
+            if (top) NavBarPosition.TOP
+            else NavBarPosition.BOTTOM
         )
     }
-    fun resetLayout() = updateLayout { jr.brian.commandpannel.system.OverlayLayout.DEFAULT }
+    fun resetLayout() = updateLayout { OverlayLayout.DEFAULT }
 
     /** Toggles the inverted sync: when on, the Thor ambient-LED color becomes the overlay accent. */
     fun setRgbAccentSync(enable: Boolean) {
@@ -967,7 +1040,7 @@ class SettingsViewModel @Inject constructor(
     /** Seeds Android's Material You colors from the ambient LED color; off puts the user's own colors back (#101). */
     fun setOsMonetFromLed(enable: Boolean) {
         _state.value = _state.value.copy(osMonetFromLed = enable)
-        viewModelScope.launch(Dispatchers.IO) { jr.brian.commandpannel.system.MonetSeedSync.setEnabled(app, enable) }
+        viewModelScope.launch(Dispatchers.IO) { MonetSeedSync.setEnabled(app, enable) }
     }
 
     /** Toggles whether the companion screen follows the overlay look (off keeps the default companion style). */
@@ -1021,7 +1094,7 @@ class SettingsViewModel @Inject constructor(
 
     /** The overlay's telemetry reads this pref every sample, so saving it is enough. */
     fun setTaskFps(enable: Boolean) {
-        prefs.edit().putBoolean(jr.brian.commandpannel.system.TelemetryMonitor.PREF_TASK_FPS, enable).apply()
+        prefs.edit().putBoolean(TelemetryMonitor.PREF_TASK_FPS, enable).apply()
         _state.value = _state.value.copy(taskFps = enable)
     }
 
@@ -1043,7 +1116,7 @@ class SettingsViewModel @Inject constructor(
     fun exportBackup() {
         viewModelScope.launch {
             val path = withContext(Dispatchers.IO) {
-                jr.brian.commandpannel.system.SettingsBackup.export(app, privileged)
+                SettingsBackup.export(app, privileged)
             }
             _state.value = _state.value.copy(backupMessage = if (path != null) app.getString(R.string.msg_saved_to, path) else app.getString(R.string.msg_export_failed))
         }
@@ -1052,9 +1125,9 @@ class SettingsViewModel @Inject constructor(
     fun restoreLatestBackup() {
         viewModelScope.launch {
             val n = withContext(Dispatchers.IO) {
-                val latest = jr.brian.commandpannel.system.SettingsBackup.list(privileged).firstOrNull()
+                val latest = SettingsBackup.list(privileged).firstOrNull()
                     ?: return@withContext -1
-                jr.brian.commandpannel.system.SettingsBackup.import(app, privileged, latest)
+                SettingsBackup.import(app, privileged, latest)
             }
             val msg = when {
                 n < 0 -> app.getString(R.string.msg_no_backup)
@@ -1076,7 +1149,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setTileEnabled(key: String, enable: Boolean) {
-        val csv = jr.brian.commandpannel.system.QuickSettingTileId
+        val csv = QuickSettingTileId
             .toggle(prefs.getString("qs_enabled_tiles", null), key, enable)
         prefs.edit().putString("qs_enabled_tiles", csv).apply()
         _state.value = load()
@@ -1084,7 +1157,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Saves a drag-and-drop order of the overlay nav bar buttons. */
     fun reorderNavBar(keys: List<String>) {
-        val order = jr.brian.commandpannel.system.NavBarButton.run {
+        val order = NavBarButton.run {
             encode(keys.mapNotNull { fromKey(it) })
         }
         prefs.edit().putString("nav_bar_order", order).apply()
@@ -1114,7 +1187,7 @@ class SettingsViewModel @Inject constructor(
             val info = runCatching { getApplication<Application>().run { packageManager.getPackageInfo(packageName, 0) } }.getOrNull()
             // Updated in place since it was installed, or used the companion before (its tour was seen).
             val upgraded = (info != null && info.lastUpdateTime > info.firstInstallTime) || prefs.contains(KEY_TOUR_SEEN)
-            val code = info?.longVersionCode?.toInt() ?: jr.brian.commandpannel.BuildConfig.VERSION_CODE
+            val code = info?.longVersionCode?.toInt() ?: BuildConfig.VERSION_CODE
             prefs.edit().putInt(NewBadgeState.KEY_BASELINE, NewBadgeState.firstBaseline(code, upgraded)).apply()
         }
         return NewBadgeState(
@@ -1156,7 +1229,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setNavSwapScreensButton(enable: Boolean) {
-        prefs.edit().putBoolean(jr.brian.commandpannel.system.SwapScreensPrefs.NAV_BUTTON, enable).apply()
+        prefs.edit().putBoolean(SwapScreensPrefs.NAV_BUTTON, enable).apply()
         _state.value = _state.value.copy(navSwapScreensButton = enable)
     }
 
@@ -1168,35 +1241,35 @@ class SettingsViewModel @Inject constructor(
     /** Saves a drag-and-drop order of the enabled quick tiles. */
     fun reorderTiles(enabledOrder: List<String>) {
         val enabledCsv = prefs.getString("qs_enabled_tiles", null)
-        val order = jr.brian.commandpannel.system.QuickSettingTileId.reorderEnabled(
+        val order = QuickSettingTileId.reorderEnabled(
             prefs.getString("qs_tile_order", null), enabledCsv, enabledOrder
         )
         prefs.edit().putString("qs_tile_order", order).apply()
         _state.value = _state.value.copy(
-            orderedEnabledTiles = jr.brian.commandpannel.system.QuickSettingTileId.enabledKeys(enabledCsv, order),
+            orderedEnabledTiles = QuickSettingTileId.enabledKeys(enabledCsv, order),
         )
     }
 
     // ---- Better Dual Screen Assistant coexistence ----
 
     private val bdsa = BdsaDetector(app, privileged)
-    private val sibling = jr.brian.commandpannel.system.SiblingBuild(app, privileged)
+    private val sibling = SiblingBuild(app, privileged)
 
     // BDSA installed / removed / enabled / disabled while the companion is open (also by Command Panel's own buttons).
-    private val bdsaPackageReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(c: android.content.Context, i: Intent) {
+    private val bdsaPackageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
             val pkg = i.data?.schemeSpecificPart
             if (pkg in BdsaDetector.PACKAGES || pkg == sibling.siblingPackage) refreshBdsa(keepMessage = true)
-            if (pkg == jr.brian.commandpannel.system.update.SaveClipInstaller.PACKAGE) refreshSaveClip()
-            if (pkg == jr.brian.commandpannel.system.update.ThorKbmInstaller.PACKAGE ||
-                pkg == jr.brian.commandpannel.system.update.ThorKbmInstaller.DEBUG_PACKAGE
+            if (pkg == SaveClipInstaller.PACKAGE) refreshSaveClip()
+            if (pkg == ThorKbmInstaller.PACKAGE ||
+                pkg == ThorKbmInstaller.DEBUG_PACKAGE
             ) refreshThorKbm()
         }
     }
 
     // The overlay re-themes when the ambient-LED color changes (its settings observer); this keeps the companion in step
     // when the color is changed elsewhere, e.g. from the overlay's Ambient LED toggle.
-    private val ledColorObserver = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+    private val ledColorObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
             val sync = _state.value.rgbAccentSync
             _state.value = _state.value.copy(accentOverride = ThorRgbController.accentOverride(app, sync))
@@ -1205,9 +1278,9 @@ class SettingsViewModel @Inject constructor(
 
     init {
         app.contentResolver.registerContentObserver(
-            android.provider.Settings.System.getUriFor(ThorRgbController.PICKER_COLOR_KEY), false, ledColorObserver,
+            Settings.System.getUriFor(ThorRgbController.PICKER_COLOR_KEY), false, ledColorObserver,
         )
-        app.registerReceiver(bdsaPackageReceiver, android.content.IntentFilter().apply {
+        app.registerReceiver(bdsaPackageReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)
@@ -1217,28 +1290,28 @@ class SettingsViewModel @Inject constructor(
         sibling.observe { refreshSibling() }
         // The service shares this process, so the helper's state and the armed capture's sound status are live here.
         viewModelScope.launch {
-            jr.brian.commandpannel.privileged.RootHelper.state.collect { s ->
-                val down = s == jr.brian.commandpannel.privileged.RootHelper.State.DISCONNECTED ||
-                    s == jr.brian.commandpannel.privileged.RootHelper.State.UNAVAILABLE
+            RootHelper.state.collect { s ->
+                val down = s == RootHelper.State.DISCONNECTED ||
+                    s == RootHelper.State.UNAVAILABLE
                 _state.value = _state.value.copy(replayHelperDown = down)
             }
         }
         viewModelScope.launch {
-            jr.brian.commandpannel.privileged.ReplaySoundStatus.videoOnly.collect { videoOnly ->
+            ReplaySoundStatus.videoOnly.collect { videoOnly ->
                 _state.value = _state.value.copy(replaySoundVideoOnly = videoOnly)
             }
         }
         // Stored stats show before the service builds its controller; init is a no-op once either side ran it.
-        jr.brian.commandpannel.privileged.ReplayStatsStore.init(prefs)
+        ReplayStatsStore.init(prefs)
         viewModelScope.launch {
-            jr.brian.commandpannel.privileged.ReplayStatsStore.stats.collect { stats ->
+            ReplayStatsStore.stats.collect { stats ->
                 _state.value = _state.value.copy(replayStats = stats)
             }
         }
     }
 
     /** Replay Buffer Performance's Reset stats (#132), after the user confirms. */
-    fun resetReplayStats() = jr.brian.commandpannel.privileged.ReplayStatsStore.reset()
+    fun resetReplayStats() = ReplayStatsStore.reset()
 
     override fun onCleared() {
         sibling.stop()
@@ -1384,24 +1457,24 @@ class SettingsViewModel @Inject constructor(
             val report = diagnosticsReport() ?: return@launch
             copyReport(report)
             val url = DiagnosticsReport.issueUrl(DiagnosticsReport.title(_state.value.diagnostics), report)
-            android.util.Log.i("Diagnostics", "issue link: ${url.length} chars, whole report ${if (url.contains("%23%23%23%20Log")) "with" else "without"} log")
-            runCatching { app.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            Log.i("Diagnostics", "issue link: ${url.length} chars, whole report ${if (url.contains("%23%23%23%20Log")) "with" else "without"} log")
+            runCatching { app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
     }
 
     private suspend fun diagnosticsReport(): String? {
         val rows = _state.value.diagnostics.takeIf { it.isNotEmpty() } ?: return null
         val info = DiagnosticsReport.Info(
-            appVersion = jr.brian.commandpannel.BuildConfig.VERSION_NAME,
-            versionCode = jr.brian.commandpannel.BuildConfig.VERSION_CODE,
-            buildType = jr.brian.commandpannel.BuildConfig.BUILD_TYPE,
+            appVersion = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            buildType = BuildConfig.BUILD_TYPE,
             device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
-            android = android.os.Build.VERSION.RELEASE,
-            sdk = android.os.Build.VERSION.SDK_INT,
-            buildId = android.os.Build.DISPLAY,
-            takenAt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date()),
+            android = Build.VERSION.RELEASE,
+            sdk = Build.VERSION.SDK_INT,
+            buildId = Build.DISPLAY,
+            takenAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date()),
         )
-        val log = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readOwnLog() }
+        val log = withContext(Dispatchers.IO) { readOwnLog() }
         return DiagnosticsReport.build(info, rows, DiagnosticsReport.pickLogLines(log))
     }
 
@@ -1413,22 +1486,22 @@ class SettingsViewModel @Inject constructor(
     }.getOrDefault(emptyList())
 
     private fun copyReport(report: String) {
-        val clipboard = app.getSystemService(android.content.ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(app.getString(R.string.diag_report_clip_label), report))
-        android.util.Log.i("Diagnostics", "report copied: ${report.length} chars, ${report.lines().count { it.startsWith("- FAIL") }} failed, log=${report.contains("### Log")}")
+        val clipboard = app.getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(app.getString(R.string.diag_report_clip_label), report))
+        Log.i("Diagnostics", "report copied: ${report.length} chars, ${report.lines().count { it.startsWith("- FAIL") }} failed, log=${report.contains("### Log")}")
         // Android 13 and up shows its own confirmation when something is copied.
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
-            android.widget.Toast.makeText(app, R.string.msg_diag_report_copied, android.widget.Toast.LENGTH_SHORT).show()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(app, R.string.msg_diag_report_copied, Toast.LENGTH_SHORT).show()
         }
     }
 
     // ---- in-app updates ----
 
-    private val updatePrefs = jr.brian.commandpannel.system.update.UpdatePrefs(app)
+    private val updatePrefs = UpdatePrefs(app)
     /** This build's version without the `-debug` suffix. */
-    private val currentVersion = jr.brian.commandpannel.BuildConfig.VERSION_NAME.substringBefore('-')
+    private val currentVersion = BuildConfig.VERSION_NAME.substringBefore('-')
     /** The APK downloaded for the open update, kept for the Android-installer fallback. */
-    private var downloadedApk: java.io.File? = null
+    private var downloadedApk: File? = null
 
     /**
      * The overlay's onboarding is on the bottom screen right now (its layer listens for the keys the companion
@@ -1443,15 +1516,15 @@ class SettingsViewModel @Inject constructor(
 
     /** Gives the overlay a moment to come up with its onboarding (it's shown as the companion opens). */
     private suspend fun awaitOverlayOnboarding() {
-        kotlinx.coroutines.withTimeoutOrNull(3_000) { OverlayOnboarding.commands.subscriptionCount.first { it > 0 } }
+        withTimeoutOrNull(3_000) { OverlayOnboarding.commands.subscriptionCount.first { it > 0 } }
     }
 
-    private val onboardingListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    private val onboardingListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         // The onboarding's theme step changes the look from the overlay; keep the Themes section in step.
         if (key == "overlay_look") refreshLooks()
         // The Background tile pressed on the panel while settings are open (#78): the hints follow it.
-        if (key == jr.brian.commandpannel.system.BackgroundImageTile.PREF) {
-            _state.value = _state.value.copy(backgroundTileOn = prefs.getBoolean(jr.brian.commandpannel.system.BackgroundImageTile.PREF, true))
+        if (key == BackgroundImageTile.PREF) {
+            _state.value = _state.value.copy(backgroundTileOn = prefs.getBoolean(BackgroundImageTile.PREF, true))
         }
         // The Replay Buffer turned off on its own (out of memory, #154) or from the panel tile: the switch follows.
         if (key == "replay_enabled") {
@@ -1491,17 +1564,17 @@ class SettingsViewModel @Inject constructor(
                 }
             }
         }
-        if (jr.brian.commandpannel.BuildConfig.DEBUG) viewModelScope.launch {
-            jr.brian.commandpannel.CompanionPresence.requestedWhatsNew.collect { requested ->
+        if (BuildConfig.DEBUG) viewModelScope.launch {
+            CompanionPresence.requestedWhatsNew.collect { requested ->
                 if (!requested) return@collect
-                jr.brian.commandpannel.CompanionPresence.requestedWhatsNew.value = false
+                CompanionPresence.requestedWhatsNew.value = false
                 showWhatsNew()
             }
         }
-        if (jr.brian.commandpannel.BuildConfig.DEBUG) viewModelScope.launch {
-            jr.brian.commandpannel.CompanionPresence.requestedTour.collect { requested ->
+        if (BuildConfig.DEBUG) viewModelScope.launch {
+            CompanionPresence.requestedTour.collect { requested ->
                 requested ?: return@collect
-                jr.brian.commandpannel.CompanionPresence.requestedTour.value = null
+                CompanionPresence.requestedTour.value = null
                 // A what's-new tour started here doesn't mark What's new as seen, unlike the dialog's Tour button.
                 when {
                     requested == "full" -> startTour()
@@ -1510,7 +1583,7 @@ class SettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { jr.brian.commandpannel.system.update.UpdateInstaller.cleanup(app) }
+            withContext(Dispatchers.IO) { UpdateInstaller.cleanup(app) }
             showWhatsNewIfUpdated()
             // The tour shows once, after any What's New dialog; the automatic update check waits until it's done. If the
             // overlay comes up with its onboarding, that goes first (the tour waits, paused); if it doesn't come up, the
@@ -1526,7 +1599,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Automatic checks are for release builds; a debug build is a separate package a release can't update. */
     private fun autoCheckForUpdates() {
-        if (!jr.brian.commandpannel.BuildConfig.DEBUG && updatePrefs.isAutoCheckDue() && _state.value.updateDialog == null) {
+        if (!BuildConfig.DEBUG && updatePrefs.isAutoCheckDue() && _state.value.updateDialog == null) {
             checkForUpdates(manual = false)
         }
     }
@@ -1536,16 +1609,16 @@ class SettingsViewModel @Inject constructor(
         if (_state.value.updateChecking) return
         _state.value = _state.value.copy(updateChecking = true, updateMessage = if (manual) null else _state.value.updateMessage)
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { jr.brian.commandpannel.system.update.UpdateChecker.check(currentVersion) }
+            val result = withContext(Dispatchers.IO) { UpdateChecker.check(currentVersion) }
             updatePrefs.lastCheck = System.currentTimeMillis()
             var dialog = _state.value.updateDialog
             val message = when (result) {
-                is jr.brian.commandpannel.system.update.UpdateCheck.Available -> {
+                is UpdateCheck.Available -> {
                     if (manual || updatePrefs.skippedVersion != result.release.version) dialog = UpdatePhase.Offer(result.release)
                     app.getString(R.string.msg_update_available, result.release.version)
                 }
-                jr.brian.commandpannel.system.update.UpdateCheck.UpToDate -> app.getString(R.string.msg_update_up_to_date, currentVersion)
-                is jr.brian.commandpannel.system.update.UpdateCheck.Failed -> app.getString(R.string.msg_update_failed, result.reason)
+                UpdateCheck.UpToDate -> app.getString(R.string.msg_update_up_to_date, currentVersion)
+                is UpdateCheck.Failed -> app.getString(R.string.msg_update_failed, result.reason)
             }
             _state.value = _state.value.copy(
                 updateChecking = false,
@@ -1569,14 +1642,14 @@ class SettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _state.value = _state.value.copy(updateDialog = UpdatePhase.Downloading(release, 0f))
-            val testApk = jr.brian.commandpannel.system.update.UpdateInstaller.testApk(app)
-            val useTest = release.apkUrl == null && jr.brian.commandpannel.BuildConfig.DEBUG && testApk.exists()
+            val testApk = UpdateInstaller.testApk(app)
+            val useTest = release.apkUrl == null && BuildConfig.DEBUG && testApk.exists()
             val apk = withContext(Dispatchers.IO) {
                 runCatching {
-                    val file = if (useTest) testApk else jr.brian.commandpannel.system.update.UpdateInstaller.download(app, release) { p ->
+                    val file = if (useTest) testApk else UpdateInstaller.download(app, release) { p ->
                         _state.value = _state.value.copy(updateDialog = UpdatePhase.Downloading(release, p))
                     }
-                    jr.brian.commandpannel.system.update.UpdateInstaller.verify(app, file, if (useTest) null else release.version)
+                    UpdateInstaller.verify(app, file, if (useTest) null else release.version)
                     file
                 }
             }.getOrElse { e ->
@@ -1586,14 +1659,14 @@ class SettingsViewModel @Inject constructor(
             }
             downloadedApk = apk
             _state.value = _state.value.copy(updateDialog = UpdatePhase.Installing(release))
-            val started = withContext(Dispatchers.IO) { jr.brian.commandpannel.system.update.UpdateInstaller.installWithRoot(app, privileged, apk) }
+            val started = withContext(Dispatchers.IO) { UpdateInstaller.installWithRoot(app, privileged, apk) }
             if (!started) {
                 installWithSystemInstaller()
                 return@launch
             }
             // A successful install replaces (and kills) this app. Still running a while later means it failed.
-            kotlinx.coroutines.delay(45_000)
-            val log = withContext(Dispatchers.IO) { jr.brian.commandpannel.system.update.UpdateInstaller.installLog(privileged) }
+            delay(45_000)
+            val log = withContext(Dispatchers.IO) { UpdateInstaller.installLog(privileged) }
             val detail = log?.lines()?.lastOrNull { it.isNotBlank() } ?: app.getString(R.string.msg_update_no_log)
             _state.value = _state.value.copy(
                 updateDialog = UpdatePhase.Failed(release, app.getString(R.string.msg_update_install_failed, detail), true),
@@ -1610,14 +1683,14 @@ class SettingsViewModel @Inject constructor(
             is UpdatePhase.Offer -> d.release
             else -> return
         }
-        if (!jr.brian.commandpannel.system.update.UpdateInstaller.canUseSystemInstaller(app)) {
-            runCatching { app.startActivity(jr.brian.commandpannel.system.update.UpdateInstaller.installerPermissionIntent(app)) }
+        if (!UpdateInstaller.canUseSystemInstaller(app)) {
+            runCatching { app.startActivity(UpdateInstaller.installerPermissionIntent(app)) }
             _state.value = _state.value.copy(
                 updateDialog = UpdatePhase.Failed(release, app.getString(R.string.msg_update_allow_installs), true),
             )
             return
         }
-        runCatching { app.startActivity(jr.brian.commandpannel.system.update.UpdateInstaller.systemInstallerIntent(app, apk)) }
+        runCatching { app.startActivity(UpdateInstaller.systemInstallerIntent(app, apk)) }
             .onSuccess { _state.value = _state.value.copy(updateDialog = null, updateMessage = app.getString(R.string.msg_update_finish_in_installer)) }
             .onFailure { e ->
                 _state.value = _state.value.copy(
@@ -1649,7 +1722,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Re-reads whether TCP Save Clip is installed and paired (companion resume, package changes). */
     fun refreshSaveClip() {
-        val status = jr.brian.commandpannel.system.update.SaveClipInstaller.status(app)
+        val status = SaveClipInstaller.status(app)
         // A message about the previous state ("doesn't include…") is stale once it changes, unless an install is running.
         val message = _state.value.saveClipMessage.takeIf { _state.value.saveClip == status || _state.value.saveClipBusy }
         _state.value = _state.value.copy(saveClip = status, saveClipMessage = message)
@@ -1663,19 +1736,19 @@ class SettingsViewModel @Inject constructor(
     fun installSaveClip() {
         if (_state.value.saveClipBusy) return
         // Already installed and paired: pressing the card just says so.
-        if (_state.value.saveClip is jr.brian.commandpannel.system.update.SaveClipStatus.Ready) {
-            android.widget.Toast.makeText(app, R.string.msg_save_clip_already_installed, android.widget.Toast.LENGTH_SHORT).show()
+        if (_state.value.saveClip is SaveClipStatus.Ready) {
+            Toast.makeText(app, R.string.msg_save_clip_already_installed, Toast.LENGTH_SHORT).show()
             return
         }
-        val replace = _state.value.saveClip is jr.brian.commandpannel.system.update.SaveClipStatus.NoPermission
+        val replace = _state.value.saveClip is SaveClipStatus.NoPermission
         _state.value = _state.value.copy(saveClipBusy = true, saveClipMessage = null)
         viewModelScope.launch {
-            val installer = jr.brian.commandpannel.system.update.SaveClipInstaller
-            var handOff: java.io.File? = null
+            val installer = SaveClipInstaller
+            var handOff: File? = null
             val failure = withContext(Dispatchers.IO) {
                 runCatching {
                     val asset = runCatching { installer.asset(currentVersion) }.getOrElse { e ->
-                        if (e is jr.brian.commandpannel.system.HttpStatusException && e.code == 404) null else throw e
+                        if (e is HttpStatusException && e.code == 404) null else throw e
                     } ?: return@runCatching app.getString(R.string.msg_save_clip_not_in_release, currentVersion)
                     val apk = installer.download(app, asset)
                     val out = installer.installWithRoot(privileged, apk, replace)
@@ -1689,7 +1762,7 @@ class SettingsViewModel @Inject constructor(
             val message = failure ?: handOff?.let(::installSaveClipWithSystemInstaller) ?: run {
                 val status = installer.status(app)
                 app.getString(
-                    if (status is jr.brian.commandpannel.system.update.SaveClipStatus.Ready) R.string.msg_save_clip_installed
+                    if (status is SaveClipStatus.Ready) R.string.msg_save_clip_installed
                     else R.string.settings_save_clip_no_permission,
                 )
             }
@@ -1698,8 +1771,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** No root shell: hands the APK to Android's installer (asking for "install unknown apps" first). Returns the message. */
-    private fun installSaveClipWithSystemInstaller(apk: java.io.File): String {
-        val updates = jr.brian.commandpannel.system.update.UpdateInstaller
+    private fun installSaveClipWithSystemInstaller(apk: File): String {
+        val updates = UpdateInstaller
         if (!updates.canUseSystemInstaller(app)) {
             runCatching { app.startActivity(updates.installerPermissionIntent(app)) }
             return app.getString(R.string.msg_save_clip_allow_installs)
@@ -1714,9 +1787,9 @@ class SettingsViewModel @Inject constructor(
 
     /** Re-reads whether ThorKBM is installed (companion resume, package changes). */
     fun refreshThorKbm() {
-        val status = jr.brian.commandpannel.system.update.ThorKbmInstaller.status(app)
+        val status = ThorKbmInstaller.status(app)
         val s = _state.value
-        val message = jr.brian.commandpannel.system.update.ThorKbmInstaller.messageAfterRefresh(
+        val message = ThorKbmInstaller.messageAfterRefresh(
             old = s.thorKbm, new = status, oldMessage = s.thorKbmMessage, busy = s.thorKbmBusy,
             handedOff = thorKbmHandedOff, installedMessage = app.getString(R.string.msg_thorkbm_installed),
         )
@@ -1726,19 +1799,19 @@ class SettingsViewModel @Inject constructor(
 
     /** The listed ThorKBM plugins (the ones with a nav bar button), as the panel lists them. */
     private fun thorKbmPluginKeys(): List<String> = runCatching {
-        jr.brian.commandpannel.plugin.PanelPluginRegistry(app, viewModelScope).query(allowUntrusted = false)
-            .filter { it.component.packageName in jr.brian.commandpannel.system.KeyboardTile.THORKBM_PACKAGES }
+        PanelPluginRegistry(app, viewModelScope).query(allowUntrusted = false)
+            .filter { it.component.packageName in KeyboardTile.THORKBM_PACKAGES }
             .map { it.key }
     }.getOrDefault(emptyList())
 
     /** Keyboard section: shows or hides ThorKBM's nav bar button (#43). The Keyboard tile still opens it either way. */
     fun setThorKbmNavShown(shown: Boolean) {
         val keys = _state.value.thorKbmPluginKeys
-        val hidden = jr.brian.commandpannel.plugin.PluginNavPrefs.parse(
-            prefs.getString(jr.brian.commandpannel.plugin.PluginNavPrefs.KEY, null),
+        val hidden = PluginNavPrefs.parse(
+            prefs.getString(PluginNavPrefs.KEY, null),
         )
-        val next = jr.brian.commandpannel.plugin.PluginNavPrefs.setShown(hidden, keys, shown)
-        prefs.edit().putString(jr.brian.commandpannel.plugin.PluginNavPrefs.KEY, jr.brian.commandpannel.plugin.PluginNavPrefs.encode(next)).apply()
+        val next = PluginNavPrefs.setShown(hidden, keys, shown)
+        prefs.edit().putString(PluginNavPrefs.KEY, PluginNavPrefs.encode(next)).apply()
         _state.value = _state.value.copy(navHiddenPlugins = next)
     }
 
@@ -1753,8 +1826,8 @@ class SettingsViewModel @Inject constructor(
         if (_state.value.thorKbmBusy || _state.value.thorKbm.releaseInstalled) return
         _state.value = _state.value.copy(thorKbmBusy = true, thorKbmMessage = null)
         viewModelScope.launch {
-            val installer = jr.brian.commandpannel.system.update.ThorKbmInstaller
-            var handOff: java.io.File? = null
+            val installer = ThorKbmInstaller
+            var handOff: File? = null
             val failure = withContext(Dispatchers.IO) {
                 runCatching {
                     val release = installer.latest(app) ?: return@runCatching app.getString(R.string.msg_thorkbm_no_release)
@@ -1766,7 +1839,7 @@ class SettingsViewModel @Inject constructor(
                         else -> app.getString(R.string.msg_thorkbm_failed, out.lines().lastOrNull { it.isNotBlank() } ?: "")
                     }
                 }.getOrElse { e ->
-                    if (e is jr.brian.commandpannel.system.GitHubRateLimitedException) {
+                    if (e is GitHubRateLimitedException) {
                         val minutes = ((e.retryAtMs - System.currentTimeMillis() + 59_999) / 60_000).toInt().coerceAtLeast(1)
                         app.resources.getQuantityString(R.plurals.msg_thorkbm_rate_limited, minutes, minutes)
                     } else {
@@ -1780,8 +1853,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** No root shell: hands the APK to Android's installer (asking for "install unknown apps" first). Returns the message. */
-    private fun installThorKbmWithSystemInstaller(apk: java.io.File): String {
-        val updates = jr.brian.commandpannel.system.update.UpdateInstaller
+    private fun installThorKbmWithSystemInstaller(apk: File): String {
+        val updates = UpdateInstaller
         if (!updates.canUseSystemInstaller(app)) {
             runCatching { app.startActivity(updates.installerPermissionIntent(app)) }
             return app.getString(R.string.msg_thorkbm_allow_installs)
@@ -1795,14 +1868,14 @@ class SettingsViewModel @Inject constructor(
     /** Opens ThorKBM on the top screen. */
     fun openThorKbm() {
         val pkg = _state.value.thorKbm.openPackage ?: return
-        if (!jr.brian.commandpannel.system.update.ThorKbmInstaller.open(app, pkg)) {
+        if (!ThorKbmInstaller.open(app, pkg)) {
             _state.value = _state.value.copy(thorKbmMessage = app.getString(R.string.msg_thorkbm_open_failed))
         }
     }
 
     /** Opens ThorKBM's GitHub page in the browser on the top screen. */
     fun openThorKbmGitHub() {
-        if (!jr.brian.commandpannel.system.update.ThorKbmInstaller.openRepoPage(app)) {
+        if (!ThorKbmInstaller.openRepoPage(app)) {
             _state.value = _state.value.copy(thorKbmMessage = app.getString(R.string.msg_thorkbm_no_browser))
         }
     }
@@ -1819,7 +1892,7 @@ class SettingsViewModel @Inject constructor(
      */
     fun replayTour() {
         val edit = prefs.edit().remove(OverlayOnboarding.KEY_SEEN)
-        jr.brian.commandpannel.ui.overlay.PanelHints.Hint.entries.forEach { edit.remove(it.key) }
+        PanelHints.Hint.entries.forEach { edit.remove(it.key) }
         edit.apply()
         runCatching {
             app.startService(Intent(app, AssistantService::class.java).setAction(AssistantService.ACTION_SHOW_OVERLAY))
@@ -1898,7 +1971,7 @@ class SettingsViewModel @Inject constructor(
             is UpdatePhase.Failed -> d.release.pageUrl
             else -> null
         }?.takeIf { it.startsWith("https://") } ?: return
-        runCatching { app.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        runCatching { app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** Opens this version's patch notes (the Updates card's "What's new"). */
@@ -1921,13 +1994,13 @@ class SettingsViewModel @Inject constructor(
         }
         if (seen == currentVersion) return
         // Only after an upgrade; a downgrade just records the version.
-        if (!jr.brian.commandpannel.system.update.UpdateChecker.isNewer(currentVersion, seen)) {
+        if (!UpdateChecker.isNewer(currentVersion, seen)) {
             updatePrefs.whatsNewSeen = currentVersion
             return
         }
         val notes = withContext(Dispatchers.IO) {
-            bundledNotes()?.takeIf { jr.brian.commandpannel.system.update.UpdateChecker.notesMatch(it, currentVersion) }
-                ?: jr.brian.commandpannel.system.update.UpdateChecker.releaseNotes(currentVersion)
+            bundledNotes()?.takeIf { UpdateChecker.notesMatch(it, currentVersion) }
+                ?: UpdateChecker.releaseNotes(currentVersion)
         }
         if (notes.isNullOrBlank()) updatePrefs.whatsNewSeen = currentVersion
         else _state.value = _state.value.copy(updateDialog = UpdatePhase.WhatsNew(currentVersion, notes))
@@ -1938,10 +2011,10 @@ class SettingsViewModel @Inject constructor(
 
     /** Debug builds only: opens the update dialog with this build's notes, to try the dialog and the install path. */
     fun previewUpdate() {
-        if (!jr.brian.commandpannel.BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG) return
         viewModelScope.launch {
             val notes = withContext(Dispatchers.IO) { bundledNotes() }.orEmpty()
-            val release = jr.brian.commandpannel.system.update.ReleaseInfo(
+            val release = ReleaseInfo(
                 version = "9.9.9", notes = notes, pageUrl = "https://github.com/BrianJr03/command-panel/releases",
                 apkUrl = null, apkName = null, apkSize = 0L,
             )

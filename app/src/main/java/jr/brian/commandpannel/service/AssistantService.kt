@@ -1,34 +1,51 @@
 package jr.brian.commandpannel.service
 
+import android.app.ActivityOptions
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.view.Display
 import jr.brian.commandpannel.BuildConfig
+import jr.brian.commandpannel.MainActivity
 import jr.brian.commandpannel.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import jr.brian.commandpannel.overlay.ExternalDisplayTapWaker
 import jr.brian.commandpannel.overlay.OverlayHost
+import jr.brian.commandpannel.overlay.OverlayToast
 import jr.brian.commandpannel.plugin.PanelPluginRegistry
 import jr.brian.commandpannel.plugin.PanelPluginSession
 import jr.brian.commandpannel.plugin.PluginNavPrefs
 import jr.brian.commandpannel.plugin.PanelPluginSwap.EndReason
+import jr.brian.commandpannel.privileged.ReplayDebugFaults
+import jr.brian.commandpannel.privileged.ReplayTarget
+import jr.brian.commandpannel.replay.studio.PREF_PLAY_ON_SOURCE_SCREEN
+import jr.brian.commandpannel.system.BackgroundImageDebug
 import jr.brian.commandpannel.system.DisplayTopology
 import jr.brian.commandpannel.system.KeyboardTile
+import jr.brian.commandpannel.system.MonetSeedSync
 import jr.brian.commandpannel.system.QuickSettingTileId
+import jr.brian.commandpannel.system.ReplayBufferController
+import jr.brian.commandpannel.system.ScreenModePlan
+import jr.brian.commandpannel.system.ScreenSwap
+import jr.brian.commandpannel.ui.overlay.ClusterTunePanelRequest
+import jr.brian.commandpannel.ui.overlay.OverlayDebug
 import jr.brian.commandpannel.ui.settings.SettingsCategory
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.system.BdsaDetector
@@ -44,11 +61,15 @@ import jr.brian.commandpannel.privileged.RootHelper
 import jr.brian.commandpannel.replay.studio.ClipSavedNotice
 import jr.brian.commandpannel.replay.studio.ReplayPauseGate
 import jr.brian.commandpannel.replay.studio.ReplayPlayerActivity
+import jr.brian.commandpannel.ui.theme.StudioDraft
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -76,7 +97,7 @@ class AssistantService : Service() {
     private lateinit var screenMode: ScreenModeController
     private lateinit var coexistence: StockCoexistence
     private lateinit var tapWaker: ExternalDisplayTapWaker
-    private lateinit var replay: jr.brian.commandpannel.system.ReplayBufferController
+    private lateinit var replay: ReplayBufferController
     /**
      * Pauses the Replay Buffer while Replay Studio's player is in front (#46) and while the screen is off (#91); only
      * touched on [replayOps].
@@ -86,18 +107,18 @@ class AssistantService : Service() {
      * Pause and resume, and the arms that must respect them, one at a time and in order, so a quick open-then-close
      * (or screen off-then-on) never re-arms before the pause ran.
      */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val replayOps = Dispatchers.IO.limitedParallelism(1)
-    private var replayPlayerWatch: kotlinx.coroutines.Job? = null
+    private var replayPlayerWatch: Job? = null
     private lateinit var bdsa: BdsaDetector
-    private lateinit var monetSeed: jr.brian.commandpannel.system.MonetSeedSync
+    private lateinit var monetSeed: MonetSeedSync
     private lateinit var quickLaunchReturn: QuickLaunchReturnWatcher
     /** Installed Panel plugins (their nav buttons) and the session that hands them the bottom screen (#19). */
     private lateinit var plugins: PanelPluginRegistry
     private lateinit var pluginSession: PanelPluginSession
     private val handler = Handler(Looper.getMainLooper())
     /** Double-press feedback; our own window, since system toasts are dropped while the app has no window showing. */
-    private val toast by lazy { jr.brian.commandpannel.overlay.OverlayToast(applicationContext) }
+    private val toast by lazy { OverlayToast(applicationContext) }
 
     /**
      * True while Better Dual Screen Assistant, or the other Command Panel build (debug / release), claims the hardware.
@@ -196,7 +217,7 @@ class AssistantService : Service() {
             ACTION_DEBUG_PLUGIN_END -> if (BuildConfig.DEBUG) pluginSession.end(EndReason.DEBUG)
             ACTION_DEBUG_HELPER_STOP -> if (BuildConfig.DEBUG) {
                 Log.i(TAG, "debug: stopping the root helper")
-                jr.brian.commandpannel.privileged.RootHelper.shutdown()
+                RootHelper.shutdown()
             }
             ACTION_DEBUG_HELPER_START -> if (BuildConfig.DEBUG) scope.launch {
                 Log.i(TAG, "debug: starting the root helper")
@@ -207,7 +228,7 @@ class AssistantService : Service() {
                 // Optional: set "Play on the recorded screen" (#47) first, so scripts can try both ways.
                 if (intent.hasExtra(EXTRA_PLAY_ON_SOURCE_SCREEN)) {
                     Prefs.of(applicationContext).edit().putBoolean(
-                        jr.brian.commandpannel.replay.studio.PREF_PLAY_ON_SOURCE_SCREEN,
+                        PREF_PLAY_ON_SOURCE_SCREEN,
                         intent.getBooleanExtra(EXTRA_PLAY_ON_SOURCE_SCREEN, false),
                     ).commit()
                 }
@@ -223,13 +244,13 @@ class AssistantService : Service() {
             ACTION_DEBUG_SET_PERFORMANCE -> if (BuildConfig.DEBUG) repository.setPerformance(intent.getIntExtra(EXTRA_MODE, 0))
             ACTION_DEBUG_OPEN_DIALOG -> if (BuildConfig.DEBUG) {
                 showPanel(auto = false)
-                jr.brian.commandpannel.ui.overlay.OverlayDebug.openDialog.value = intent.getStringExtra(EXTRA_TILE)
+                OverlayDebug.openDialog.value = intent.getStringExtra(EXTRA_TILE)
             }
             // The ClusterTune tile's tap (#96): cycles to the next checked profile, for scripts (#100).
             ACTION_DEBUG_CLUSTERTUNE_CYCLE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.CLUSTER_TUNE.key)
             // Swap Screens' engine (#141), for scripts; it logs its own `ScreenSwap` line once the moves return.
             ACTION_DEBUG_SWAP_SCREENS -> if (BuildConfig.DEBUG) scope.launch(Dispatchers.IO) {
-                jr.brian.commandpannel.system.ScreenSwap(applicationContext, privileged).swap()
+                ScreenSwap(applicationContext, privileged).swap()
             }
             // The Swap screens tile's press (#143): guards, panel hide, swap and message, logged as `ScreenSwap: press:`.
             ACTION_DEBUG_SWAP_SCREENS_TILE -> if (BuildConfig.DEBUG) repository.onTileClick(QuickSettingTileId.SWAP_SCREENS.key)
@@ -237,17 +258,17 @@ class AssistantService : Service() {
             // chunk while recording, `--es where save` fails the next save while it cuts its clip.
             ACTION_DEBUG_REPLAY_OOM -> if (BuildConfig.DEBUG) {
                 val where = intent.getStringExtra(EXTRA_WHERE) ?: "capture"
-                if (where == "save") jr.brian.commandpannel.privileged.ReplayDebugFaults.failNextSave()
-                else jr.brian.commandpannel.privileged.ReplayDebugFaults.failNextChunk()
+                if (where == "save") ReplayDebugFaults.failNextSave()
+                else ReplayDebugFaults.failNextChunk()
                 Log.i(TAG, "debug replay oom armed: $where")
             }
             // Seeds (or removes) a look with a background image, or presses the Background image tile, for scripts (#57, #58).
             ACTION_DEBUG_BACKGROUND -> if (BuildConfig.DEBUG) {
-                if (intent.getBooleanExtra(jr.brian.commandpannel.system.BackgroundImageDebug.EXTRA_PRESS_TILE, false)) {
+                if (intent.getBooleanExtra(BackgroundImageDebug.EXTRA_PRESS_TILE, false)) {
                     repository.onTileClick(QuickSettingTileId.BACKGROUND_IMAGE.key)
                 } else {
                     scope.launch(Dispatchers.IO) {
-                        jr.brian.commandpannel.system.BackgroundImageDebug.handle(applicationContext, privileged, intent)
+                        BackgroundImageDebug.handle(applicationContext, privileged, intent)
                     }
                 }
             }
@@ -282,7 +303,7 @@ class AssistantService : Service() {
         keyguard = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
         repository = SettingsRepository(applicationContext, privileged)
         // Started with the screen off (e.g. a boot with the lid closed): nothing arms or polls until screen on (#91, #92).
-        val interactive = getSystemService(android.os.PowerManager::class.java).isInteractive
+        val interactive = getSystemService(PowerManager::class.java).isInteractive
         screenOff = !interactive
         if (!interactive) replayPauseGate.onScreenOff(armed = false)
         repository.setScreenInteractive(interactive)
@@ -302,14 +323,14 @@ class AssistantService : Service() {
         repository.onScreensSwapping = { quickLaunchReturn.cancel() }
         coexistence = StockCoexistence(applicationContext, privileged, scope)
         tapWaker = ExternalDisplayTapWaker(applicationContext, privileged, scope)
-        replay = jr.brian.commandpannel.system.ReplayBufferController(applicationContext, privileged)
+        replay = ReplayBufferController(applicationContext, privileged)
         // The buffer ran out of memory and turned itself off (#154): say so, and what to change.
         replay.onStoppedOutOfMemory = {
             Log.i(TAG, "replay out of memory toast")
             toast.show(getString(R.string.msg_replay_out_of_memory))
         }
         bdsa = BdsaDetector(applicationContext, privileged)
-        monetSeed = jr.brian.commandpannel.system.MonetSeedSync(applicationContext, scope)
+        monetSeed = MonetSeedSync(applicationContext, scope)
         plugins = PanelPluginRegistry(applicationContext, scope)
         Prefs.of(applicationContext).let {
             navHiddenPlugins.value = PluginNavPrefs.parse(it.getString(PluginNavPrefs.KEY, null))
@@ -329,7 +350,7 @@ class AssistantService : Service() {
                 val installed by plugins.plugins.collectAsState()
                 val hiddenInNav by navHiddenPlugins.collectAsState()
                 // Theme Studio's unsaved draft, shown live while it's open.
-                val draft by jr.brian.commandpannel.ui.theme.StudioDraft.look.collectAsState()
+                val draft by StudioDraft.look.collectAsState()
                 val shown = draft?.let { state.copy(look = it.baseLook, customLook = it) } ?: state
                 OverlayRoot(
                     // A plugin hidden from the nav bar (Keyboard section, #43) still works from the Keyboard tile.
@@ -347,7 +368,7 @@ class AssistantService : Service() {
             scope = scope,
             shell = { privileged.shell(it) },
             isDeviceAwake = {
-                getSystemService(android.os.PowerManager::class.java).isInteractive && !keyguard.isKeyguardLocked
+                getSystemService(PowerManager::class.java).isInteractive && !keyguard.isKeyguardLocked
             },
             // A plugin on the bottom screen counts as the panel being up: the user is busy there, so stop watching.
             isPanelShowing = { overlay.isShowing || pluginSession.busy },
@@ -365,8 +386,8 @@ class AssistantService : Service() {
                 pluginSession.end(EndReason.AYN_LONG_PRESS)
                 overlay.hide()
             },
-            onBlankBottom = { repository.selectMode(jr.brian.commandpannel.system.ScreenModePlan.BLANK_BOTTOM) },
-            onWake = { repository.selectMode(jr.brian.commandpannel.system.ScreenModePlan.NONE) },
+            onBlankBottom = { repository.selectMode(ScreenModePlan.BLANK_BOTTOM) },
+            onWake = { repository.selectMode(ScreenModePlan.NONE) },
             doublePressEnabled = { Prefs.of(applicationContext).getBoolean(PREF_DOUBLE_PRESS_REPLAY, false) },
             onDoublePress = { saveOrArmReplay(SOURCE_DOUBLE_PRESS) },
             schedule = { ms, block ->
@@ -429,8 +450,8 @@ class AssistantService : Service() {
     }
 
     /** Plugins whose nav bar button is hidden ([PluginNavPrefs]), kept in step with the companion's toggle. */
-    private val navHiddenPlugins = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
-    private val navPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+    private val navHiddenPlugins = MutableStateFlow<Set<String>>(emptySet())
+    private val navPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
         if (key == PluginNavPrefs.KEY) navHiddenPlugins.value = PluginNavPrefs.parse(p.getString(PluginNavPrefs.KEY, null))
     }
 
@@ -479,7 +500,7 @@ class AssistantService : Service() {
      * page on its own. The request is set first, so a panel that's opening now picks it up on its first frame.
      */
     private fun showClusterTunePage() {
-        jr.brian.commandpannel.ui.overlay.ClusterTunePanelRequest.requestedAt.value = android.os.SystemClock.elapsedRealtime()
+        ClusterTunePanelRequest.requestedAt.value = SystemClock.elapsedRealtime()
         showPanel(auto = false)
     }
 
@@ -501,7 +522,7 @@ class AssistantService : Service() {
             is KeyboardTile.Action.Swap -> startPanelPlugin(action.pluginKey)
             is KeyboardTile.Action.OpenApp -> {
                 val launch = packageManager.getLaunchIntentForPackage(action.packageName) ?: return
-                val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY)
+                val opts = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
                 val started = runCatching {
                     startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), opts.toBundle())
                 }.onFailure { Log.w(TAG, "keyboard tile: couldn't open ${action.packageName}", it) }.isSuccess
@@ -509,9 +530,9 @@ class AssistantService : Service() {
             }
             KeyboardTile.Action.OpenCompanion -> runCatching {
                 startActivity(
-                    Intent(this, jr.brian.commandpannel.MainActivity::class.java)
+                    Intent(this, MainActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                        .putExtra(jr.brian.commandpannel.MainActivity.EXTRA_SECTION, SettingsCategory.KEYBOARD.key),
+                        .putExtra(MainActivity.EXTRA_SECTION, SettingsCategory.KEYBOARD.key),
                 )
             }
         }
@@ -520,12 +541,12 @@ class AssistantService : Service() {
     /** The panel's Replay Studio tile (#49): opens the companion on the top screen, straight onto Replay Studio. */
     private fun openReplayStudio() {
         Log.i(TAG, "replay studio tile: open")
-        val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY)
+        val opts = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
         runCatching {
             startActivity(
-                Intent(this, jr.brian.commandpannel.MainActivity::class.java)
+                Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                    .putExtra(jr.brian.commandpannel.MainActivity.EXTRA_SCREEN, jr.brian.commandpannel.MainActivity.SCREEN_REPLAY_STUDIO),
+                    .putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_REPLAY_STUDIO),
                 opts.toBundle(),
             )
         }.onFailure { Log.w(TAG, "replay studio tile: couldn't open the companion", it) }
@@ -551,7 +572,7 @@ class AssistantService : Service() {
      */
     private fun debugStartPlugin(intent: Intent) {
         val wanted = intent.getStringExtra(EXTRA_PLUGIN_COMPONENT)
-            ?.let { android.content.ComponentName.unflattenFromString(it)?.flattenToString() }
+            ?.let { ComponentName.unflattenFromString(it)?.flattenToString() }
         val allowUntrusted = intent.getBooleanExtra(EXTRA_ALLOW_UNTRUSTED, false)
         scope.launch {
             val found = withContext(Dispatchers.IO) { plugins.query(allowUntrusted) }
@@ -667,16 +688,16 @@ class AssistantService : Service() {
             }
             // Say it right away; a second toast says how it went (saved, with View, or failed).
             val saving = when (replay.armedTarget) {
-                jr.brian.commandpannel.privileged.ReplayTarget.TOP -> R.string.msg_replay_double_saving_top
-                jr.brian.commandpannel.privileged.ReplayTarget.BOTTOM -> R.string.msg_replay_double_saving_bottom
-                jr.brian.commandpannel.privileged.ReplayTarget.BOTH -> R.string.msg_replay_double_saving_both
+                ReplayTarget.TOP -> R.string.msg_replay_double_saving_top
+                ReplayTarget.BOTTOM -> R.string.msg_replay_double_saving_bottom
+                ReplayTarget.BOTH -> R.string.msg_replay_double_saving_both
             }
             toast.show(getString(saving, replay.clipSeconds()))
             val result = replay.save()
             Log.i(TAG, "replay save ($source): $result")
             sendBroadcast(replaySavedIntent(result))
             if (result.startsWith("error:")) {
-                toast.show(jr.brian.commandpannel.system.ReplayBufferController.saveFailedMessage(this@AssistantService, result.removePrefix("error:")))
+                toast.show(ReplayBufferController.saveFailedMessage(this@AssistantService, result.removePrefix("error:")))
             }
             // The chosen card was removed (#75): the clip still saved, on internal storage, and the toast says so.
             ClipSavedNotice.savedPath(result)?.let { announceClipSaved(it, fellBack = replay.lastSaveFellBack) }
@@ -735,7 +756,7 @@ class AssistantService : Service() {
      * Quick Launch (or the app dock, #103) just opened [app]: close the panel, keep it, or close it and watch for the
      * app to close (#9). A new launch always replaces an earlier watch.
      */
-    private fun onQuickLaunched(app: android.content.ComponentName) {
+    private fun onQuickLaunched(app: ComponentName) {
         quickLaunchReturn.cancel()
         val display = QuickLaunch.savedDisplay(applicationContext)
         val plan = QuickLaunch.savedAfter(applicationContext).planFor(display)

@@ -1,5 +1,7 @@
 package jr.brian.commandpannel.ui.overlay
 
+import jr.brian.commandpannel.system.SystemShadeUiState
+
 /**
  * The panel body's pages (#116), left to right: System Shade (swipe right from main), the main page, and ClusterTune
  * (swipe left from main). Main is always there; each side page only while it's on.
@@ -75,6 +77,6 @@ object PanelPageModel {
         standalone: Boolean,
         pages: List<PanelPage>,
         currentPage: Int,
-        shade: jr.brian.commandpannel.system.SystemShadeUiState,
+        shade: SystemShadeUiState,
     ): Boolean = !standalone && pageAt(pages, currentPage) == PanelPage.SHADE && SystemShadePageModel.showMedia(shade)
 }

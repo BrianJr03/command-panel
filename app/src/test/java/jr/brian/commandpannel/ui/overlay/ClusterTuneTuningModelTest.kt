@@ -13,6 +13,7 @@ import jr.brian.commandpannel.system.CtEffective
 import jr.brian.commandpannel.system.CtGpuEdit
 import jr.brian.commandpannel.system.CtGpuInfo
 import jr.brian.commandpannel.system.CtGpuTuning
+import jr.brian.commandpannel.system.CtKeepState
 import jr.brian.commandpannel.system.CtState
 import jr.brian.commandpannel.system.CtTuning
 import jr.brian.commandpannel.system.CtWriteOutcome
@@ -230,13 +231,13 @@ class ClusterTuneTuningModelTest {
     @Test
     fun `a countdown or revert that ends puts the draft back to saved, a failed apply doesn't`() {
         val dirty = M.setCpuMax(fresh(), big, 1_516_800L)
-        val counting = jr.brian.commandpannel.system.CtKeepState.Counting(11_000)
-        val idle = jr.brian.commandpannel.system.CtKeepState.Idle
-        val reverting = jr.brian.commandpannel.system.CtKeepState.Reverting()
+        val counting = CtKeepState.Counting(11_000)
+        val idle = CtKeepState.Idle
+        val reverting = CtKeepState.Reverting()
         assertFalse(M.isDirty(M.afterKeepChange(dirty, counting, idle)))       // Keep
         assertFalse(M.isDirty(M.afterKeepChange(dirty, reverting, idle)))      // reverted
-        assertFalse(M.isDirty(M.afterKeepChange(dirty, reverting, jr.brian.commandpannel.system.CtKeepState.Stuck)))
-        assertTrue(M.isDirty(M.afterKeepChange(dirty, jr.brian.commandpannel.system.CtKeepState.Applying(true, false), idle)))
+        assertFalse(M.isDirty(M.afterKeepChange(dirty, reverting, CtKeepState.Stuck)))
+        assertTrue(M.isDirty(M.afterKeepChange(dirty, CtKeepState.Applying(true, false), idle)))
         assertTrue(M.isDirty(M.afterKeepChange(dirty, counting, reverting)))   // still going
     }
 

@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.system
 
+import android.os.BatteryManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -209,8 +210,8 @@ class BatteryEstimatorTest {
 
     @Test
     fun `battery flow is derived from status and plug state`() {
-        val charging = android.os.BatteryManager.BATTERY_STATUS_CHARGING
-        val discharging = android.os.BatteryManager.BATTERY_STATUS_DISCHARGING
+        val charging = BatteryManager.BATTERY_STATUS_CHARGING
+        val discharging = BatteryManager.BATTERY_STATUS_DISCHARGING
         assertEquals(BatteryFlow.CHARGING, BatteryEstimateMonitor.flowFor(charging, 1))
         assertEquals(BatteryFlow.PLUGGED_IDLE, BatteryEstimateMonitor.flowFor(discharging, 1))
         assertEquals(BatteryFlow.DISCHARGING, BatteryEstimateMonitor.flowFor(discharging, 0))

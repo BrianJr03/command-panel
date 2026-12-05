@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui.settings
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +49,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,10 +57,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jr.brian.commandpannel.R
+import jr.brian.commandpannel.privileged.ThorRgbController
 import jr.brian.commandpannel.system.GradientMotion
 import jr.brian.commandpannel.system.GradientPresets
 import jr.brian.commandpannel.system.GradientRules
 import jr.brian.commandpannel.system.GradientSpec
+import jr.brian.commandpannel.system.GradientStop
 import jr.brian.commandpannel.system.GradientStyle
 import jr.brian.commandpannel.ui.components.GamepadButton
 import jr.brian.commandpannel.ui.components.GradientBackgroundLayer
@@ -67,9 +72,11 @@ import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
 import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
 import jr.brian.commandpannel.ui.theme.tccLookColors
 import jr.brian.commandpannel.ui.theme.tccTextStyle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 /** Gradient Studio's tabs, switched with L2 / R2 or the tab row. */
 internal enum class GradientStudioTab(@StringRes val titleRes: Int) {
@@ -116,7 +123,7 @@ internal fun GradientStudioScreen(
     var historyTick by remember { mutableIntStateOf(0) }
     fun edit(next: GradientSpec) {
         if (next == draft) return
-        history.record(draft, android.os.SystemClock.uptimeMillis())
+        history.record(draft, SystemClock.uptimeMillis())
         draft = next
         historyTick++
     }
@@ -127,13 +134,13 @@ internal fun GradientStudioScreen(
     val requestClose: () -> Unit = { if (draft != lastSaved) confirmDiscard = true else onClose() }
     // Unsaved work is kept half a second after the last change; any normal exit forgets it.
     LaunchedEffect(draft, lastSaved) {
-        kotlinx.coroutines.delay(500)
+        delay(500)
         vm.persistGradientDraft(if (draft != lastSaved) draft else null)
     }
     DisposableEffect(Unit) { onDispose { vm.persistGradientDraft(null) } }
     // Always through requestClose, so a clean exit by gesture also clears the open draft (closeGradientStudio).
     BackHandler { requestClose() }
-    LaunchedEffect(message) { if (message != null) { kotlinx.coroutines.delay(3_000); message = null } }
+    LaunchedEffect(message) { if (message != null) { delay(3_000); message = null } }
 
     val tabFocus = remember { GradientStudioTab.entries.associateWith { FocusRequester() } }
     val saveFocus = remember { FocusRequester() }
@@ -144,14 +151,14 @@ internal fun GradientStudioScreen(
     LaunchedEffect(tab) { controlsScroll.scrollTo(0) }
     val refocusTab: () -> Unit = {
         scope.launch {
-            androidx.compose.runtime.withFrameNanos { }
+            withFrameNanos { }
             runCatching { tabFocus.getValue(tab).requestFocus() }
         }
     }
 
     // The Thor's LED color, offered as a stop color (the system setting the LED picker writes).
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val ledColor = remember { jr.brian.commandpannel.privileged.ThorRgbController.accentOverride(context, syncEnabled = true) }
+    val context = LocalContext.current
+    val ledColor = remember { ThorRgbController.accentOverride(context, syncEnabled = true) }
     val (lookColors, _) = rememberOverlayLook(state)
     val lookAccent = lookColors.accent.toArgb()
     val lookBg = lookColors.primaryBackground.toArgb()
@@ -252,7 +259,7 @@ internal fun GradientStudioScreen(
                     GradientStudioTab.COLORS -> ColorsTab(
                         draft, stop, ledColor,
                         onSelect = { selectedStop = it },
-                        onShuffle = { edit(draft.copy(stops = GradientStudioRules.shuffle(kotlin.random.Random.Default))) },
+                        onShuffle = { edit(draft.copy(stops = GradientStudioRules.shuffle(Random.Default))) },
                         onFromLook = { edit(GradientStudioRules.fromLook(draft, lookAccent, lookBg)) },
                         onChange = { stops, sel -> edit(draft.copy(stops = stops)); selectedStop = sel },
                     )
@@ -321,7 +328,7 @@ private fun ColorsTab(
     onSelect: (Int) -> Unit,
     onShuffle: () -> Unit,
     onFromLook: () -> Unit,
-    onChange: (stops: List<jr.brian.commandpannel.system.GradientStop>, selected: Int) -> Unit,
+    onChange: (stops: List<GradientStop>, selected: Int) -> Unit,
 ) {
     Card {
         CardDesc(stringResource(R.string.gradient_studio_colors_desc))

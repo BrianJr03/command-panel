@@ -1,12 +1,16 @@
 package jr.brian.commandpannel.privileged
 
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import android.util.Log
+import android.view.Surface
 import jr.brian.commandpannel.privileged.helper.ShellRunner
 import jr.brian.commandpannel.privileged.helper.TaskFps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import java.lang.reflect.InvocationTargetException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -76,7 +80,7 @@ class PrivilegedAccess @Inject constructor() {
     val isRootAvailable: Boolean get() = RootHelper.isConnected || VendorRootShell.isAvailable()
 
     /** The helper's connection state, to act when it (re)connects. */
-    val helperState: kotlinx.coroutines.flow.StateFlow<RootHelper.State> get() = RootHelper.state
+    val helperState: StateFlow<RootHelper.State> get() = RootHelper.state
 
     /**
      * Runs one command as root, with each of [argv] quoted ([RootShell.command]), so nothing in an argument (a path,
@@ -156,13 +160,13 @@ class PrivilegedAccess @Inject constructor() {
         } ?: false
 
     /** Mirrors a physical display's layer stack onto [surface] via the root helper (Replay Buffer capture). */
-    fun startDisplayMirror(surface: android.view.Surface, layerStack: Int, srcW: Int, srcH: Int, dstW: Int, dstH: Int): Boolean =
+    fun startDisplayMirror(surface: Surface, layerStack: Int, srcW: Int, srcH: Int, dstW: Int, dstH: Int): Boolean =
         RootHelper.binder?.let {
             runCatching { it.startDisplayMirror(surface, layerStack, srcW, srcH, dstW, dstH) }.getOrDefault(false)
         } ?: false
 
     /** Adds a mirror of another display without stopping the current one (Replay Buffer's both-screens capture). */
-    fun addDisplayMirror(surface: android.view.Surface, layerStack: Int, srcW: Int, srcH: Int, dstW: Int, dstH: Int): Boolean =
+    fun addDisplayMirror(surface: Surface, layerStack: Int, srcW: Int, srcH: Int, dstW: Int, dstH: Int): Boolean =
         RootHelper.binder?.let {
             runCatching { it.addDisplayMirror(surface, layerStack, srcW, srcH, dstW, dstH) }.getOrDefault(false)
         } ?: false
@@ -172,7 +176,7 @@ class PrivilegedAccess @Inject constructor() {
     }
 
     /** Has the root helper stream game audio and/or the mic into [out] as PCM (Replay Buffer); false if unavailable. */
-    fun startAudioCapture(out: android.os.ParcelFileDescriptor, game: Boolean, mic: Boolean): Boolean =
+    fun startAudioCapture(out: ParcelFileDescriptor, game: Boolean, mic: Boolean): Boolean =
         RootHelper.binder?.let { runCatching { it.startAudioCapture(out, game, mic) }.getOrDefault(false) } ?: false
 
     fun stopAudioCapture() {
@@ -229,6 +233,6 @@ class PrivilegedAccess @Inject constructor() {
 
 /** "Class: message" for a failed check, unwrapping reflection's wrapper so the real cause shows. */
 internal fun describeFailure(t: Throwable): String {
-    val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
+    val cause = (t as? InvocationTargetException)?.targetException ?: t
     return listOfNotNull(cause.javaClass.simpleName.ifEmpty { cause.javaClass.name }, cause.message?.take(200)).joinToString(": ")
 }

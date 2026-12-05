@@ -2,6 +2,7 @@ package jr.brian.commandpannel.system
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import jr.brian.commandpannel.plugin.PluginNavPrefs
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.privileged.RootShell
 import jr.brian.commandpannel.ui.settings.RailLayout
@@ -29,7 +30,7 @@ object SettingsBackup {
         "quick_launch_component", "quick_launch_display", "quick_launch_after",
         "overlay_look", CustomLookStore.KEY, BackgroundImageTile.PREF, BackgroundImageSetting.KEY_FILE, BackgroundImageSetting.KEY_ANIMATED, BackgroundImageSetting.KEY_ANIMATIONS_ON, BackgroundSetting.KEY_SOURCE, GradientStore.KEY, ThemeSources.KEY, "companion_follow_look", "nav_bar_order", "quick_launch_show_app",
         AppDock.PREF_ENABLED, AppDock.PREF_APPS, AppDock.PREF_HIDE_LABELS, "nav_bar_hide_labels", SwapScreensPrefs.NAV_BUTTON,
-        RailLayout.KEY_LEGACY_ORDER, TelemetryMonitor.PREF_TASK_FPS, jr.brian.commandpannel.plugin.PluginNavPrefs.KEY,
+        RailLayout.KEY_LEGACY_ORDER, TelemetryMonitor.PREF_TASK_FPS, PluginNavPrefs.KEY,
         SystemShadePrefs.ENABLED, SystemShadePrefs.NOTIFICATIONS, SystemShadePrefs.MEDIA,
         // Swap Screens' apps to leave alone (#144), a String set.
         SwapScreensPrefs.EXCLUDED,

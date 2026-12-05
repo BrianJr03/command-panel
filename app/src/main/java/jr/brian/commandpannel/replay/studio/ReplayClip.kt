@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.replay.studio
 
+import java.security.MessageDigest
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -117,6 +118,6 @@ fun parseReplayClipListing(
 
 /** File-name stem for a clip's cached files (thumbnail, details, readable copy). Changes when the file does. */
 fun replayClipCacheName(clip: ReplayClip): String {
-    val digest = java.security.MessageDigest.getInstance("SHA-1").digest(clip.key.toByteArray())
+    val digest = MessageDigest.getInstance("SHA-1").digest(clip.key.toByteArray())
     return digest.take(10).joinToString("") { "%02x".format(it) }
 }

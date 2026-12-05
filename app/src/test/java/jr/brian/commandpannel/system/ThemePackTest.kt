@@ -6,14 +6,17 @@ import jr.brian.commandpannel.ui.theme.CustomLook
 import jr.brian.commandpannel.ui.theme.CustomLookJson
 import jr.brian.commandpannel.ui.theme.FontRef
 import jr.brian.commandpannel.ui.theme.FontSource
+import jr.brian.commandpannel.ui.theme.GaugeKind
 import jr.brian.commandpannel.ui.theme.LookPack
 import jr.brian.commandpannel.ui.theme.LookPackJson
+import jr.brian.commandpannel.ui.theme.NavIndicator
 import jr.brian.commandpannel.ui.theme.TccUiLook
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ThemePackTest {
 
@@ -99,14 +102,14 @@ class ThemePackTest {
 
     @Test
     fun `the theme template's example pack parses completely`() {
-        val text = java.io.File("../theme-template/themes/example.tcplooks.json").readText()
+        val text = File("../theme-template/themes/example.tcplooks.json").readText()
         val pack = LookPackJson.decode(text)!!
         assertEquals(listOf("glass-terminal", "orbit-hud", "soft-block"), pack.looks.map { it.id })
         assertEquals(setOf("Orbitron.ttf"), pack.fonts.keys)
         val block = pack.looks.last()
         assertEquals(CardStyle.CUSTOM, block.card)
-        assertEquals(jr.brian.commandpannel.ui.theme.GaugeKind.ARC, block.custom.gauge.kind)
-        assertEquals(jr.brian.commandpannel.ui.theme.NavIndicator.BLOCK, block.custom.nav.indicator)
+        assertEquals(GaugeKind.ARC, block.custom.gauge.kind)
+        assertEquals(NavIndicator.BLOCK, block.custom.nav.indicator)
     }
 
     @Test

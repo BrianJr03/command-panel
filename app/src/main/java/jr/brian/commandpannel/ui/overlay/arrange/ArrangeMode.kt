@@ -2,10 +2,14 @@ package jr.brian.commandpannel.ui.overlay.arrange
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -66,7 +72,7 @@ import kotlinx.coroutines.launch
  * Cards to outline in a preview: Theme Studio provides the ones the focused control edits, so it's clear what a
  * setting changes. Empty everywhere else (the real overlay never outlines).
  */
-val LocalPreviewHighlight = androidx.compose.runtime.staticCompositionLocalOf<Set<OverlayCardId>> { emptySet() }
+val LocalPreviewHighlight = staticCompositionLocalOf<Set<OverlayCardId>> { emptySet() }
 
 /** Spring used for cards sliding into their new slot and for canceled drags returning home. */
 private val ArrangeSpring = spring<Offset>(dampingRatio = 0.85f, stiffness = 350f)
@@ -491,13 +497,13 @@ private fun ToolbarChip(label: String, emphasized: Boolean, enabled: Boolean, on
 
 /** A pulsing accent outline (steady when the look has motion off) marking a card Theme Studio is editing. */
 @Composable
-private fun Modifier.previewHighlight(accent: Color, shape: androidx.compose.ui.graphics.Shape): Modifier {
+private fun Modifier.previewHighlight(accent: Color, shape: Shape): Modifier {
     val motion = LocalTccLookSpec.current.traits.animate
     val alpha = if (motion) {
-        androidx.compose.animation.core.rememberInfiniteTransition(label = "studioHighlight").animateFloat(
+        rememberInfiniteTransition(label = "studioHighlight").animateFloat(
             0.35f, 1f,
-            androidx.compose.animation.core.infiniteRepeatable(
-                androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse,
+            infiniteRepeatable(
+                tween(700), RepeatMode.Reverse,
             ),
             label = "studioHighlight",
         ).value

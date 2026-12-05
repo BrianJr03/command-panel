@@ -8,6 +8,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -178,7 +181,7 @@ internal fun ClusterTunePage(
                     Modifier.weight(1f).fillMaxWidth()
                         // Scrolled content stays inside its area instead of drawing over the title.
                         .clipToBounds()
-                        .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                        .verticalScroll(rememberScrollState())
                         .debugBounds("ct_page"),
                 ) {
                     CompositionLocalProvider(LocalCtLockHint provides hintSink) {
@@ -193,7 +196,7 @@ internal fun ClusterTunePage(
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(
+private fun ColumnScope.ReadyContent(
     ui: ClusterTuneUi,
     busy: Boolean,
     keep: CtKeepState,
@@ -231,7 +234,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(
         // ClusterTune doesn't signal Auto Tune's steps, so the page re-reads its state while Auto Tune runs.
         LaunchedEffect(Unit) {
             while (true) {
-                kotlinx.coroutines.delay(ClusterTunePageModel.AUTO_TUNE_POLL_MS)
+                delay(ClusterTunePageModel.AUTO_TUNE_POLL_MS)
                 actions.pollClusterTuneState()
             }
         }
@@ -273,7 +276,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReadyContent(
     // Wraps onto more lines instead of cutting a long name off; Stock comes last.
     val stockLive = ClusterTunePageModel.isLive(ui, Ct.PROFILE_STOCK)
     val stockLabel = ClusterTunePageModel.stockName(ui) ?: stringResource(R.string.overlay_clustertune_stock)
-    androidx.compose.foundation.layout.FlowRow(
+    FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -328,7 +331,7 @@ private fun LockButton(locked: Boolean, pulse: Int, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.NotReadyContent(ui: ClusterTuneUi, actions: OverlayActions) {
+private fun ColumnScope.NotReadyContent(ui: ClusterTuneUi, actions: OverlayActions) {
     val colors = LocalTccColors.current
     val status = ClusterTuneSourceState.from(ui).status
     Spacer(Modifier.weight(1f))

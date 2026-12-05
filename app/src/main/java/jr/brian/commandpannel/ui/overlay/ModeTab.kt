@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SwapVert
+import jr.brian.commandpannel.system.QuickSettingTileId
 import jr.brian.commandpannel.ui.components.TileIcon
 import androidx.compose.ui.unit.dp
 import jr.brian.commandpannel.system.OverlayCardGroup
@@ -39,7 +40,7 @@ fun ModeTab(
     OverlayGrid(OverlayCardGroup.MODE_TAB, state.layout.modeCells, arrange, modifier) { card, m ->
         when (card) {
             OverlayCardId.MODE_BUTTONS -> ScreenModePanel(state, onRequestMode, m) {
-                actions.onTileClick(jr.brian.commandpannel.system.QuickSettingTileId.SWAP_SCREENS.key)
+                actions.onTileClick(QuickSettingTileId.SWAP_SCREENS.key)
             }
             OverlayCardId.BRIGHTNESS -> BrightnessCard(state, actions, m)
             OverlayCardId.VOLUME -> VolumeCard(state, actions, m)

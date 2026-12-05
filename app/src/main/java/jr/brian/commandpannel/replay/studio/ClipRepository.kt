@@ -3,12 +3,14 @@ package jr.brian.commandpannel.replay.studio
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.os.Process
 import android.util.Log
 import jr.brian.commandpannel.BuildConfig
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.privileged.ReplayClipsLocation
 import jr.brian.commandpannel.privileged.ReplayVolumes
 import jr.brian.commandpannel.privileged.RootShell
+import jr.brian.commandpannel.system.ClipCopy
 import jr.brian.commandpannel.system.ReplayStorage
 import jr.brian.commandpannel.system.Prefs
 import kotlinx.coroutines.Dispatchers
@@ -137,13 +139,13 @@ class ClipRepository(context: Context, private val privileged: PrivilegedAccess)
 
     /** Root-copies [clip] to [dest] in our cache, owned by our uid. Returns [dest] if we can read it, else `null`. */
     private suspend fun rootCopy(clip: ReplayClip, dest: File): File? {
-        val uid = android.os.Process.myUid()
+        val uid = Process.myUid()
         val dst = dest.absolutePath
         // The marker, not just a readable file: a copy cut off by the timeout is readable but incomplete.
         val copied = privileged.shell(
             "cp ${RootShell.q(clip.path)} ${RootShell.q(dst)} && chown ${RootShell.q("$uid:$uid")} ${RootShell.q(dst)} && " +
                 "chmod 600 ${RootShell.q(dst)} && (restorecon ${RootShell.q(dst)} >/dev/null 2>&1; true) && echo $COPIED_MARKER",
-            jr.brian.commandpannel.system.ClipCopy.TIMEOUT_MS,
+            ClipCopy.TIMEOUT_MS,
         )?.contains(COPIED_MARKER) == true
         if (copied && canRead(dest)) return dest
         Log.w(TAG, "no readable copy of ${clip.path}")

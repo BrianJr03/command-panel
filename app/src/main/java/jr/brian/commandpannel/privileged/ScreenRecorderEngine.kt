@@ -5,6 +5,7 @@ import jr.brian.commandpannel.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Which screen(s) the Replay Buffer captures (`replay_target` pref); [mode] is the [ScreenRecorderEngine] target. */
@@ -120,7 +121,7 @@ object ScreenRecorderEngine {
     fun normalizeReplayFps(fps: Int): Int = if (fps in REPLAY_FPS_OPTIONS) fps else DEFAULT_REPLAY_FPS
 
     fun normalizeReplayWindowSeconds(seconds: Int): Int =
-        REPLAY_WINDOW_OPTIONS_SECONDS.minByOrNull { kotlin.math.abs(it - seconds) } ?: DEFAULT_REPLAY_WINDOW_SECONDS
+        REPLAY_WINDOW_OPTIONS_SECONDS.minByOrNull { abs(it - seconds) } ?: DEFAULT_REPLAY_WINDOW_SECONDS
 
     /** Screen Record video bitrate table (bps); the Replay Buffer scales it by its preset. */
     fun recordingVideoBitRate(targetMode: Int, fps: Int): Int = when (targetMode) {

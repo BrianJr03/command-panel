@@ -1,12 +1,17 @@
 package jr.brian.commandpannel.system
 
 import android.content.Context
+import android.media.MediaFormat
+import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import jr.brian.commandpannel.R
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.privileged.ReplayAudio
 import jr.brian.commandpannel.privileged.ReplayBitratePreset
 import jr.brian.commandpannel.privileged.ReplayCaptureEngine
+import jr.brian.commandpannel.privileged.ReplayEarlySave
+import jr.brian.commandpannel.privileged.ReplayFill
 import jr.brian.commandpannel.privileged.ReplayTarget
 import jr.brian.commandpannel.privileged.ReplayClipWriter
 import jr.brian.commandpannel.privileged.ReplayClipStats
@@ -84,7 +89,7 @@ class ReplayBufferController(
         private set
 
     /** Set by a successful [save] cut before the buffer was full (#153), else `null`. */
-    @Volatile var lastSaveEarly: jr.brian.commandpannel.privileged.ReplayEarlySave? = null
+    @Volatile var lastSaveEarly: ReplayEarlySave? = null
         private set
 
     /** The armed capture's window in seconds, or `null` when not armed (#153: the "ready in" toast). */
@@ -157,7 +162,7 @@ class ReplayBufferController(
 
     /** Saves the buffered clip (it waits on audio and the root copy). Returns the saved path, or `error:<code>`. */
     suspend fun save(): String {
-        val startedMs = android.os.SystemClock.elapsedRealtime()
+        val startedMs = SystemClock.elapsedRealtime()
         lastSaveEarly = null
         // Everything read from the running capture is read here, under [cutLock]; the rest works on the cut clip.
         val cut = cutLock.withLock {
@@ -229,7 +234,7 @@ class ReplayBufferController(
                 }
                 // Percent-encoded, so a folder name with spaces ("TCP Clips") still makes a valid URI. The media scanner
                 // indexes it on whichever volume it's on, so SD card clips show in the gallery too.
-                val uri = android.net.Uri.fromFile(File(path))
+                val uri = Uri.fromFile(File(path))
                 privileged.run("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", uri.toString())
                 val bytes = tmp.length()
                 runCatching { tmp.delete() }
@@ -238,8 +243,8 @@ class ReplayBufferController(
                 Log.i(tag, "saved replay clip -> $path")
                 // Auto-delete old clips (#50), in the background so the save reports right away.
                 ClipAutoDelete.afterSave(context, privileged, path, bytes)
-                if (recordStats) recordStats(cut, bytes, slice.durationUs, android.os.SystemClock.elapsedRealtime() - startedMs)
-                lastSaveEarly = jr.brian.commandpannel.privileged.ReplayEarlySave.of(cut.fill, slice.durationUs)
+                if (recordStats) recordStats(cut, bytes, slice.durationUs, SystemClock.elapsedRealtime() - startedMs)
+                lastSaveEarly = ReplayEarlySave.of(cut.fill, slice.durationUs)
                 return path
             }
         }
@@ -259,15 +264,15 @@ class ReplayBufferController(
     /** What [save] reads from the running capture before it lets go of [cutLock]. */
     private data class Cut(
         val slice: ReplayRingBuffer.Slice?,
-        val format: android.media.MediaFormat,
-        val audioFormat: android.media.MediaFormat?,
+        val format: MediaFormat,
+        val audioFormat: MediaFormat?,
         val mode: Int,
         /** The ring's buffer memory and its peak when the clip was cut (#131). */
         val bufferBytes: Long,
         val peakBytes: Long,
         val configKey: String,
         /** How full the ring was when the clip was cut (#153). */
-        val fill: jr.brian.commandpannel.privileged.ReplayFill?,
+        val fill: ReplayFill?,
     )
 
     companion object {

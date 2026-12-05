@@ -36,6 +36,7 @@ import jr.brian.commandpannel.ui.components.RingGaugeLayout
 import jr.brian.commandpannel.ui.theme.TccColorPalette
 import jr.brian.commandpannel.ui.theme.TccLookColors
 import jr.brian.commandpannel.ui.theme.aynDp
+import kotlin.math.min
 
 /*
  * Sticker Book renderers:
@@ -166,8 +167,8 @@ internal object StickerBookTile : LookTileRenderer {
  * share of the gauge so the rim never runs under the title and value text.
  */
 internal fun stickerDonutWidths(side: Float, rimPx: Float, trackPx: Float): Pair<Float, Float> {
-    val rim = kotlin.math.min(rimPx, side * 0.075f)
-    return rim to kotlin.math.min(trackPx, rim * 0.6f)
+    val rim = min(rimPx, side * 0.075f)
+    return rim to min(trackPx, rim * 0.6f)
 }
 
 internal object StickerBookGauge : LookGaugeRenderer {

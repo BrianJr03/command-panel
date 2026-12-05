@@ -1,6 +1,7 @@
 package jr.brian.commandpannel.system
 
 import jr.brian.commandpannel.system.update.SaveClipInstaller
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -11,7 +12,7 @@ class SaveClipInstallerTest {
 
     private fun release(vararg assets: Pair<String, String>) = JSONObject().put(
         "assets",
-        org.json.JSONArray(assets.map { (name, url) -> JSONObject().put("name", name).put("browser_download_url", url).put("size", 20126) }),
+        JSONArray(assets.map { (name, url) -> JSONObject().put("name", name).put("browser_download_url", url).put("size", 20126) }),
     )
 
     @Test

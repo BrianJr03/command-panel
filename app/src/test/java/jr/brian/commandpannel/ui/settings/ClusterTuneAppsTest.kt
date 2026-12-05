@@ -21,6 +21,7 @@ import jr.brian.commandpannel.system.CtProfileRef
 import jr.brian.commandpannel.system.CtTuningEdit
 import jr.brian.commandpannel.system.CtWriteOutcome
 import jr.brian.commandpannel.system.CtWriteResult
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -231,7 +232,7 @@ class ClusterTuneAppsTest {
         )
         val payload = ClusterTuneApps.payload(e, 120)
         assertEquals(expected, payload)
-        val custom = org.json.JSONObject(ClusterTuneJson.appSet("com.game.one", payload!!)!!).getJSONObject("custom")
+        val custom = JSONObject(ClusterTuneJson.appSet("com.game.one", payload!!)!!).getJSONObject("custom")
         val cpu = custom.getJSONArray("cpu")
         assertEquals(2, cpu.length())
         assertEquals(1_200_000L, cpu.getJSONObject(0).getLong("max_khz"))

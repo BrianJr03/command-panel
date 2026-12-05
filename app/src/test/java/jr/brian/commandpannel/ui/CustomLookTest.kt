@@ -5,12 +5,19 @@ import androidx.compose.ui.graphics.luminance
 import jr.brian.commandpannel.ui.theme.BackdropStyle
 import jr.brian.commandpannel.ui.theme.BundledFont
 import jr.brian.commandpannel.ui.theme.CardStyle
+import jr.brian.commandpannel.ui.theme.CustomCardParams
+import jr.brian.commandpannel.ui.theme.CustomGaugeParams
 import jr.brian.commandpannel.ui.theme.CustomLook
 import jr.brian.commandpannel.ui.theme.CustomLookJson
+import jr.brian.commandpannel.ui.theme.CustomNavParams
+import jr.brian.commandpannel.ui.theme.CustomRenderParams
+import jr.brian.commandpannel.ui.theme.FillKind
 import jr.brian.commandpannel.ui.theme.FontRef
+import jr.brian.commandpannel.ui.theme.GaugeKind
 import jr.brian.commandpannel.ui.theme.GaugeStyle
 import jr.brian.commandpannel.ui.theme.LabelCase
 import jr.brian.commandpannel.ui.theme.LookRef
+import jr.brian.commandpannel.ui.theme.NavIndicator
 import jr.brian.commandpannel.ui.theme.PinnedColors
 import jr.brian.commandpannel.ui.theme.ShapeDef
 import jr.brian.commandpannel.ui.theme.ShapeKind
@@ -143,12 +150,12 @@ class CustomLookTest {
 
     @Test
     fun `custom part params round trip and only reach the spec when a part is Custom`() {
-        val params = jr.brian.commandpannel.ui.theme.CustomRenderParams(
-            card = jr.brian.commandpannel.ui.theme.CustomCardParams(
-                fill = jr.brian.commandpannel.ui.theme.FillKind.GRADIENT, borderWidth = 2f, shadow = 4f, glow = true,
+        val params = CustomRenderParams(
+            card = CustomCardParams(
+                fill = FillKind.GRADIENT, borderWidth = 2f, shadow = 4f, glow = true,
             ),
-            gauge = jr.brian.commandpannel.ui.theme.CustomGaugeParams(kind = jr.brian.commandpannel.ui.theme.GaugeKind.BAR, thickness = 0.1f),
-            nav = jr.brian.commandpannel.ui.theme.CustomNavParams(jr.brian.commandpannel.ui.theme.NavIndicator.BLOCK),
+            gauge = CustomGaugeParams(kind = GaugeKind.BAR, thickness = 0.1f),
+            nav = CustomNavParams(NavIndicator.BLOCK),
         )
         val look = CustomLook(id = "c", name = "c", custom = params)
         assertNull(look.toSpec().custom)

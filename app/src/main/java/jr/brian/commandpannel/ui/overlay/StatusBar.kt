@@ -1,5 +1,10 @@
 package jr.brian.commandpannel.ui.overlay
 
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.pager.PagerState
 import jr.brian.commandpannel.R
 import androidx.compose.ui.res.stringResource
 import android.view.KeyEvent
@@ -45,7 +50,7 @@ fun StatusBar(
     actions: OverlayActions,
     modifier: Modifier = Modifier,
     /** The panel's pager (#97), whose page dots sit just right of the clock; null without one. */
-    pager: androidx.compose.foundation.pager.PagerState? = null,
+    pager: PagerState? = null,
     /** Fades the media buttons out while System Shade's media card shows the same ones (#123). */
     hideMediaControls: Boolean = false,
 ) {
@@ -63,10 +68,10 @@ fun StatusBar(
             if (state.mediaControls) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !hideMediaControls,
-                    enter = androidx.compose.animation.fadeIn() +
-                        androidx.compose.animation.expandHorizontally(expandFrom = Alignment.CenterHorizontally),
-                    exit = androidx.compose.animation.fadeOut() +
-                        androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.CenterHorizontally),
+                    enter = fadeIn() +
+                        expandHorizontally(expandFrom = Alignment.CenterHorizontally),
+                    exit = fadeOut() +
+                        shrinkHorizontally(shrinkTowards = Alignment.CenterHorizontally),
                     label = "headerMediaVisibility",
                 ) { MediaControls(state.musicActive, actions) }
             }

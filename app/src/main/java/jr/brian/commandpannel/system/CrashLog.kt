@@ -1,7 +1,9 @@
 package jr.brian.commandpannel.system
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
+import jr.brian.commandpannel.BuildConfig
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -46,13 +48,13 @@ object CrashLog {
     private fun write(context: Context, thread: Thread, error: Throwable) {
         val now = System.currentTimeMillis()
         val info = Info(
-            appVersion = jr.brian.commandpannel.BuildConfig.VERSION_NAME,
-            versionCode = jr.brian.commandpannel.BuildConfig.VERSION_CODE,
-            buildType = jr.brian.commandpannel.BuildConfig.BUILD_TYPE,
+            appVersion = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            buildType = BuildConfig.BUILD_TYPE,
             device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
-            android = android.os.Build.VERSION.RELEASE,
-            sdk = android.os.Build.VERSION.SDK_INT,
-            buildId = android.os.Build.DISPLAY,
+            android = Build.VERSION.RELEASE,
+            sdk = Build.VERSION.SDK_INT,
+            buildId = Build.DISPLAY,
             takenAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date(now)),
         )
         val dir = File(context.filesDir, DIR).apply { mkdirs() }

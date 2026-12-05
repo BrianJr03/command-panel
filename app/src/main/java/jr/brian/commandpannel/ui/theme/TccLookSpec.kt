@@ -7,7 +7,10 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
+import jr.brian.commandpannel.R
 import jr.brian.commandpannel.ui.components.ChamferShape
 import jr.brian.commandpannel.ui.components.SquircleShape
 
@@ -23,8 +26,8 @@ data class TileLookSpec(
     val buttonShape: Shape = CircleShape,
     val qsLabelFontSize: TextUnit = aynSp(10f),
     /** Nav-bar icon-box size and the gap above it, used by look nav renderers to place decorations. */
-    val navTileSize: androidx.compose.ui.unit.Dp = aynDp(44f),
-    val compactTopGap: androidx.compose.ui.unit.Dp = aynDp(4f),
+    val navTileSize: Dp = aynDp(44f),
+    val compactTopGap: Dp = aynDp(4f),
 )
 
 @Immutable
@@ -101,8 +104,8 @@ val CartridgeLookSpec: TccLookSpec = StockLookSpec.copy(
         card = CardStyle.BRUTALIST, tile = TileStyle.BRUTALIST, gauge = GaugeStyle.SEGMENT_METER,
         slider = SliderStyle.BRUTALIST, nav = NavStyle.INK_BLOCK, backdrop = BackdropStyle.PAPER_DOTS,
         header = HeaderStyle.INK_STRIP, labelFontFamily = TccCondensedFontFamily,
-        displayFontFamily = TccCondensedDisplayFontFamily, canvasFontRes = jr.brian.commandpannel.R.font.tcc_condensed_extrabold,
-        uppercaseLabels = true, outlineWidth = androidx.compose.ui.unit.Dp(3f), shadowOffset = androidx.compose.ui.unit.Dp(6f),
+        displayFontFamily = TccCondensedDisplayFontFamily, canvasFontRes = R.font.tcc_condensed_extrabold,
+        uppercaseLabels = true, outlineWidth = Dp(3f), shadowOffset = Dp(6f),
     ),
 )
 
@@ -117,8 +120,8 @@ val TacticalHudLookSpec: TccLookSpec = StockLookSpec.copy(
         card = CardStyle.CHAMFER_HUD, tile = TileStyle.HUD, gauge = GaugeStyle.SEGMENTED_ARC,
         slider = SliderStyle.SEGMENTED, nav = NavStyle.BRACKETS, backdrop = BackdropStyle.HUD_GRID,
         header = HeaderStyle.INDEXED_MONO, labelFontFamily = TccMonoFontFamily,
-        displayFontFamily = TccCondensedDisplayFontFamily, canvasFontRes = jr.brian.commandpannel.R.font.tcc_condensed_extrabold,
-        uppercaseLabels = true, labelLetterSpacing = androidx.compose.ui.unit.TextUnit(0.04f, androidx.compose.ui.unit.TextUnitType.Em),
+        displayFontFamily = TccCondensedDisplayFontFamily, canvasFontRes = R.font.tcc_condensed_extrabold,
+        uppercaseLabels = true, labelLetterSpacing = TextUnit(0.04f, TextUnitType.Em),
         glow = true, scanlines = true,
     ),
 )
@@ -154,7 +157,7 @@ val SegmentLcdLookSpec: TccLookSpec = StockLookSpec.copy(
         card = CardStyle.LCD_RECESSED, tile = TileStyle.LCD, gauge = GaugeStyle.LCD_BAR,
         slider = SliderStyle.LCD_SEGMENTS, nav = NavStyle.LCD_INVERT, backdrop = BackdropStyle.LCD_PIXEL_GRID,
         labelFontFamily = TccMonoFontFamily, displayFontFamily = TccSegmentFontFamily,
-        canvasFontRes = jr.brian.commandpannel.R.font.tcc_segment_bold, uppercaseLabels = true, ghostSegments = true,
+        canvasFontRes = R.font.tcc_segment_bold, uppercaseLabels = true, ghostSegments = true,
     ),
 )
 
@@ -181,7 +184,7 @@ val NeonArcadeLookSpec: TccLookSpec = StockLookSpec.copy(
     traits = LookTraits(
         card = CardStyle.NEON_TUBE, tile = TileStyle.NEON, gauge = GaugeStyle.NEON_RING,
         slider = SliderStyle.NEON_TUBE, nav = NavStyle.NEON_UNDERLINE, backdrop = BackdropStyle.SYNTH_GRID,
-        displayFontFamily = TccCondensedDisplayFontFamily, canvasFontRes = jr.brian.commandpannel.R.font.tcc_condensed_extrabold, glow = true,
+        displayFontFamily = TccCondensedDisplayFontFamily, canvasFontRes = R.font.tcc_condensed_extrabold, glow = true,
     ),
 )
 
@@ -196,7 +199,7 @@ val TerminalLookSpec: TccLookSpec = StockLookSpec.copy(
         card = CardStyle.TERMINAL_FRAME, tile = TileStyle.TERMINAL_ROW, gauge = GaugeStyle.ASCII_BAR,
         slider = SliderStyle.ASCII, nav = NavStyle.PROMPT_INVERT, backdrop = BackdropStyle.SOLID,
         header = HeaderStyle.TITLED_FRAME, labelFontFamily = TccMonoFontFamily, displayFontFamily = TccMonoFontFamily,
-        canvasFontRes = jr.brian.commandpannel.R.font.tcc_mono_bold, lowercaseLabels = true, snakeCaseLabels = true,
+        canvasFontRes = R.font.tcc_mono_bold, lowercaseLabels = true, snakeCaseLabels = true,
     ),
 )
 
@@ -210,7 +213,7 @@ val CockpitLookSpec: TccLookSpec = StockLookSpec.copy(
     traits = LookTraits(
         card = CardStyle.BEZEL, tile = TileStyle.SWITCH_LED, gauge = GaugeStyle.NEEDLE_DIAL,
         slider = SliderStyle.FADER, nav = NavStyle.LED_SWITCH, backdrop = BackdropStyle.SOLID,
-        displayFontFamily = TccMonoFontFamily, canvasFontRes = jr.brian.commandpannel.R.font.tcc_mono_bold,
+        displayFontFamily = TccMonoFontFamily, canvasFontRes = R.font.tcc_mono_bold,
     ),
 )
 
@@ -227,7 +230,7 @@ val StickerBookLookSpec: TccLookSpec = StockLookSpec.copy(
         card = CardStyle.STICKER_NOTE, tile = TileStyle.STICKER, gauge = GaugeStyle.STICKER_DONUT,
         slider = SliderStyle.STICKER, nav = NavStyle.STICKER, backdrop = BackdropStyle.PAPER_DOTS,
         labelFontFamily = TccRoundedFontFamily, displayFontFamily = TccRoundedFontFamily,
-        canvasFontRes = jr.brian.commandpannel.R.font.tcc_rounded_bold, backdropPatternAlpha = 0.5f,
+        canvasFontRes = R.font.tcc_rounded_bold, backdropPatternAlpha = 0.5f,
     ),
 )
 
@@ -242,7 +245,7 @@ val IndustrialLookSpec: TccLookSpec = StockLookSpec.copy(
         card = CardStyle.HAZARD_PLATE, tile = TileStyle.PLATE, gauge = GaugeStyle.RULER_BAR,
         slider = SliderStyle.RULER, nav = NavStyle.HAZARD_UNDERLINE, backdrop = BackdropStyle.SOLID,
         labelFontFamily = TccMonoFontFamily, displayFontFamily = TccStencilFontFamily,
-        canvasFontRes = jr.brian.commandpannel.R.font.tcc_stencil, uppercaseLabels = true,
+        canvasFontRes = R.font.tcc_stencil, uppercaseLabels = true,
     ),
 )
 
@@ -270,9 +273,9 @@ val ComicPanelLookSpec: TccLookSpec = StockLookSpec.copy(
         card = CardStyle.INK_PANEL, tile = TileStyle.STARBURST, gauge = GaugeStyle.PIE,
         slider = SliderStyle.INK, nav = NavStyle.STARBURST, backdrop = BackdropStyle.HALFTONE,
         labelFontFamily = TccComicFontFamily, displayFontFamily = TccComicFontFamily,
-        canvasFontRes = jr.brian.commandpannel.R.font.tcc_comic, uppercaseLabels = true,
-        labelLetterSpacing = androidx.compose.ui.unit.TextUnit(0.04f, androidx.compose.ui.unit.TextUnitType.Em),
-        outlineWidth = androidx.compose.ui.unit.Dp(3f),
+        canvasFontRes = R.font.tcc_comic, uppercaseLabels = true,
+        labelLetterSpacing = TextUnit(0.04f, TextUnitType.Em),
+        outlineWidth = Dp(3f),
     ),
 )
 
@@ -287,7 +290,7 @@ val Y2kChromeLookSpec: TccLookSpec = StockLookSpec.copy(
     traits = LookTraits(
         card = CardStyle.CHROME_RIM, tile = TileStyle.CHROME, gauge = GaugeStyle.CHROME_RING,
         slider = SliderStyle.CHROME, nav = NavStyle.FOIL_PILL, backdrop = BackdropStyle.SOLID,
-        displayFontFamily = TccChromeWideFontFamily, canvasFontRes = jr.brian.commandpannel.R.font.tcc_chrome_wide,
+        displayFontFamily = TccChromeWideFontFamily, canvasFontRes = R.font.tcc_chrome_wide,
     ),
 )
 
@@ -302,7 +305,7 @@ val EInkLookSpec: TccLookSpec = StockLookSpec.copy(
         card = CardStyle.HAIRLINE, tile = TileStyle.INK_OUTLINE, gauge = GaugeStyle.DITHER_BAR,
         slider = SliderStyle.DITHER, nav = NavStyle.UNDERLINE_ITALIC, backdrop = BackdropStyle.SOLID,
         labelFontFamily = TccSerifFontFamily, displayFontFamily = TccSerifFontFamily,
-        canvasFontRes = jr.brian.commandpannel.R.font.tcc_serif_regular, animate = false,
+        canvasFontRes = R.font.tcc_serif_regular, animate = false,
     ),
 )
 

@@ -1,6 +1,15 @@
 package jr.brian.commandpannel.system
 
+import android.content.BroadcastReceiver
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.provider.Settings
+import android.text.format.DateFormat
+import android.util.Log
+import android.view.Display
 import androidx.annotation.StringRes
+import jr.brian.commandpannel.MainActivity
 import jr.brian.commandpannel.R
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
@@ -19,16 +28,27 @@ import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import jr.brian.commandpannel.privileged.ClearTasksPolicy
 import jr.brian.commandpannel.privileged.PrivilegedAccess
+import jr.brian.commandpannel.privileged.ThorRgbController
+import jr.brian.commandpannel.service.AssistantService
 import jr.brian.commandpannel.system.SystemSettings.Keys
+import jr.brian.commandpannel.ui.overlay.ClusterTuneTuningModel
+import jr.brian.commandpannel.ui.overlay.CtApplyFeedback
 import jr.brian.commandpannel.ui.overlay.OverlayActions
 import jr.brian.commandpannel.ui.overlay.OverlayOnboarding
 import jr.brian.commandpannel.ui.overlay.OverlayOnboardingStep
+import jr.brian.commandpannel.ui.overlay.OverlayTab
 import jr.brian.commandpannel.ui.overlay.OverlayUiState
 import jr.brian.commandpannel.ui.overlay.PanelHints
 import jr.brian.commandpannel.ui.overlay.QuickTile
+import jr.brian.commandpannel.ui.settings.ClusterTunePrefs
+import jr.brian.commandpannel.ui.theme.LookRef
+import jr.brian.commandpannel.ui.theme.TccUiLook
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -92,14 +112,14 @@ class SettingsRepository(
         Keys.DISPLAY_MODE, Keys.FOCUS_LOCK, Keys.PERFORMANCE_MODE, Keys.FAN_MODE, Keys.FAN_SPEED, Keys.CONTROLLER_STYLE,
         Keys.CHARGING_SEPARATION, Keys.VIBRATE_ON, Keys.FORCE_LANDSCAPE, Keys.JOYSTICK_LIGHT, Keys.THEME_MODE,
         Keys.SECONDARY_VOLUME, Keys.DUAL_BRIGHTNESS, Keys.PEAK_REFRESH, Keys.SCREEN_BRIGHTNESS,
-        jr.brian.commandpannel.privileged.ThorRgbController.PICKER_COLOR_KEY,
+        ThorRgbController.PICKER_COLOR_KEY,
     )
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = refreshFromSettings()
     }
 
     // App-private prefs the companion app changes (tile roster, quick launch, tip, theme sync, …).
-    private val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         // The estimate's loop runs only while it's turned on.
         if (key == PREF_BATTERY_ESTIMATE && pollersRunning) batteryEstimate.sync()
         refreshFromSettings()
@@ -120,7 +140,7 @@ class SettingsRepository(
     // BOTTOM_WRITE_INTERVAL_MS, off the main thread and in order; the slider ignores its own echoes meanwhile.
     private val bottomThrottle = SteppedWriteThrottle(BOTTOM_WRITE_INTERVAL_MS)
     private val bottomGuard = VolumeEchoGuard(ECHO_HOLD_MS)
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val bottomWrites = Dispatchers.IO.limitedParallelism(1)
     private var bottomWritesInFlight = 0
     private val bottomFlush = Runnable { bottomThrottle.flush(now())?.let(::writeBottomLevel) }
@@ -131,7 +151,7 @@ class SettingsRepository(
     private val topGuard = VolumeEchoGuard(ECHO_HOLD_MS)
     private val topCatchUp = Runnable { refreshTopVolume() }
     private var volumeReceiverRegistered = false
-    private val volumeReceiver = object : android.content.BroadcastReceiver() {
+    private val volumeReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             if (intent.action != ACTION_VOLUME_CHANGED) return
             if (intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1) != AudioManager.STREAM_MUSIC) return
@@ -145,14 +165,14 @@ class SettingsRepository(
      * never run on the main thread: [offMain] runs them here, one at a time in the order they were asked for, so a
      * read-then-toggle can't race a second tap. Writes asked for before [start] (or after [stop]) still run.
      */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val rootWrites = Dispatchers.IO.limitedParallelism(1)
-    private val detached = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val detached = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Runs [block] on [rootWrites]; with [refreshAfter], refreshes the panel on the main thread once it's done. */
     private fun offMain(refreshAfter: Boolean = false, block: suspend () -> Unit) {
         writeScope().launch(rootWrites) {
-            runCatching { block() }.onFailure { android.util.Log.w("SettingsRepository", "root write failed", it) }
+            runCatching { block() }.onFailure { Log.w("SettingsRepository", "root write failed", it) }
             if (refreshAfter) main.post { refreshFromSettings() }
         }
     }
@@ -169,7 +189,7 @@ class SettingsRepository(
             context.contentResolver.registerContentObserver(settings.uriFor(it), false, observer)
         }
         listOf(GLOBAL_BLUETOOTH_ON, GLOBAL_ZEN_MODE).forEach {
-            context.contentResolver.registerContentObserver(android.provider.Settings.Global.getUriFor(it), false, observer)
+            context.contentResolver.registerContentObserver(Settings.Global.getUriFor(it), false, observer)
         }
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
         refreshFromSettings()
@@ -265,7 +285,7 @@ class SettingsRepository(
         PollTrace.state("running")
     }
 
-    private fun now() = android.os.SystemClock.uptimeMillis()
+    private fun now() = SystemClock.uptimeMillis()
 
     /** Called by the service on the main thread when the overlay is shown or hidden. */
     fun onOverlayVisibilityChanged(visible: Boolean) {
@@ -387,7 +407,7 @@ class SettingsRepository(
                 // Starts on its own until finished or skipped; keeps its step across refreshes.
                 onboardingStep = if (prefs.getBoolean(OverlayOnboarding.KEY_SEEN, false)) null
                     else it.onboardingStep ?: OverlayOnboardingStep.WELCOME,
-                clusterTuneSwipe = prefs.getBoolean(jr.brian.commandpannel.ui.settings.ClusterTunePrefs.SWIPE_PAGE, false),
+                clusterTuneSwipe = prefs.getBoolean(ClusterTunePrefs.SWIPE_PAGE, false),
                 systemShade = prefs.getBoolean(SystemShadePrefs.ENABLED, false),
                 clusterTuneInUse = ClusterTuneRepository.TILE_KEY in enabledTileKeys(),
                 clusterTune = clusterTune.ui.value,
@@ -396,13 +416,13 @@ class SettingsRepository(
         }
     }
 
-    private fun readNavTab(): jr.brian.commandpannel.ui.overlay.OverlayTab =
-        if (prefs.getString("overlay_nav_tab", null) == jr.brian.commandpannel.ui.overlay.OverlayTab.MODE.name)
-            jr.brian.commandpannel.ui.overlay.OverlayTab.MODE
-        else jr.brian.commandpannel.ui.overlay.OverlayTab.SETTINGS
+    private fun readNavTab(): OverlayTab =
+        if (prefs.getString("overlay_nav_tab", null) == OverlayTab.MODE.name)
+            OverlayTab.MODE
+        else OverlayTab.SETTINGS
 
     private fun refreshFast() {
-        val clock = SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", Locale.getDefault())
+        val clock = SimpleDateFormat(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", Locale.getDefault())
             .format(Date())
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -469,7 +489,7 @@ class SettingsRepository(
                 QuickSettingTileId.WIFI -> str(R.string.tile_name_wifi) to (wifiLevel() >= 0)
                 QuickSettingTileId.BLUETOOTH -> str(R.string.tile_name_bluetooth) to bluetoothEnabled()
                 QuickSettingTileId.DO_NOT_DISTURB -> str(R.string.tile_do_not_disturb) to doNotDisturbOn()
-                QuickSettingTileId.AIRPLANE -> str(R.string.tile_airplane_mode) to (android.provider.Settings.Global.getInt(context.contentResolver, "airplane_mode_on", 0) == 1)
+                QuickSettingTileId.AIRPLANE -> str(R.string.tile_airplane_mode) to (Settings.Global.getInt(context.contentResolver, "airplane_mode_on", 0) == 1)
                 QuickSettingTileId.KEEP_SCREEN_ON -> str(R.string.tile_keep_screen_on) to (settings.getInt("keep_screen_on", 0) == 1)
                 QuickSettingTileId.DOUBLE_TAP_HOME -> str(R.string.tile_double_tap_home) to (settings.getInt("prevent_press_home_accidentally", 0) == 1)
                 QuickSettingTileId.CHARGE_LIMIT_80 -> str(R.string.tile_charge_limit_80) to (settings.getInt("percent_80_charge_limit", 0) == 1)
@@ -555,11 +575,11 @@ class SettingsRepository(
 
     /** Whether the radio is on, connected or not (2 is on through airplane mode). Needs no Bluetooth permission. */
     private fun bluetoothEnabled(): Boolean =
-        android.provider.Settings.Global.getInt(context.contentResolver, GLOBAL_BLUETOOTH_ON, 0) != 0
+        Settings.Global.getInt(context.contentResolver, GLOBAL_BLUETOOTH_ON, 0) != 0
 
     /** `zen_mode` is a global setting, not one of the vendor's system keys. */
     private fun doNotDisturbOn(): Boolean =
-        android.provider.Settings.Global.getInt(context.contentResolver, GLOBAL_ZEN_MODE, 0) != 0
+        Settings.Global.getInt(context.contentResolver, GLOBAL_ZEN_MODE, 0) != 0
 
     // ---- OverlayActions (writes) ----
 
@@ -723,8 +743,8 @@ class SettingsRepository(
                 val enable = !prefs.getBoolean("replay_enabled", false)
                 prefs.edit().putBoolean("replay_enabled", enable).apply()
                 // Let the service's replay controller arm/disarm to match the pref.
-                jr.brian.commandpannel.service.AssistantService.control(
-                    context, jr.brian.commandpannel.service.AssistantService.ACTION_REPLAY_SET_ENABLED,
+                AssistantService.control(
+                    context, AssistantService.ACTION_REPLAY_SET_ENABLED,
                 )
             }
             // focus_lock, performance, fan, controller, theme, trigger_mode, screenshot → modal dialogs (in the overlay)
@@ -794,15 +814,15 @@ class SettingsRepository(
             return
         }
         clusterTune.applyTuningFromPanel(json) { outcome ->
-            val text = when (val f = jr.brian.commandpannel.ui.overlay.ClusterTuneTuningModel.feedback(outcome)) {
-                is jr.brian.commandpannel.ui.overlay.CtApplyFeedback.Applied -> f.adjusted.takeIf { it.isNotEmpty() }?.let {
-                    val summary = jr.brian.commandpannel.ui.overlay.ClusterTuneTuningModel.adjustedSummary(
+            val text = when (val f = ClusterTuneTuningModel.feedback(outcome)) {
+                is CtApplyFeedback.Applied -> f.adjusted.takeIf { it.isNotEmpty() }?.let {
+                    val summary = ClusterTuneTuningModel.adjustedSummary(
                         it, str(R.string.unit_ghz), str(R.string.unit_mhz),
                     )
                     context.getString(R.string.msg_clustertune_adjusted, summary)
                 }
-                jr.brian.commandpannel.ui.overlay.CtApplyFeedback.Conflict -> str(R.string.msg_clustertune_changed_elsewhere)
-                is jr.brian.commandpannel.ui.overlay.CtApplyFeedback.Failed ->
+                CtApplyFeedback.Conflict -> str(R.string.msg_clustertune_changed_elsewhere)
+                is CtApplyFeedback.Failed ->
                     if (f.status is ClusterTuneStatus.Failed) str(R.string.msg_clustertune_apply_failed)
                     else str(ClusterTuneTile.messageFor(f.status))
             }
@@ -826,13 +846,13 @@ class SettingsRepository(
         val t = Screenshotter.Target.entries.getOrElse(target) { Screenshotter.Target.BOTH }
         onHideOverlay()
         scope?.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(350) // let the overlay exit animation finish before capturing
+            delay(350) // let the overlay exit animation finish before capturing
             screenshotter.capture(t)
         }
     }
 
     private fun toggleAirplane() = offMain(refreshAfter = true) {
-        val on = android.provider.Settings.Global.getInt(context.contentResolver, "airplane_mode_on", 0) == 1
+        val on = Settings.Global.getInt(context.contentResolver, "airplane_mode_on", 0) == 1
         privileged.run("cmd", "connectivity", "airplane-mode", if (on) "disable" else "enable")
     }
 
@@ -893,7 +913,7 @@ class SettingsRepository(
         writeScope().launch(Dispatchers.IO) {
             delay(STICK_LED_FALLBACK_DELAY_MS) // let the daemon apply the key first
             if (!on || ambientLightShown() != false) {
-                jr.brian.commandpannel.privileged.ThorRgbController.setSticksLit(context, on)
+                ThorRgbController.setSticksLit(context, on)
             }
         }
     }
@@ -911,8 +931,8 @@ class SettingsRepository(
     private fun clearAllTasks() {
         onHideOverlay()
         scope?.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(300)
-            val policy = jr.brian.commandpannel.privileged.ClearTasksPolicy
+            delay(300)
+            val policy = ClearTasksPolicy
             val recents = policy.parseRecentsDump(privileged.run("dumpsys", "activity", "recents").orEmpty()) ?: return@launch
             val onScreen = policy.parseActivitiesDump(privileged.run("dumpsys", "activity", "activities").orEmpty()).orEmpty()
             val home = policy.parseHomeResolve(
@@ -948,21 +968,21 @@ class SettingsRepository(
             blankState = ScreenModeController.blankState(prefs),
             vendorMode = settings.getInt(Keys.DISPLAY_MODE, 0),
             bottomPresent = bottom != null,
-            bottomOn = bottom?.state == android.view.Display.STATE_ON,
+            bottomOn = bottom?.state == Display.STATE_ON,
         )
         if (refusal != null) {
-            android.util.Log.i(SWAP_TAG, "press: refused=${refusal.logName}")
+            Log.i(SWAP_TAG, "press: refused=${refusal.logName}")
             onToast(str(refusal.messageRes))
             return
         }
-        android.util.Log.i(SWAP_TAG, "press: guard=ok")
+        Log.i(SWAP_TAG, "press: guard=ok")
         onHideOverlay()
         onScreensSwapping()
         val excluded = prefs.getStringSet(SwapScreensPrefs.EXCLUDED, emptySet()).orEmpty().toSet()
         writeScope().launch(Dispatchers.IO) {
             delay(SWAP_HIDE_DELAY_MS) // let the panel's exit animation finish before the apps move
             val message = SwapScreensGuard.messageFor(screenSwap.swap(excluded))
-            android.util.Log.i(SWAP_TAG, "press: toast=${message?.logName ?: "none"}")
+            Log.i(SWAP_TAG, "press: toast=${message?.logName ?: "none"}")
             val text = when (message) {
                 null -> return@launch
                 is SwapScreensGuard.Message.Text -> str(message.res)
@@ -1026,7 +1046,7 @@ class SettingsRepository(
      */
     private fun musicActive(shown: Boolean): Boolean {
         val actual = audio.isMusicActive
-        if (android.os.SystemClock.uptimeMillis() < musicHoldUntil && actual != shown) return shown
+        if (SystemClock.uptimeMillis() < musicHoldUntil && actual != shown) return shown
         musicHoldUntil = 0L
         return actual
     }
@@ -1037,14 +1057,14 @@ class SettingsRepository(
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
         // Flip the icon now rather than on the next one-second refresh; the hold corrects it if the player didn't react.
         if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-            musicHoldUntil = android.os.SystemClock.uptimeMillis() + MUSIC_HOLD_MS
+            musicHoldUntil = SystemClock.uptimeMillis() + MUSIC_HOLD_MS
             _uiState.update { it.copy(musicActive = !it.musicActive) }
         }
     }
 
     // ---- System Shade (#117) ----
 
-    override fun shadeImage(id: String): android.graphics.Bitmap? = shade.image(id)
+    override fun shadeImage(id: String): Bitmap? = shade.image(id)
 
     override fun openShadeNotification(key: String) {
         if (shade.open(key)) onHideOverlay() else onToast(str(R.string.msg_shade_open_failed))
@@ -1079,14 +1099,14 @@ class SettingsRepository(
         _uiState.update { it.copy(layout = layout) }
     }
 
-    override fun setNavTab(tab: jr.brian.commandpannel.ui.overlay.OverlayTab) {
+    override fun setNavTab(tab: OverlayTab) {
         prefs.edit().putString("overlay_nav_tab", tab.name).apply()
         _uiState.update { it.copy(navTab = tab) }
     }
 
-    override fun setLook(look: jr.brian.commandpannel.ui.theme.TccUiLook) {
+    override fun setLook(look: TccUiLook) {
         // The pref listener restyles the overlay; the companion picks it up through its own listener.
-        CustomLookStore.select(prefs, jr.brian.commandpannel.ui.theme.LookRef.BuiltIn(look))
+        CustomLookStore.select(prefs, LookRef.BuiltIn(look))
     }
 
     override fun setOnboardingStep(step: OverlayOnboardingStep) {
@@ -1101,9 +1121,9 @@ class SettingsRepository(
     override fun launchCompanion(section: String?) {
         runCatching {
             context.startActivity(
-                Intent(context, jr.brian.commandpannel.MainActivity::class.java)
+                Intent(context, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                    .apply { section?.let { putExtra(jr.brian.commandpannel.MainActivity.EXTRA_SECTION, it) } },
+                    .apply { section?.let { putExtra(MainActivity.EXTRA_SECTION, it) } },
             )
         }
     }
@@ -1140,7 +1160,7 @@ class SettingsRepository(
      * When the "Sync overlay accent to stick LED" fork toggle is on, the Thor's ambient-LED color becomes the
      * overlay accent (inverted from the original theme→LED sync). Returns the opaque ARGB accent, or null when off.
      */
-    private fun readAccentOverride(): Int? = jr.brian.commandpannel.privileged.ThorRgbController
+    private fun readAccentOverride(): Int? = ThorRgbController
         .accentOverride(context, prefs.getBoolean("rgb_accent_sync", false))
 }
 

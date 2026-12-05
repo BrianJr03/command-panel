@@ -22,15 +22,18 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
@@ -48,6 +51,7 @@ import jr.brian.commandpannel.ui.theme.LocalTccColors
 import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
 import jr.brian.commandpannel.ui.theme.NavStyle
 import jr.brian.commandpannel.ui.theme.SliderStyle
+import jr.brian.commandpannel.ui.theme.TccColorPalette
 import jr.brian.commandpannel.ui.theme.aynDp
 import jr.brian.commandpannel.ui.theme.lookLabel
 import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
@@ -62,16 +66,16 @@ import kotlin.math.roundToInt
 enum class TccTileVariant { QUICK_SETTING, MODE, NAV_BAR }
 
 /** Stock tile circle background: a purple radial glow when selected, otherwise the flat fifth fill. */
-fun Modifier.tccTileBackground(colors: jr.brian.commandpannel.ui.theme.TccColorPalette, isRetroid: Boolean, selected: Boolean): Modifier =
+fun Modifier.tccTileBackground(colors: TccColorPalette, isRetroid: Boolean, selected: Boolean): Modifier =
     this.background(
-        if (selected) androidx.compose.ui.graphics.Brush.radialGradient(
+        if (selected) Brush.radialGradient(
             0f to colors.accent.copy(alpha = 0.40f),
             0.6f to colors.accent.copy(alpha = 0.18f),
             1f to Color.Transparent,
-        ) else androidx.compose.ui.graphics.SolidColor(colors.fifth),
+        ) else SolidColor(colors.fifth),
     )
 
-fun tccTileIconTint(colors: jr.brian.commandpannel.ui.theme.TccColorPalette, isRetroid: Boolean, selected: Boolean): Color =
+fun tccTileIconTint(colors: TccColorPalette, isRetroid: Boolean, selected: Boolean): Color =
     if (selected) Color.White else colors.secondary
 
 // ---------------------------------------------------------------------------------------------
@@ -121,7 +125,7 @@ internal class BuiltInNavRenderer private constructor(private val style: NavStyl
     }
 }
 
-private fun Modifier.drawBehindGlow(shape: Shape, color: Color, radius: androidx.compose.ui.unit.Dp): Modifier =
+private fun Modifier.drawBehindGlow(shape: Shape, color: Color, radius: Dp): Modifier =
     this.drawBehind { drawShapeGlow(shape, color, radius) }
 
 private fun Modifier.drawWithContentBrackets(c: Color): Modifier = this.drawWithContent {
@@ -161,7 +165,7 @@ internal class BuiltInSliderRenderer private constructor(private val style: Slid
     }
 
     @Composable
-    override fun Fill(p: SliderPaint, trackWidth: androidx.compose.ui.unit.Dp) {
+    override fun Fill(p: SliderPaint, trackWidth: Dp) {
         val colors = p.look.colors
         val lookColors = p.look.lookColors
         val spec = p.look.spec
@@ -171,8 +175,8 @@ internal class BuiltInSliderRenderer private constructor(private val style: Slid
             SliderStyle.GLOW_GRADIENT -> if (fraction > 0f) {
                 Box(
                     Modifier.width(trackWidth * fraction).fillMaxHeight().clip(spec.slider.trackShape).background(
-                        if (p.dimmed) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(fillColor, fillColor))
-                        else androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        if (p.dimmed) Brush.horizontalGradient(listOf(fillColor, fillColor))
+                        else Brush.horizontalGradient(
                             listOf(colors.accent.copy(alpha = 0.55f), colors.accent)
                         )
                     )
@@ -305,7 +309,7 @@ internal class BuiltInGaugeRenderer private constructor(private val style: Gauge
     }
 }
 
-private fun DrawScope.drawStockRing(fraction: Float, ringColor: Color, colors: jr.brian.commandpannel.ui.theme.TccColorPalette) {
+private fun DrawScope.drawStockRing(fraction: Float, ringColor: Color, colors: TccColorPalette) {
     val strokeWidth = size.minDimension * 0.055f
     val halfStroke = strokeWidth * 0.5f
     val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)

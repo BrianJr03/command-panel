@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jr.brian.commandpannel.R
@@ -172,7 +173,7 @@ private fun ClusterTuneStatusLine(status: ClusterTuneSectionStatus, model: Clust
     Text(
         clusterTuneStatusText(status),
         color = if (ready) p.accent else p.textSecondary,
-        fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, style = tccTextStyle(),
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold, style = tccTextStyle(),
     )
     val action: Pair<Int, () -> Unit>? = when (status) {
         ClusterTuneSectionStatus.NotInstalled -> R.string.settings_clustertune_get to model::openReleases

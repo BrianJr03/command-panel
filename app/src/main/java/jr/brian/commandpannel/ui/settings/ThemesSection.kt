@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui.settings
 
+import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -51,10 +52,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jr.brian.commandpannel.R
 import jr.brian.commandpannel.ui.theme.CustomLook
+import jr.brian.commandpannel.ui.theme.LookPackJson
 import jr.brian.commandpannel.ui.theme.LookRef
 import jr.brian.commandpannel.ui.theme.TccUiLook
 import jr.brian.commandpannel.ui.theme.lookLabel
 import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
+import java.net.URI
 
 /**
  * Companion "Themes" section: the active look with a live preview, the user's saved looks, and the built-in looks.
@@ -216,7 +219,7 @@ internal fun MyLooksHeaderCard(state: SettingsState, vm: SettingsViewModel, modi
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importLook) }
     Card(modifier) {
         // The file type and the folder in bold, so the name to look for and where to find it stand out.
-        val ext = jr.brian.commandpannel.ui.theme.LookPackJson.EXTENSION
+        val ext = LookPackJson.EXTENSION
         val folder = ThemeFolder.displayPath(ThemeFolder.THEMES)
         CardDescBold(stringResource(R.string.theme_share_desc, ext, folder), listOf(ext, folder))
         Spacer(Modifier.height(4.dp))
@@ -361,7 +364,7 @@ private fun FontDownloadCard(needs: FontNeeds, busy: Boolean, vm: SettingsViewMo
         CardTitle(stringResource(R.string.theme_fonts_download_title))
         CardDesc(stringResource(R.string.theme_fonts_download_desc))
         needs.downloadable.forEach { (file, src) ->
-            val host = runCatching { java.net.URI(src.url).host }.getOrNull().orEmpty()
+            val host = runCatching { URI(src.url).host }.getOrNull().orEmpty()
             InfoLine(stringResource(R.string.theme_fonts_download_item, file, host, src.license ?: stringResource(R.string.theme_license_unknown)))
         }
         Spacer(Modifier.height(4.dp))
@@ -419,7 +422,7 @@ internal fun SourceCard(source: ThemeSource, state: SettingsState, vm: SettingsV
             if (source.lastSync == 0L) stringResource(R.string.theme_repo_never_synced)
             else stringResource(
                 R.string.theme_repo_synced,
-                android.text.format.DateUtils.getRelativeTimeSpanString(source.lastSync).toString(),
+                DateUtils.getRelativeTimeSpanString(source.lastSync).toString(),
                 pluralStringResource(R.plurals.theme_pack_look_count, count, count),
             ),
         )

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.view.Display
+import jr.brian.commandpannel.BuildConfig
 import jr.brian.commandpannel.plugin.PanelPluginTrust
 import jr.brian.commandpannel.privileged.PrivilegedAccess
 import jr.brian.commandpannel.privileged.RootShell
@@ -87,7 +88,7 @@ object ThorKbmInstaller {
             const val FILE = "thorkbm_debug.properties"
 
             fun read(context: Context): DebugOverrides {
-                if (!jr.brian.commandpannel.BuildConfig.DEBUG) return DebugOverrides()
+                if (!BuildConfig.DEBUG) return DebugOverrides()
                 val text = runCatching { File(context.filesDir, FILE).readText() }.getOrNull() ?: return DebugOverrides()
                 return parse(text)
             }

@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -115,7 +116,7 @@ class SplitScreenOutput(private val context: Context, private val onUnavailable:
     @Composable
     override fun Content(player: Player, aspectRatio: Float, modifier: Modifier) {
         key(player) {
-            val split = androidx.compose.runtime.remember { SplitVideoRenderer() }
+            val split = remember { SplitVideoRenderer() }
             DisposableEffect(split) {
                 val window = LowerScreenWindow(context)
                 val started = split.start()

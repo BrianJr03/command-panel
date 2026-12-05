@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import jr.brian.commandpannel.CompanionPresence
 import jr.brian.commandpannel.R
 import jr.brian.commandpannel.system.OverlayLayout
 import jr.brian.commandpannel.ui.components.GamepadGlyph
@@ -143,7 +144,7 @@ internal fun OverlayOnboardingLayer(
     // The companion has to be up: it carries the gamepad keys here and follows the theme step. Whenever the
     // onboarding shows or moves on with it gone (the overlay opened on its own, or the user left), bring it back.
     LaunchedEffect(step) {
-        if (!jr.brian.commandpannel.CompanionPresence.resumed.value) onNeedCompanion()
+        if (!CompanionPresence.resumed.value) onNeedCompanion()
     }
     val motion = LocalTccLookSpec.current.traits.animate
     val colors = LocalTccColors.current

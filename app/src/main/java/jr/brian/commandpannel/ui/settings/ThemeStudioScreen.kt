@@ -1,5 +1,6 @@
 package jr.brian.commandpannel.ui.settings
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,10 +29,12 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +43,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import jr.brian.commandpannel.privileged.ThorRgbController
+import jr.brian.commandpannel.system.Prefs
+import jr.brian.commandpannel.ui.components.RingGauge
+import jr.brian.commandpannel.ui.components.TccCard
+import jr.brian.commandpannel.ui.components.TccIconButton
+import jr.brian.commandpannel.ui.components.TccTileVariant
 import jr.brian.commandpannel.ui.components.noRippleClickable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -53,11 +64,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jr.brian.commandpannel.R
 import androidx.compose.foundation.shape.RoundedCornerShape
+import jr.brian.commandpannel.ui.theme.TccColors
+import jr.brian.commandpannel.ui.theme.TccLookSpec
+import jr.brian.commandpannel.ui.theme.TccTheme
+import jr.brian.commandpannel.ui.theme.aynDp
+import jr.brian.commandpannel.ui.theme.lookLabel
 import jr.brian.commandpannel.ui.theme.resolveLookPalette
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import jr.brian.commandpannel.ui.overlay.arrange.LocalPreviewHighlight
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.focusGroup
@@ -145,7 +162,7 @@ internal fun ThemeStudioScreen(
     var historyTick by remember { mutableIntStateOf(0) }
     fun edit(next: CustomLook) {
         if (next == draft) return
-        history.record(draft, android.os.SystemClock.uptimeMillis())
+        history.record(draft, SystemClock.uptimeMillis())
         draft = next
         historyTick++
     }
@@ -153,14 +170,14 @@ internal fun ThemeStudioScreen(
     fun redo() { history.redo(draft)?.let { draft = it; historyTick++ } }
     var confirmDiscard by remember { mutableStateOf(false) }
     // The first time Studio opens, a tip says L3 / R3 undo and redo, since the buttons are icons only (#63).
-    val tipPrefs = jr.brian.commandpannel.system.Prefs.of(androidx.compose.ui.platform.LocalContext.current)
+    val tipPrefs = Prefs.of(LocalContext.current)
     var showUndoTip by remember { mutableStateOf(!tipPrefs.getBoolean(StudioUndoTip.KEY_SEEN, false)) }
     val dirty = draft != lastSaved
     val requestClose: () -> Unit = { if (draft != lastSaved) confirmDiscard = true else onClose() }
     LaunchedEffect(draft) { StudioDraft.look.value = draft }
     // Unsaved work is kept (half a second after the last change) in case the app closes; any normal exit forgets it.
     LaunchedEffect(draft, lastSaved) {
-        kotlinx.coroutines.delay(500)
+        delay(500)
         vm.persistStudioDraft(if (draft != lastSaved) draft else null)
     }
     DisposableEffect(Unit) {
@@ -174,14 +191,14 @@ internal fun ThemeStudioScreen(
     BackHandler(enabled = dirty) { confirmDiscard = true }
     LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
     // "Saved" is a moment's confirmation, not a status.
-    LaunchedEffect(message) { if (message != null) { kotlinx.coroutines.delay(3_000); message = null } }
+    LaunchedEffect(message) { if (message != null) { delay(3_000); message = null } }
     // Each category opens at its top, and Up from its first control brings the category bar back into view.
     val controlsScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(category) { controlsScroll.scrollTo(0) }
     val refocusCategory: () -> Unit = {
         scope.launch {
-            androidx.compose.runtime.withFrameNanos { }
+            withFrameNanos { }
             runCatching { categoryFocus.getValue(category).requestFocus() }
         }
     }
@@ -193,8 +210,8 @@ internal fun ThemeStudioScreen(
     }
     val savedMsg = stringResource(R.string.theme_saved)
     // The Thor's LED color, offered as an accent pick (read once; it's the system setting the LED picker writes).
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val ledColor = remember { jr.brian.commandpannel.privileged.ThorRgbController.accentOverride(context, syncEnabled = true) }
+    val context = LocalContext.current
+    val ledColor = remember { ThorRgbController.accentOverride(context, syncEnabled = true) }
     PaddedBringIntoView {
     Column(
         Modifier.fillMaxSize().then(backdrop).systemBarsPadding()
@@ -502,21 +519,21 @@ private val SAMPLED_PARTS = setOf(StudioPart.CARDS, StudioPart.TILES, StudioPart
 
 /** A chip-sized sample of [part] drawn with [spec] (the look with that option applied) in [colors]. */
 @Composable
-private fun PartSample(part: StudioPart, spec: jr.brian.commandpannel.ui.theme.TccLookSpec, colors: jr.brian.commandpannel.ui.theme.TccColors) {
-    jr.brian.commandpannel.ui.theme.TccTheme(colors) {
+private fun PartSample(part: StudioPart, spec: TccLookSpec, colors: TccColors) {
+    TccTheme(colors) {
         CompositionLocalProvider(LocalTccLookSpec provides spec) {
             when (part) {
-                StudioPart.CARDS -> jr.brian.commandpannel.ui.components.TccCard(Modifier.size(28.dp, 18.dp)) {}
-                StudioPart.TILES -> jr.brian.commandpannel.ui.components.TccIconButton(
+                StudioPart.CARDS -> TccCard(Modifier.size(28.dp, 18.dp)) {}
+                StudioPart.TILES -> TccIconButton(
                     "ic_qs_vibrate", "", circleSize = 20.dp, active = true, showLabel = false,
                 )
-                StudioPart.GAUGES -> jr.brian.commandpannel.ui.components.RingGauge(0.65f, colors.accent, "", "", "", Modifier.size(21.dp))
+                StudioPart.GAUGES -> RingGauge(0.65f, colors.accent, "", "", "", Modifier.size(21.dp))
                 // Nav highlights draw at a fixed size whatever the button's size (Jelly's capsule, Neon's underline), so
                 // draw one at full size and scale it into the chip instead of letting it spill over the label.
-                StudioPart.NAV -> FitSample(NAV_SAMPLE_W, NAV_SAMPLE_H, jr.brian.commandpannel.ui.theme.aynDp(64f), jr.brian.commandpannel.ui.theme.aynDp(40f)) {
-                    jr.brian.commandpannel.ui.components.TccIconButton(
-                        "ic_system_set", "", circleSize = jr.brian.commandpannel.ui.theme.aynDp(32f), active = true, showLabel = false,
-                        variant = jr.brian.commandpannel.ui.components.TccTileVariant.NAV_BAR,
+                StudioPart.NAV -> FitSample(NAV_SAMPLE_W, NAV_SAMPLE_H, aynDp(64f), aynDp(40f)) {
+                    TccIconButton(
+                        "ic_system_set", "", circleSize = aynDp(32f), active = true, showLabel = false,
+                        variant = TccTileVariant.NAV_BAR,
                     )
                 }
                 StudioPart.BACKDROP -> Box(
@@ -534,10 +551,10 @@ private val NAV_SAMPLE_H = 19.dp
 /** Lays [content] out at [naturalW] x [naturalH] and scales it down to fit a [width] x [height] slot. */
 @Composable
 private fun FitSample(
-    width: androidx.compose.ui.unit.Dp,
-    height: androidx.compose.ui.unit.Dp,
-    naturalW: androidx.compose.ui.unit.Dp,
-    naturalH: androidx.compose.ui.unit.Dp,
+    width: Dp,
+    height: Dp,
+    naturalW: Dp,
+    naturalH: Dp,
     content: @Composable () -> Unit,
 ) {
     val scale = minOf(width / naturalW, height / naturalH)
@@ -557,7 +574,7 @@ private fun FontControls(
     onMessage: (String) -> Unit,
     onChange: (CustomLook) -> Unit,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importFont(uri) { result ->
             result.onSuccess { onMessage(context.getString(R.string.theme_font_imported, it.displayName)) }
@@ -659,7 +676,7 @@ internal class ChipRowSelection {
     var selectedX by mutableStateOf<Int?>(null)
 }
 
-internal val LocalChipRowSelection = androidx.compose.runtime.compositionLocalOf<ChipRowSelection?> { null }
+internal val LocalChipRowSelection = compositionLocalOf<ChipRowSelection?> { null }
 
 /**
  * A single-line, horizontally scrolling row of chips (D-pad left/right walks it and scrolls the focused chip in). It
@@ -694,4 +711,4 @@ internal fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> U
 private val CHIP_ROW_INSET = 10.dp
 
 @Composable
-private fun lookLabelText(@StringRes res: Int): String = jr.brian.commandpannel.ui.theme.lookLabel(stringResource(res))
+private fun lookLabelText(@StringRes res: Int): String = lookLabel(stringResource(res))

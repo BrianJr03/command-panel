@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -124,7 +125,7 @@ private fun Color.toHsv(): FloatArray {
 
 private fun hsvColor(h: Float, s: Float, v: Float, alpha: Float = 1f): Color {
     val c = v * s
-    val x = c * (1f - kotlin.math.abs((h / 60f) % 2f - 1f))
+    val x = c * (1f - abs((h / 60f) % 2f - 1f))
     val m = v - c
     val (r, g, b) = when ((h / 60f).toInt().coerceIn(0, 5)) {
         0 -> Triple(c, x, 0f)

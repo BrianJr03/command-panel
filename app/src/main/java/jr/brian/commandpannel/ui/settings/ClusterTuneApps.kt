@@ -22,6 +22,7 @@ import jr.brian.commandpannel.system.CtGpuInfo
 import jr.brian.commandpannel.system.CtProfile
 import jr.brian.commandpannel.system.CtTuningEdit
 import jr.brian.commandpannel.system.CtWriteOutcome
+import jr.brian.commandpannel.system.Prefs
 import jr.brian.commandpannel.system.QuickLaunch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -412,7 +413,7 @@ class ClusterTuneAppsModel(
 
     /** The panel's "Allow lower limits" (#98) lifts the floor here too. */
     private fun allowLower(): Boolean =
-        jr.brian.commandpannel.system.Prefs.of(context).getBoolean(ClusterTuneRepository.PREF_ALLOW_LOWER, false)
+        Prefs.of(context).getBoolean(ClusterTuneRepository.PREF_ALLOW_LOWER, false)
 
     fun cpuSteps(policy: CtCpuPolicy): List<Long> = ClusterTuneApps.cpuSteps(policy, allowLower())
     fun gpuSteps(gpu: CtGpuInfo?): List<Long> = ClusterTuneApps.gpuSteps(gpu, allowLower())

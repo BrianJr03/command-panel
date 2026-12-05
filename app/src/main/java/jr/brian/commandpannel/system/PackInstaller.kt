@@ -9,6 +9,8 @@ import jr.brian.commandpannel.ui.theme.FontSource
 import jr.brian.commandpannel.ui.theme.LookPack
 import jr.brian.commandpannel.ui.theme.LookPackJson
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
@@ -123,7 +125,7 @@ internal object Http {
             // Redirects (raw.githubusercontent, CDNs) must stay on https.
             require(conn.url.protocol == "https") { "https only" }
             conn.inputStream.use { input ->
-                val out = java.io.ByteArrayOutputStream()
+                val out = ByteArrayOutputStream()
                 val buf = ByteArray(16 * 1024)
                 while (true) {
                     val n = input.read(buf)
@@ -145,7 +147,7 @@ internal object Http {
      * Streams [url] into [dest] (https only, redirects included), reporting `(bytesRead, totalOrMinus1)` as it goes.
      * Fails past [maxBytes]; a partial file is deleted on failure. Blocking; call off the main thread.
      */
-    fun download(url: String, dest: java.io.File, maxBytes: Long, onProgress: (Long, Long) -> Unit = { _, _ -> }) {
+    fun download(url: String, dest: File, maxBytes: Long, onProgress: (Long, Long) -> Unit = { _, _ -> }) {
         require(url.startsWith("https://")) { "https only" }
         val conn = URL(url).openConnection() as HttpURLConnection
         try {

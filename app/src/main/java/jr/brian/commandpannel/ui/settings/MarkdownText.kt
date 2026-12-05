@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -180,7 +181,7 @@ private fun LinkRow(index: Int, url: String, links: MarkdownLinks, content: @Com
     }
     val f = focusState()
     val shape = controlShape(8.dp)
-    androidx.compose.runtime.DisposableEffect(index) { onDispose { links.forget(index) } }
+    DisposableEffect(index) { onDispose { links.forget(index) } }
     Box(
         Modifier
             .onGloballyPositioned { links.moved(index, it.boundsInRoot()) }

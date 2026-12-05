@@ -1,15 +1,30 @@
 package jr.brian.commandpannel.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import jr.brian.commandpannel.ui.components.GamepadButton
+import jr.brian.commandpannel.ui.components.GamepadGlyph
 import jr.brian.commandpannel.ui.components.noRippleClickable
 import jr.brian.commandpannel.ui.components.tccCard
 import jr.brian.commandpannel.ui.components.tccLookBackdrop
 import jr.brian.commandpannel.ui.theme.LocalTccColors
 import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
+import jr.brian.commandpannel.ui.theme.TccUiLook
 import jr.brian.commandpannel.ui.theme.lookLabel
 import jr.brian.commandpannel.ui.theme.tccDisplayTextStyle
 import jr.brian.commandpannel.ui.theme.tccLookColors
@@ -78,6 +93,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import java.text.Collator
 import kotlin.math.abs
 import jr.brian.commandpannel.ui.components.SquircleShape
 import kotlin.math.min
@@ -133,7 +149,7 @@ internal fun Modifier.focusControl(focused: MutableState<Boolean>, onActivate: (
     // Reports this control's on-screen bounds to [LocalFocusedBounds] when it gains focus (pane D-pad handling).
     val tracker = LocalFocusedBounds.current
     val inPane = LocalInContentPane.current
-    val bounds = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+    val bounds = remember { arrayOfNulls<Rect>(1) }
     val requester = remember { FocusRequester() }
     onGloballyPositioned { bounds[0] = it.boundsInRoot() }
         .focusRequester(requester)
@@ -155,7 +171,7 @@ internal fun Modifier.focusControl(focused: MutableState<Boolean>, onActivate: (
 
 /** Bounds of the most recently focused companion control, so a pane can tell where a D-pad move landed. */
 internal class FocusedBounds {
-    var rect: androidx.compose.ui.geometry.Rect? = null
+    var rect: Rect? = null
     /** The control that last had focus inside the content pane (cleared when the section changes). */
     var lastInPane: FocusRequester? = null
 
@@ -167,9 +183,9 @@ internal class FocusedBounds {
 }
 
 /** True for content inside the settings pane, so its controls (not the rail's) are remembered for D-pad Right. */
-internal val LocalInContentPane = androidx.compose.runtime.staticCompositionLocalOf { false }
+internal val LocalInContentPane = staticCompositionLocalOf { false }
 
-internal val LocalFocusedBounds = androidx.compose.runtime.staticCompositionLocalOf<FocusedBounds?> { null }
+internal val LocalFocusedBounds = staticCompositionLocalOf<FocusedBounds?> { null }
 
 // ---- theming hooks ----
 // With "Companion follows overlay look" off, CompanionTheme provides the stock spec and the default palette, so
@@ -327,7 +343,7 @@ internal fun AccentSwitch(checked: Boolean, onChange: (Boolean) -> Unit) = Switc
 internal fun FocusRow(
     selected: Boolean,
     onClick: () -> Unit,
-    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    content: @Composable RowScope.() -> Unit,
 ) {
     val f = focusState()
     val shape = controlShape(12.dp)
@@ -382,7 +398,7 @@ internal fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
 internal fun AccentButton(
     text: String,
     enabled: Boolean = true,
-    glyph: jr.brian.commandpannel.ui.components.GamepadButton? = null,
+    glyph: GamepadButton? = null,
     onClick: () -> Unit,
 ) {
     val f = focusState()
@@ -399,7 +415,7 @@ internal fun AccentButton(
     ) {
         val fg = if (enabled) p.onAccent else p.textTertiary
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            glyph?.let { jr.brian.commandpannel.ui.components.GamepadGlyph(it, fg, tccTextStyle()) }
+            glyph?.let { GamepadGlyph(it, fg, tccTextStyle()) }
             Text(lookLabel(text), color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, style = tccTextStyle())
         }
     }
@@ -411,7 +427,7 @@ internal fun Chip(
     text: String,
     selected: Boolean = false,
     enabled: Boolean = true,
-    glyph: jr.brian.commandpannel.ui.components.GamepadButton? = null,
+    glyph: GamepadButton? = null,
     /**
      * Stays focusable (doing nothing) while disabled. For buttons that disable themselves while focused, like a
      * stepper's + at its maximum: a node that stops being focusable drops focus to the screen's first control.
@@ -439,7 +455,7 @@ internal fun Chip(
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            glyph?.let { jr.brian.commandpannel.ui.components.GamepadGlyph(it, fg, tccTextStyle()) }
+            glyph?.let { GamepadGlyph(it, fg, tccTextStyle()) }
             Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = tccTextStyle())
         }
     }
@@ -482,20 +498,20 @@ internal fun PaddedBringIntoView(margin: Dp = FOCUS_SCROLL_MARGIN, content: @Com
 
 /** Built-in looks in alphabetical order of their display names (locale-aware), for every look list in the companion. */
 @Composable
-internal fun sortedLooks(): List<jr.brian.commandpannel.ui.theme.TccUiLook> {
-    val res = androidx.compose.ui.platform.LocalContext.current.resources
+internal fun sortedLooks(): List<TccUiLook> {
+    val res = LocalContext.current.resources
     return remember(res.configuration) {
-        val collator = java.text.Collator.getInstance(res.configuration.locales[0])
-        jr.brian.commandpannel.ui.theme.TccUiLook.entries.sortedWith(compareBy(collator) { res.getString(it.labelRes) })
+        val collator = Collator.getInstance(res.configuration.locales[0])
+        TccUiLook.entries.sortedWith(compareBy(collator) { res.getString(it.labelRes) })
     }
 }
 
 /** Sorts option pairs by their label resource's text (locale-aware). */
 @Composable
 internal fun <T> sortedByLabel(options: List<Pair<T, Int>>): List<Pair<T, Int>> {
-    val res = androidx.compose.ui.platform.LocalContext.current.resources
+    val res = LocalContext.current.resources
     return remember(options, res.configuration) {
-        val collator = java.text.Collator.getInstance(res.configuration.locales[0])
+        val collator = Collator.getInstance(res.configuration.locales[0])
         options.sortedWith(compareBy(collator) { res.getString(it.second) })
     }
 }
@@ -510,11 +526,11 @@ internal fun <T> sortedByLabel(options: List<Pair<T, Int>>): List<Pair<T, Int>> 
 internal fun GamepadTextField(
     value: String,
     onValueChange: (String) -> Unit,
-    textStyle: androidx.compose.ui.text.TextStyle,
+    textStyle: TextStyle,
     modifier: Modifier = Modifier,
     placeholder: String? = null,
-    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
-    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     verticalPadding: Dp = 10.dp,
 ) {
     var editing by remember { mutableStateOf(false) }
@@ -522,7 +538,7 @@ internal fun GamepadTextField(
     val outer = focusState()
     val outerRequester = remember { FocusRequester() }
     val fieldRequester = remember { FocusRequester() }
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val shape = controlShape(10.dp)
     val active = outer.value || editing
     fun stopEditing() {
@@ -537,7 +553,7 @@ internal fun GamepadTextField(
         }
     }
     // Newer Android routes Back through the back dispatcher rather than key events; catch it there too.
-    androidx.activity.compose.BackHandler(enabled = editing) { stopEditing() }
+    BackHandler(enabled = editing) { stopEditing() }
     Box(
         modifier.clip(shape)
             .background(if (active) p.surfaceHigh else p.surfaceHigh.copy(alpha = 0.5f))
@@ -547,12 +563,12 @@ internal fun GamepadTextField(
             .padding(horizontal = 12.dp, vertical = verticalPadding),
     ) {
         if (value.isEmpty() && placeholder != null) Text(placeholder, color = p.textTertiary, style = textStyle)
-        androidx.compose.foundation.text.BasicTextField(
+        BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
             textStyle = textStyle,
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
+            cursorBrush = SolidColor(p.accent),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             modifier = Modifier.fillMaxWidth()
@@ -587,7 +603,7 @@ internal fun GamepadTextField(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Modifier.bringIntoViewOnFocus(): Modifier {
-    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val requester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     return this
         .bringIntoViewRequester(requester)
@@ -603,19 +619,19 @@ internal fun Modifier.bringIntoViewOnFocus(): Modifier {
  *   than jumping to whatever control happens to be nearest on another row.
  */
 @Composable
-internal fun Modifier.paneDpadNavigation(scroll: androidx.compose.foundation.ScrollState, onLeaveLeft: () -> Unit): Modifier {
+internal fun Modifier.paneDpadNavigation(scroll: ScrollState, onLeaveLeft: () -> Unit): Modifier {
     val scope = rememberCoroutineScope()
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val focusManager = LocalFocusManager.current
     val tracker = LocalFocusedBounds.current
     return onKeyEvent { e ->
         val direction = when (e.key) {
-            Key.DirectionUp -> androidx.compose.ui.focus.FocusDirection.Up
-            Key.DirectionDown -> androidx.compose.ui.focus.FocusDirection.Down
-            Key.DirectionLeft -> androidx.compose.ui.focus.FocusDirection.Left
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            Key.DirectionLeft -> FocusDirection.Left
             else -> return@onKeyEvent false
         }
         if (e.type == KeyEventType.KeyDown) {
-            if (direction == androidx.compose.ui.focus.FocusDirection.Left) {
+            if (direction == FocusDirection.Left) {
                 val before = tracker?.rect
                 val leaving = tracker?.lastInPane
                 val scrollBefore = scroll.value
@@ -631,7 +647,7 @@ internal fun Modifier.paneDpadNavigation(scroll: androidx.compose.foundation.Scr
                     onLeaveLeft()
                 }
             } else if (!focusManager.moveFocus(direction)) {
-                scope.launch { scroll.animateScrollTo(if (direction == androidx.compose.ui.focus.FocusDirection.Up) 0 else scroll.maxValue) }
+                scope.launch { scroll.animateScrollTo(if (direction == FocusDirection.Up) 0 else scroll.maxValue) }
             }
         }
         // Handled here (moved, scrolled or sent to the rail), so default navigation doesn't move focus a second time.

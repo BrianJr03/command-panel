@@ -1,11 +1,14 @@
 package jr.brian.commandpannel.ui.overlay
 
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.res.stringResource
 import jr.brian.commandpannel.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import jr.brian.commandpannel.overlay.LocalOverlayPanelSettled
 import jr.brian.commandpannel.ui.components.noRippleClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,17 +89,17 @@ fun DebugDialogRequests(onOpen: (OverlayDialogKind) -> Unit) {
 /** Logs a node's bounds on screen (debug builds), once per change. */
 internal fun Modifier.debugBounds(name: String): Modifier = if (!BuildConfig.DEBUG) this else composed {
     var last by remember { mutableStateOf("") }
-    val coords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     fun log() {
         val c = coords[0]?.takeIf { it.isAttached } ?: return
         val b = c.boundsInWindow()
         val text = "${b.left.toInt()},${b.top.toInt()},${b.right.toInt()},${b.bottom.toInt()}"
-        if (text != last) { last = text; android.util.Log.d(OverlayDebug.TAG, "bounds $name=$text") }
+        if (text != last) { last = text; Log.d(OverlayDebug.TAG, "bounds $name=$text") }
     }
     // The panel slides in as a layer, which doesn't re-run onGloballyPositioned: log again once it has settled, or a
     // node that never relayouts (the ClusterTune lock) keeps its mid-slide bounds.
-    val settled = jr.brian.commandpannel.overlay.LocalOverlayPanelSettled.current?.value
-    androidx.compose.runtime.LaunchedEffect(settled) { if (settled == true) log() }
+    val settled = LocalOverlayPanelSettled.current?.value
+    LaunchedEffect(settled) { if (settled == true) log() }
     onGloballyPositioned { c -> coords[0] = c; log() }
 }
 

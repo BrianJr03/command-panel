@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.TextUnitType
 import jr.brian.commandpannel.R
 import jr.brian.commandpannel.ui.components.ChamferShape
 import jr.brian.commandpannel.ui.components.SquircleShape
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -370,12 +371,12 @@ object CustomLookJson {
 
     fun decodeList(json: String?): List<CustomLook> {
         if (json.isNullOrBlank()) return emptyList()
-        val arr = runCatching { org.json.JSONArray(json) }.getOrNull() ?: return emptyList()
+        val arr = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
         return (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::decode) }
     }
 
     fun encodeList(looks: List<CustomLook>): String =
-        org.json.JSONArray().apply { looks.forEach { put(encode(it)) } }.toString()
+        JSONArray().apply { looks.forEach { put(encode(it)) } }.toString()
 
     private fun ShapeDef.toJson() = JSONObject().put("kind", kind.name).put("size", size.toDouble())
 
