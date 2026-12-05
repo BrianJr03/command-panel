@@ -110,7 +110,7 @@ enum class QuickSettingTileId(
         REPLAY_BUFFER -> R.string.tile_name_replay_buffer
         REPLAY_STUDIO -> R.string.tile_name_replay_studio
         STICK_LED -> R.string.text_joystick_lights
-        KEYBOARD -> R.string.virtual_keyboard_text
+        KEYBOARD -> R.string.tile_name_thorkbm
         BACKGROUND_IMAGE -> R.string.tile_name_background_image
         CLUSTER_TUNE -> R.string.tile_clustertune_name
         SWAP_SCREENS -> R.string.tile_name_swap_screens

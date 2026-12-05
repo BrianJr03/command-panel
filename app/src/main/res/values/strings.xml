@@ -221,6 +221,7 @@
     <string name="tile_name_background_image">Background</string>
     <string name="tile_name_swap_screens">Swap Screens</string>
     <string name="tile_name_keyboard_switcher">Keyboard Switcher</string>
+    <string name="tile_name_thorkbm">ThorKBM</string>
     <string name="tile_category_stock">Stock</string>
     <string name="tile_category_android">Android System</string>
     <string name="tile_category_tools">Tools</string>
@@ -395,7 +396,7 @@
     <string name="settings_thorkbm_nav_title">Show in nav bar</string>
     <string name="settings_thorkbm_nav_desc">ThorKBM\'s button in the panel\'s nav bar. The Keyboard tile opens it either way.</string>
     <string name="settings_thorkbm_nav_unavailable">The nav bar button comes with a ThorKBM that has plugin mode (2.3.0 or newer). Once one is installed, you can hide it here.</string>
-    <string name="settings_thorkbm_tile_title">Keyboard tile</string>
+    <string name="settings_thorkbm_tile_title">ThorKBM tile</string>
     <string name="settings_thorkbm_tile_desc">A tile in the panel that opens ThorKBM. The same switch as in Tiles.</string>
     <!-- Keyboard: per-app keyboard (#157) -->
     <string name="settings_per_app_kb_header">Per-app keyboard</string>

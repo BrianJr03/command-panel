@@ -507,7 +507,7 @@ class SettingsRepository(
                 QuickSettingTileId.REPLAY_BUFFER -> str(R.string.tile_replay_buffer) to prefs.getBoolean("replay_enabled", false)
                 QuickSettingTileId.REPLAY_STUDIO -> str(R.string.tile_replay_studio) to false
                 QuickSettingTileId.STICK_LED -> str(R.string.text_joystick_lights) to light
-                QuickSettingTileId.KEYBOARD -> str(R.string.virtual_keyboard_text) to false
+                QuickSettingTileId.KEYBOARD -> str(R.string.tile_name_thorkbm) to false
                 QuickSettingTileId.BACKGROUND_IMAGE ->
                     str(R.string.tile_background_image) to BackgroundImageTile.active(background, prefs.getBoolean(BackgroundImageTile.PREF, true))
                 QuickSettingTileId.CLUSTER_TUNE -> {
