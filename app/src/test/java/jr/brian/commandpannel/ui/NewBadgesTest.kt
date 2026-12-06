@@ -160,11 +160,13 @@ class NewBadgesTest {
         assertTrue(s.sectionNew(replay))
         s = s.copy(seen = s.seen + s.keysAt(autoDelete))
         assertFalse(s.sectionNew(replay))
-        // Extras still holds the later ClusterTune and System Shade sections until they are seen.
+        // Extras still holds the later ClusterTune, System Shade and Per-app sections until they are seen.
         assertTrue(s.groupNew(RailGroup.EXTRAS))
         s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(SettingsCategory.CLUSTERTUNE)))
         assertTrue(s.groupNew(RailGroup.EXTRAS))
         s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(SettingsCategory.SYSTEM_SHADE)))
+        assertTrue(s.groupNew(RailGroup.EXTRAS))
+        s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(SettingsCategory.PER_APP)))
         assertFalse(s.groupNew(RailGroup.EXTRAS))
         // A fresh install of the Replay Studio release shows nothing from it.
         val upToStudio = NewItems.ALL.filter { it.since <= 17 }
@@ -197,6 +199,9 @@ class NewBadgesTest {
         assertTrue(s.groupNew(RailGroup.EXTRAS))
         s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(shade)))
         assertFalse(s.sectionNew(shade))
+        // The later Per-app section (#160) keeps Extras new until it is seen too.
+        assertTrue(s.groupNew(RailGroup.EXTRAS))
+        s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(SettingsCategory.PER_APP)))
         assertFalse(s.groupNew(RailGroup.EXTRAS))
         // Focusing Nav Bar on the rail doesn't clear the card inside it.
         s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(navBar)))
@@ -205,10 +210,29 @@ class NewBadgesTest {
         assertFalse(s.sectionNew(navBar))
         assertFalse(s.groupNew(RailGroup.PANEL))
         // A fresh install of this release shows neither.
-        assertEquals(24, NewBadgeState.firstBaseline(versionCode = 23, upgraded = false))
+        val upToClusterTune = NewItems.ALL.filter { it.since <= 24 }
+        assertEquals(24, NewBadgeState.firstBaseline(versionCode = 23, upgraded = false, items = upToClusterTune))
         assertFalse(NewBadgeState(baseline = 24).sectionNew(clusterTune))
         assertFalse(NewBadgeState(baseline = 24).sectionNew(navBar))
         assertFalse(NewBadgeState(baseline = 24).sectionNew(SettingsCategory.SYSTEM_SHADE))
+    }
+
+    @Test
+    fun `0_17_1 users see the Per-app section, which rolls up to Extras and clears once seen`() {
+        val perApp = SettingsCategory.PER_APP
+        assertEquals(30, NewItems.ALL.single { it.place == NewPlace.Section(perApp) }.since)
+        var s = NewBadgeState(baseline = 29)
+        // Nothing older shows to someone on 0.17.1.
+        assertFalse(s.sectionNew(KEYBOARD))
+        assertFalse(s.sectionNew(SettingsCategory.CLUSTERTUNE))
+        assertTrue(s.sectionNew(perApp))
+        assertTrue(s.groupNew(RailGroup.EXTRAS))
+        s = s.copy(seen = s.seen + s.keysAt(NewPlace.Section(perApp)))
+        assertFalse(s.sectionNew(perApp))
+        assertFalse(s.groupNew(RailGroup.EXTRAS))
+        // A fresh install of this release doesn't show it.
+        assertEquals(30, NewBadgeState.firstBaseline(versionCode = 29, upgraded = false))
+        assertFalse(NewBadgeState(baseline = 30).sectionNew(perApp))
     }
 
     @Test

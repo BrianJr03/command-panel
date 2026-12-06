@@ -50,6 +50,9 @@ object NewItems {
      */
     internal const val V_CLUSTERTUNE_DOCK = 24
 
+    /** versionCode of the release after 0.17.1: the Per-app section (#160). */
+    internal const val V_PER_APP = 30
+
     val ALL: List<NewItem> = buildList {
         // The grouped rail itself: each group header is new.
         RailGroup.entries.forEach { add(NewItem("group:${it.key}", V_GROUPED_RAIL, NewPlace.Group(it))) }
@@ -64,6 +67,7 @@ object NewItems {
         add(NewItem("section:clustertune", V_CLUSTERTUNE_DOCK, NewPlace.Section(SettingsCategory.CLUSTERTUNE)))
         add(NewItem("card:app_dock", V_CLUSTERTUNE_DOCK, NewPlace.Card(SettingsCategory.NAV_BAR, CARD_APP_DOCK)))
         add(NewItem("section:system_shade", V_CLUSTERTUNE_DOCK, NewPlace.Section(SettingsCategory.SYSTEM_SHADE)))
+        add(NewItem("section:per_app", V_PER_APP, NewPlace.Section(SettingsCategory.PER_APP)))
     }
 }
 
