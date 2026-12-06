@@ -68,7 +68,9 @@ helper_stop() { sh_dev am broadcast -a jr.brian.commandpannel.action.DEBUG_HELPE
 helper_start() { sh_dev am broadcast -a jr.brian.commandpannel.action.DEBUG_HELPER_START -p "$PKG" >/dev/null; }
 # The helper publishes "<package>.root_helper" in ServiceManager while it runs (HelperProtocol.serviceName).
 helper_up() { sh_dev service list | grep -qF "$PKG.root_helper"; }
-keyguard_up() { sh_dev dumpsys window | grep -m1 isKeyguardShowing | grep -q true; }
+# mKeyguardShowing from `dumpsys activity activities`, not `dumpsys window` (a stale per-display copy there can say
+# isKeyguardShowing=true while unlocked on the Thor, #161).
+keyguard_up() { local d; d="$(sh_dev dumpsys activity activities)"; grep -qE '^ *mKeyguardShowing=true' <<< "$d"; }
 # The top screen's status bar strip and the whole frame of a top screencap, as "strip|frame" mean RGB.
 top_means() {
   local w; w="$(sh_dev wm size -d "$TOP_ID" | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)"

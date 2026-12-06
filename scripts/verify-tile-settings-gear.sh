@@ -233,9 +233,14 @@ long_press() {
   check "the jump ran: replay REPLAY_BUFFER_SWITCH" wait_for 4 'jumped_to replay REPLAY_BUFFER_SWITCH'
   jump_log | grep "jump:" | tail -1 | sed 's/^/      /'
   sleep 1.5
-  # The section's subtitle; the Tiles section never shows it.
-  if dump; then check "Replay Buffer opened" grep -q "Save clips of what just happened" "$OUT_DIR/ui.xml"
-  else fail "no UI dump after the long press"; fi
+  # Like the gamepad steps: focus lands on the Replay Buffer card. The section's subtitle sits at the top of the
+  # pane, scrolled away by the jump, so it isn't in the dump. "other:" rules out focus still on the Tiles row.
+  read_focus
+  case "$KIND" in
+    other:*"Replay Buffer"*) pass "Replay Buffer opened with focus on \"Replay Buffer\"" ;;
+    nodump:) fail "no UI dump after the long press" ;;
+    *) fail "Replay Buffer opened with focus on \"Replay Buffer\" (focus: $KIND)" ;;
+  esac
   check "the long press didn't turn the tile on or off" test "$(tiles_pref)" = "$before"
   top_shot replay-landed
 }

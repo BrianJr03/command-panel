@@ -388,7 +388,9 @@ screen_off_checks() {
 
 # The lock screen is showing (captured first: see screen_awake). Sections that need the panel skip while it is.
 LOCKED=false
-keyguard_up() { local w; w="$(sh_dev dumpsys window)"; [[ "$w" == *"isKeyguardShowing=true"* ]]; }
+# mKeyguardShowing from `dumpsys activity activities`, not `dumpsys window` (a stale per-display copy there can say
+# isKeyguardShowing=true while unlocked on the Thor, #161).
+keyguard_up() { local d; d="$(sh_dev dumpsys activity activities)"; grep -qE '^ *mKeyguardShowing=true' <<< "$d"; }
 skip_if_locked() {
   if $LOCKED || keyguard_up; then
     LOCKED=true

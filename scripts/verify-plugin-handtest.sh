@@ -93,7 +93,9 @@ plugin_windows() { windows_on "$BOTTOM" | grep -cE "package=$PLUGIN_PKG$|^ThorKb
 stock_windows() { windows_on "$BOTTOM" | grep -c "com.odin.dualscreen.assistant"; }
 display_mode() { sh_dev settings get system dual_screen_display_mode; }
 # Each reads the whole dump first: with pipefail, a grep that stops early (-q, -m1) would fail the check at random.
-keyguard_showing() { local d; d="$(sh_dev dumpsys window)"; echo "$d" | grep 'isKeyguardShowing=' | grep -q 'isKeyguardShowing=true'; }
+# mKeyguardShowing from `dumpsys activity activities`, not `dumpsys window` (a stale per-display copy there can say
+# isKeyguardShowing=true while unlocked on the Thor, #161).
+keyguard_showing() { local d; d="$(sh_dev dumpsys activity activities)"; grep -qE '^ *mKeyguardShowing=true' <<< "$d"; }
 interactive() { local d; d="$(sh_dev dumpsys power)"; [ -n "$(echo "$d" | grep 'mWakefulness=Awake')" ]; }
 log_has() { echo "$LOG" | grep -q "$1"; }
 log_order() {

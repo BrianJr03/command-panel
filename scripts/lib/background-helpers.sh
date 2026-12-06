@@ -28,7 +28,11 @@ pref() { sh_dev run-as "$PKG" cat "$PREFS" | grep "name=\"$1\"" | grep -oE '(val
 tile_pref() { local v; v="$(pref background_image_on)"; echo "${v:-true}"; }
 service_up() { sh_dev dumpsys activity services "$PKG" | grep -q AssistantService; }
 start_service() { sh_dev am start -W -n "$COMPANION" --display 0 >/dev/null; wait_for 15 service_up; }
-keyguard_up() { local d; d="$(sh_dev dumpsys window)"; echo "$d" | grep 'isKeyguardShowing=' | grep -q 'isKeyguardShowing=true'; }
+# Exit 0 while the lock screen is up. Reads the KeyguardController's mKeyguardShowing from `dumpsys activity
+# activities`, not `dumpsys window`: on the Thor that prints each display twice, and a stale copy can say
+# isKeyguardShowing=true while the device is unlocked (#161). Read into a variable first, so grep -q quitting early
+# can't SIGPIPE the adb pipe and turn a match into a failure under pipefail.
+keyguard_up() { local d; d="$(sh_dev dumpsys activity activities)"; grep -qE '^ *mKeyguardShowing=true' <<< "$d"; }
 
 # The app focused on the top screen (display 0); keys are only sent when it isn't the release Command Panel.
 focused_top() {

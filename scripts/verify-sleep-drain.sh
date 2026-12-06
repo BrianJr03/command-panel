@@ -67,7 +67,9 @@ wait_for() { local n="$1" i; shift; for i in $(seq 1 "$n"); do if eval "$*"; the
 pref() { sh_dev run-as "$PKG" cat "$PREFS" | grep "name=\"$1\"" | grep -o 'value="[^"]*"' | cut -d'"' -f2; }
 service_up() { sh_dev dumpsys activity services "$PKG" | has AssistantService; }
 interactive() { sh_dev dumpsys power | has 'mWakefulness=Awake|Display Power: state=ON'; }
-keyguard_up() { sh_dev dumpsys window | has 'isKeyguardShowing=true'; }
+# mKeyguardShowing from `dumpsys activity activities`, not `dumpsys window` (a stale per-display copy there can say
+# isKeyguardShowing=true while unlocked on the Thor, #161).
+keyguard_up() { sh_dev dumpsys activity activities | has '^ *mKeyguardShowing=true'; }
 
 # ---- processes and threads -------------------------------------------------------------------------------------------
 
