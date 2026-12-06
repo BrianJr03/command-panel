@@ -292,6 +292,8 @@
     <string name="settings_cat_experimental_desc">Features still being tested</string>
     <string name="settings_cat_replay_desc">Save clips of what just happened, from the overlay, a double press or TCP SC</string>
     <string name="settings_cat_keyboard_desc">Get ThorKBM, the keyboard and mouse app for the Thor</string>
+    <string name="settings_cat_per_app">Per-app</string>
+    <string name="settings_cat_per_app_desc">Rules that follow the app you\'re using</string>
     <string name="settings_cat_clustertune">ClusterTune</string>
     <string name="settings_cat_clustertune_desc">Switch ClusterTune\'s CPU and GPU profiles from the panel</string>
     <string name="settings_cat_system_shade">System Shade</string>
@@ -398,7 +400,7 @@
     <string name="settings_thorkbm_nav_unavailable">The nav bar button comes with a ThorKBM that has plugin mode (2.3.0 or newer). Once one is installed, you can hide it here.</string>
     <string name="settings_thorkbm_tile_title">ThorKBM tile</string>
     <string name="settings_thorkbm_tile_desc">A tile in the panel that opens ThorKBM. The same switch as in Tiles.</string>
-    <!-- Keyboard: per-app keyboard (#157) -->
+    <!-- Per-app: per-app keyboard (#157, #160) -->
     <string name="settings_per_app_kb_header">Per-app keyboard</string>
     <string name="settings_per_app_kb_title">Keyboard by app</string>
     <string name="settings_per_app_kb_desc">Switch to the keyboard you pick while an app has focus, on either screen. Leaving it puts your keyboard back. If you change the keyboard yourself while in the app, yours stays.</string>
@@ -1351,6 +1353,7 @@
     <string name="tour_default_repo_body">Command Panel follows the TCP Themes repo from the start, so new looks show up on their own as they\'re added. Find them under Themes → Packs, or remove the repo here if you\'d rather not.</string>
     <string name="tour_builtin_body">All the looks that ship with Command Panel. Pick one to apply it to the overlay right away.</string>
     <string name="tour_keyboard_body">Get ThorKBM, the keyboard and trackpad app for the Thor, and choose whether the panel shows its nav bar button and Keyboard tile.</string>
+    <string name="tour_per_app_body">Set things that change with the app you\'re using. Each card here follows the app that has focus.</string>
     <string name="tour_per_app_kb_body">Pick a keyboard for an app, and Command Panel switches to it while that app has focus, then puts yours back when you leave.</string>
     <string name="tour_thorkbm_body">Install ThorKBM here once and it keeps itself up to date. After that, the card shows which version you have, and Open starts it.</string>
     <string name="tour_clustertune_body">Use ClusterTune from the panel, if you have it: a tile to switch profiles, a page to tune limits, and settings for each game.</string>

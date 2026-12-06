@@ -34,7 +34,7 @@ import jr.brian.commandpannel.ui.theme.LocalTccLookSpec
  */
 internal fun tileSettingsJump(tile: QuickSettingTileId): PaneJump? = when (tile) {
     QuickSettingTileId.KEYBOARD -> PaneJump(SettingsCategory.KEYBOARD, TourSpot.THORKBM)
-    QuickSettingTileId.KEYBOARD_SWITCHER -> PaneJump(SettingsCategory.KEYBOARD, TourSpot.PER_APP_KEYBOARD)
+    QuickSettingTileId.KEYBOARD_SWITCHER -> PaneJump(SettingsCategory.PER_APP, TourSpot.PER_APP_KEYBOARD)
     QuickSettingTileId.REPLAY_BUFFER -> PaneJump(SettingsCategory.REPLAY, TourSpot.REPLAY_BUFFER_SWITCH)
     QuickSettingTileId.REPLAY_STUDIO -> PaneJump(SettingsCategory.REPLAY, TourSpot.REPLAY_STUDIO)
     QuickSettingTileId.CLUSTER_TUNE -> PaneJump(SettingsCategory.CLUSTERTUNE, TourSpot.CLUSTERTUNE_SECTION)

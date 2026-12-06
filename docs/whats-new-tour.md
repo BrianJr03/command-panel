@@ -11,7 +11,7 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Spot: none
   - Callout: Add the Keyboard Switcher tile under Tiles, then tap it on the panel to switch to your next keyboard. The tile shows the keyboard you're using.
 - **Per-app keyboard** (#157)
-  - Where: Keyboard section, Per-app keyboard card (after In the panel)
+  - Where: Per-app section, Per-app keyboard card
   - Spot: PER_APP_KEYBOARD
   - Callout: Pick a keyboard for an app, and Command Panel switches to it while that app has focus, then puts yours back when you leave.
 - **Jump to a tile's settings** (#158)

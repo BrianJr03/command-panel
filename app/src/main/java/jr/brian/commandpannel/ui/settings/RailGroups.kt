@@ -8,6 +8,7 @@ import jr.brian.commandpannel.ui.settings.SettingsCategory.DIAGNOSTICS
 import jr.brian.commandpannel.ui.settings.SettingsCategory.EXPERIMENTAL
 import jr.brian.commandpannel.ui.settings.SettingsCategory.KEYBOARD
 import jr.brian.commandpannel.ui.settings.SettingsCategory.NAV_BAR
+import jr.brian.commandpannel.ui.settings.SettingsCategory.PER_APP
 import jr.brian.commandpannel.ui.settings.SettingsCategory.QUICK_TOGGLES
 import jr.brian.commandpannel.ui.settings.SettingsCategory.REPLAY
 import jr.brian.commandpannel.ui.settings.SettingsCategory.SYSTEM_SHADE
@@ -22,7 +23,7 @@ enum class RailGroup(val key: String, @StringRes val titleRes: Int, val sections
     PANEL("panel", R.string.settings_group_panel, listOf(NAV_BAR, QUICK_TOGGLES)),
     LOOK("look", R.string.settings_group_look, listOf(APPEARANCE, THEMES)),
     STUDIO_GROUP("studios", R.string.settings_group_studio, listOf(STUDIO)),
-    EXTRAS("extras", R.string.settings_group_extras, listOf(REPLAY, KEYBOARD, CLUSTERTUNE, SYSTEM_SHADE)),
+    EXTRAS("extras", R.string.settings_group_extras, listOf(REPLAY, KEYBOARD, PER_APP, CLUSTERTUNE, SYSTEM_SHADE)),
     ADVANCED("advanced", R.string.settings_group_advanced, listOf(DIAGNOSTICS, EXPERIMENTAL));
 
     /**

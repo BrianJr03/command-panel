@@ -114,6 +114,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Draw
@@ -193,6 +194,7 @@ private enum class NavItem(val category: SettingsCategory, val icon: ImageVector
     STUDIO(SettingsCategory.STUDIO, Icons.Rounded.AutoAwesome, R.string.settings_cat_studio_desc),
     REPLAY(SettingsCategory.REPLAY, Icons.Rounded.Videocam, R.string.settings_cat_replay_desc),
     KEYBOARD(SettingsCategory.KEYBOARD, Icons.Rounded.Keyboard, R.string.settings_cat_keyboard_desc),
+    PER_APP(SettingsCategory.PER_APP, Icons.Rounded.Apps, R.string.settings_cat_per_app_desc),
     CLUSTERTUNE(SettingsCategory.CLUSTERTUNE, Icons.Rounded.Speed, R.string.settings_cat_clustertune_desc),
     SYSTEM_SHADE(SettingsCategory.SYSTEM_SHADE, Icons.Rounded.Notifications, R.string.settings_cat_system_shade_desc),
     DIAGNOSTICS(SettingsCategory.DIAGNOSTICS, Icons.Rounded.MonitorHeart, R.string.settings_cat_diagnostics_desc),
@@ -450,6 +452,7 @@ internal fun SettingsContent(
                     openReplayStudio()
                 }
                 SettingsCategory.KEYBOARD -> KeyboardSection(state, vm)
+                SettingsCategory.PER_APP -> PerAppSection(vm)
                 SettingsCategory.CLUSTERTUNE -> ClusterTuneSection(state, vm)
                 SettingsCategory.SYSTEM_SHADE -> SystemShadeSection(vm)
                 SettingsCategory.DIAGNOSTICS -> Diagnostics(state, vm)
@@ -1479,24 +1482,11 @@ private fun ThorKbmCard(state: SettingsState, vm: SettingsViewModel) {
  * only that one has a nav bar button; otherwise one line says why instead of a disabled switch, which the D-pad would
  * skip. The tile switch always shows: without ThorKBM the tile opens this section to install it.
  */
-/** Extras → Keyboard: ThorKBM, its panel toggles and per-app keyboards (#157), whose picker and chooser take over while open. */
+/** Extras → Keyboard: ThorKBM and its panel toggles. */
 @Composable
 private fun KeyboardSection(state: SettingsState, vm: SettingsViewModel) {
-    val perApp by vm.perAppKeyboard.state.collectAsState()
-    val perAppFocus = rememberSwapExcludedFocus()
-    DisposableEffect(Unit) {
-        vm.perAppKeyboard.refresh()
-        onDispose { vm.perAppKeyboard.closeSubViews() }
-    }
-    when {
-        perApp.pickerOpen -> PerAppKeyboardPicker(perApp, vm.perAppKeyboard, perAppFocus)
-        perApp.chooser != null -> PerAppKeyboardChooserView(perApp, vm.perAppKeyboard, perAppFocus)
-        else -> {
-            ThorKbmCard(state, vm)
-            ThorKbmPanelToggles(state, vm)
-            PerAppKeyboardCard(perApp, vm.perAppKeyboard, perAppFocus)
-        }
-    }
+    ThorKbmCard(state, vm)
+    ThorKbmPanelToggles(state, vm)
 }
 
 @Composable

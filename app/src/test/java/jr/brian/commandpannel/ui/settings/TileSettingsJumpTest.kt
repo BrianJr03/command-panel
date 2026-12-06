@@ -14,7 +14,7 @@ class TileSettingsJumpTest {
 
     private val expected = mapOf(
         QuickSettingTileId.KEYBOARD to PaneJump(SettingsCategory.KEYBOARD, TourSpot.THORKBM),
-        QuickSettingTileId.KEYBOARD_SWITCHER to PaneJump(SettingsCategory.KEYBOARD, TourSpot.PER_APP_KEYBOARD),
+        QuickSettingTileId.KEYBOARD_SWITCHER to PaneJump(SettingsCategory.PER_APP, TourSpot.PER_APP_KEYBOARD),
         QuickSettingTileId.REPLAY_BUFFER to PaneJump(SettingsCategory.REPLAY, TourSpot.REPLAY_BUFFER_SWITCH),
         QuickSettingTileId.REPLAY_STUDIO to PaneJump(SettingsCategory.REPLAY, TourSpot.REPLAY_STUDIO),
         QuickSettingTileId.CLUSTER_TUNE to PaneJump(SettingsCategory.CLUSTERTUNE, TourSpot.CLUSTERTUNE_SECTION),

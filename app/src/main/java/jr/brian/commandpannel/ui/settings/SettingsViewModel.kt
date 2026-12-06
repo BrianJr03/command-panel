@@ -129,6 +129,7 @@ enum class SettingsCategory(val key: String, @StringRes val titleRes: Int) {
     STUDIO("studio", R.string.settings_cat_studio),
     REPLAY("replay", R.string.settings_cat_replay),
     KEYBOARD("keyboard", R.string.virtual_keyboard_text),
+    PER_APP("per_app", R.string.settings_cat_per_app),
     CLUSTERTUNE("clustertune", R.string.settings_cat_clustertune),
     SYSTEM_SHADE("system_shade", R.string.settings_cat_system_shade),
     DIAGNOSTICS("diagnostics", R.string.settings_cat_diagnostics),
@@ -1928,7 +1929,8 @@ class SettingsViewModel @Inject constructor(
         // Waits (paused at its first step) while the overlay's onboarding is on screen.
         if (overlayOnboardingOnScreen) { pausedTourStep = 0; pausedTourWhatsNew = whatsNew; return }
         // A section's cards are hidden while one of its pickers or editors is open, so a spot would vanish: close
-        // Quick Launch's and the app dock's pickers (Nav Bar) and ClusterTune's per-app picker and editor.
+        // Quick Launch's and the app dock's pickers (Nav Bar), Swap Screens' picker (General), Per-app keyboard's
+        // picker and chooser (Per-app) and ClusterTune's per-app picker and editor.
         appDock.closePicker()
         swapExcluded.closePicker()
         perAppKeyboard.closeSubViews()

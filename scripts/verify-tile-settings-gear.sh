@@ -11,7 +11,7 @@
 #   - no gear shows while focus is on a row without one, and only the focused row's gear shows on a row with one;
 #   - Swap Screens (gamepad): D-pad Right from its row reaches the gear, Left goes back to the row, Right again and A
 #     on the gear opens General with focus on the Swap Screens card's first link;
-#   - Keyboard Switcher (gamepad): the same, opening Keyboard with focus on "Switch keyboards by app";
+#   - Keyboard Switcher (gamepad): the same, opening Per-app with focus on "Switch keyboards by app";
 #   - Replay Buffer (touch): a long press on the row opens Replay Buffer, and the tile isn't turned on or off;
 #   - the saved tile list (qs_enabled_tiles) is the same at the end as at the start.
 # Gamepad keys go to display 0 only while the debug companion is in front there (key() checks before each one), and A
@@ -151,7 +151,7 @@ top_shot no-gear
 
 gamepad_jump "Swap Screens" "General" general SWAP_SCREENS_EXCLUDED "Add the Swap Screens tile" swap
 check "the saved tiles didn't change" test "$(tiles_pref)" = "$TILES_START"
-gamepad_jump "Keyboard Switcher" "Keyboard" keyboard PER_APP_KEYBOARD "Switch keyboards by app" kbswitch
+gamepad_jump "Keyboard Switcher" "Per-app" per_app PER_APP_KEYBOARD "Switch keyboards by app" kbswitch
 check "the saved tiles didn't change" test "$(tiles_pref)" = "$TILES_START"
 
 step "Replay Buffer (touch long press)"

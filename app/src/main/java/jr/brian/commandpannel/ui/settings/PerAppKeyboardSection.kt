@@ -27,8 +27,8 @@ import jr.brian.commandpannel.R
 import jr.brian.commandpannel.ui.theme.tccTextStyle
 
 /*
- * Extras → Keyboard → Per-app keyboard (#157): the card, its app picker and its keyboard chooser. The picker and the
- * chooser replace the Keyboard section while open (like Swap Screens' picker); B or Back returns to the row or to
+ * Extras → Per-app → Per-app keyboard (#157, #160): the card, its app picker and its keyboard chooser. The picker and the
+ * chooser replace the Per-app section while open (like Swap Screens' picker); B or Back returns to the row or to
  * Add an app. The focus requesters are [SwapExcludedFocus]'s (a row per package, and Add). The pane already scrolls
  * focus in through `PaddedBringIntoView`.
  */

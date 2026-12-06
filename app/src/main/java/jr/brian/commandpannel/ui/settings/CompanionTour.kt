@@ -102,7 +102,7 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     RAIL(false),
     /** The header of the group holding the selected section. */
     RAIL_GROUP(false),
-    RAIL_GENERAL(false), RAIL_NAV_BAR(false), RAIL_TILES(false), RAIL_APPEARANCE(false), RAIL_THEMES(false), RAIL_STUDIO(false), RAIL_REPLAY(false), RAIL_KEYBOARD(false), RAIL_CLUSTERTUNE(false), RAIL_SYSTEM_SHADE(false), RAIL_DIAGNOSTICS(false), RAIL_EXPERIMENTAL(false),
+    RAIL_GENERAL(false), RAIL_NAV_BAR(false), RAIL_TILES(false), RAIL_APPEARANCE(false), RAIL_THEMES(false), RAIL_STUDIO(false), RAIL_REPLAY(false), RAIL_KEYBOARD(false), RAIL_PER_APP(false), RAIL_CLUSTERTUNE(false), RAIL_SYSTEM_SHADE(false), RAIL_DIAGNOSTICS(false), RAIL_EXPERIMENTAL(false),
     REPLACE_STOCK, OVERLAY_EXTRAS, SHOW_NEW_DOTS, BACKUP, UPDATES, PREVIEW,
     /** General's last card, Crash reports. */
     CRASH_REPORTS,
@@ -121,7 +121,7 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     TILE_LABELS, TILE_ORDER, TILE_PICKER,
     /** General's Swap Screens card, the apps it leaves alone (#144). */
     SWAP_SCREENS_EXCLUDED,
-    /** Keyboard's Per-app keyboard card (#157). */
+    /** Per-app's Per-app keyboard card (#157, moved from Keyboard in #160). */
     PER_APP_KEYBOARD,
     /** Tiles' Swap Screens row and Nav Bar's Swap screens button switch, where the Swap Screens card's links land. */
     SWAP_SCREENS_TILE, SWAP_SCREENS_NAV_BUTTON,
@@ -150,6 +150,7 @@ internal enum class TourSpot(val inPane: Boolean = true) {
             SettingsCategory.STUDIO -> RAIL_STUDIO
             SettingsCategory.REPLAY -> RAIL_REPLAY
             SettingsCategory.KEYBOARD -> RAIL_KEYBOARD
+            SettingsCategory.PER_APP -> RAIL_PER_APP
             SettingsCategory.CLUSTERTUNE -> RAIL_CLUSTERTUNE
             SettingsCategory.SYSTEM_SHADE -> RAIL_SYSTEM_SHADE
             SettingsCategory.DIAGNOSTICS -> RAIL_DIAGNOSTICS
@@ -187,6 +188,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
     val studio = SettingsCategory.STUDIO
     val replay = SettingsCategory.REPLAY
     val keyboard = SettingsCategory.KEYBOARD
+    val perApp = SettingsCategory.PER_APP
     val clusterTune = SettingsCategory.CLUSTERTUNE
     val systemShade = SettingsCategory.SYSTEM_SHADE
     val diagnostics = SettingsCategory.DIAGNOSTICS
@@ -247,7 +249,9 @@ internal val TOUR_STEPS: List<TourStep> = run {
 
         sectionIntro(keyboard, R.string.tour_keyboard_body),
         TourStep(keyboard, TourSpot.THORKBM, R.string.settings_thorkbm_title, R.string.tour_thorkbm_body),
-        TourStep(keyboard, TourSpot.PER_APP_KEYBOARD, R.string.settings_per_app_kb_title, R.string.tour_per_app_kb_body),
+
+        sectionIntro(perApp, R.string.tour_per_app_body),
+        TourStep(perApp, TourSpot.PER_APP_KEYBOARD, R.string.settings_per_app_kb_title, R.string.tour_per_app_kb_body),
 
         sectionIntro(clusterTune, R.string.tour_clustertune_body),
         TourStep(clusterTune, TourSpot.CLUSTERTUNE_SECTION, R.string.settings_clustertune_title, R.string.tour_clustertune_section_body),
