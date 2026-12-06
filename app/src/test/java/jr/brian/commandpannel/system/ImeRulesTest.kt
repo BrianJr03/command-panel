@@ -1,11 +1,9 @@
 package jr.brian.commandpannel.system
 
 import jr.brian.commandpannel.privileged.ClearTasksPolicy
-import jr.brian.commandpannel.privileged.helper.FocusedTask
-import jr.brian.commandpannel.system.ImeRules.Action
-import jr.brian.commandpannel.system.ImeRules.State
+import jr.brian.commandpannel.system.PerAppSwitch.Action
+import jr.brian.commandpannel.system.PerAppSwitch.State
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,7 +34,7 @@ class ImeRulesTest {
 
     @Test
     fun `the home screen counts as an app without a rule`() {
-        assertTrue(ImeRules.counts("com.android.launcher3", ClearTasksPolicy.ACTIVITY_TYPE_HOME, 1))
+        assertTrue(FocusedApps.counts("com.android.launcher3", ClearTasksPolicy.ACTIVITY_TYPE_HOME, 1))
         assertEquals(Action.Restore(gboard), fg("com.android.launcher3", futo, State(gboard, futo)).action)
     }
 
@@ -132,52 +130,6 @@ class ImeRulesTest {
     @Test
     fun `turning the feature off restores like leaving`() {
         assertEquals(Action.Restore(gboard), ImeRules.leave(State(gboard, futo), enabled, futo).action)
-    }
-
-    @Test
-    fun `ignored apps and floating windows don't count`() {
-        for (pkg in listOf(
-            "jr.brian.commandpannel", "jr.brian.commandpannel.debug", "com.android.systemui",
-            "com.odin.dualscreen.assistant", "jr.brian.thorkbm", "jr.brian.thorkbm.debug",
-        )) assertFalse(pkg, ImeRules.counts(pkg, ClearTasksPolicy.ACTIVITY_TYPE_STANDARD, 1))
-        assertFalse(ImeRules.counts("com.video", ClearTasksPolicy.ACTIVITY_TYPE_STANDARD, FocusedTask.WINDOWING_MODE_PINNED))
-        assertFalse(ImeRules.counts("com.video", ClearTasksPolicy.ACTIVITY_TYPE_STANDARD, FocusedTask.WINDOWING_MODE_FREEFORM))
-        assertFalse(ImeRules.counts("com.android.launcher3", ClearTasksPolicy.ACTIVITY_TYPE_RECENTS, 1))
-        assertFalse(ImeRules.counts("", ClearTasksPolicy.ACTIVITY_TYPE_STANDARD, 1))
-        assertTrue(ImeRules.counts("com.game", ClearTasksPolicy.ACTIVITY_TYPE_STANDARD, 1))
-        // The usage-stats fallback knows neither.
-        assertTrue(ImeRules.counts("com.game", -1, -1))
-    }
-
-    @Test
-    fun `focus settles only after the delay, and each app is reported once`() {
-        val d = FocusDebounce(300)
-        assertNull(d.offer("com.game", 0))
-        assertNull(d.offer("com.game", 250))
-        assertEquals("com.game", d.offer("com.game", 300))
-        assertNull(d.offer("com.game", 600))
-    }
-
-    @Test
-    fun `a quick hop through an app never reports it`() {
-        val d = FocusDebounce(300)
-        d.offer("com.browser", 0)
-        assertEquals("com.browser", d.offer("com.browser", 300))
-        assertNull(d.offer("com.game", 400))
-        assertNull(d.offer("com.browser", 550))
-        // Back on the one already reported: nothing new.
-        assertNull(d.offer("com.browser", 900))
-        assertNull(d.offer("com.notes", 1000))
-        assertEquals("com.notes", d.offer("com.notes", 1300))
-    }
-
-    @Test
-    fun `reset reports the focused app again`() {
-        val d = FocusDebounce(300)
-        d.offer("com.game", 0)
-        assertEquals("com.game", d.offer("com.game", 300))
-        d.reset()
-        assertEquals("com.game", d.offer("com.game", 350))
     }
 
     @Test

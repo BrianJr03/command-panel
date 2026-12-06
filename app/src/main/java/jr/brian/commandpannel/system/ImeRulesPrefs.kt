@@ -11,10 +11,10 @@ object ImeRulesPrefs {
     /** The rules: a JSON object of package name to keyboard id (`package/class`). */
     const val RULES = "per_app_keyboard_rules"
 
-    /** [ImeRules.State.restorePoint]. */
+    /** [PerAppSwitch.State.restorePoint]. */
     const val RESTORE_POINT = "per_app_keyboard_restore"
 
-    /** [ImeRules.State.lastSet]. */
+    /** [PerAppSwitch.State.lastSet]. */
     const val LAST_SET = "per_app_keyboard_last_set"
 
     /** Parses [RULES]; a broken or missing value is no rules. Pure, so it's unit tested. */
@@ -48,11 +48,11 @@ object ImeRulesPrefs {
         prefs.edit().putBoolean(ENABLED, on).commit()
     }
 
-    fun state(prefs: SharedPreferences): ImeRules.State =
-        ImeRules.State(prefs.getString(RESTORE_POINT, null), prefs.getString(LAST_SET, null))
+    fun state(prefs: SharedPreferences): PerAppSwitch.State =
+        PerAppSwitch.State(prefs.getString(RESTORE_POINT, null), prefs.getString(LAST_SET, null))
 
     /** Written with `commit`, so a crash right after a switch still knows what to put back. */
-    fun saveState(prefs: SharedPreferences, state: ImeRules.State) {
+    fun saveState(prefs: SharedPreferences, state: PerAppSwitch.State) {
         if (state == state(prefs)) return
         prefs.edit().apply {
             if (state.restorePoint != null) putString(RESTORE_POINT, state.restorePoint) else remove(RESTORE_POINT)

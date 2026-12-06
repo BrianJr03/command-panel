@@ -2,7 +2,7 @@ package jr.brian.commandpannel.ui.settings
 
 import android.content.Context
 import android.content.SharedPreferences
-import jr.brian.commandpannel.system.ImeRules
+import jr.brian.commandpannel.system.FocusedApps
 import jr.brian.commandpannel.system.ImeRulesPrefs
 import jr.brian.commandpannel.system.ImeSwitcher
 import jr.brian.commandpannel.system.QuickLaunch
@@ -168,7 +168,7 @@ class PerAppKeyboardModel(
 
     private fun filtered(apps: List<SwapPickerApp>?, query: String): List<SwapPickerApp>? =
         // Apps that never count as focused (Command Panel, SystemUI, ThorKBM, ...) aren't offered.
-        apps?.let { SwapExcludedApps.pickable(it, _state.value.packages + ImeRules.IGNORED, query) }
+        apps?.let { SwapExcludedApps.pickable(it, _state.value.packages + FocusedApps.IGNORED, query) }
 
     private fun labelOf(pkg: String): String? {
         val pm = context.packageManager

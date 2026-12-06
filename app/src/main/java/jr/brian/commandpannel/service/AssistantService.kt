@@ -38,6 +38,7 @@ import jr.brian.commandpannel.privileged.ReplayTarget
 import jr.brian.commandpannel.replay.studio.PREF_PLAY_ON_SOURCE_SCREEN
 import jr.brian.commandpannel.system.BackgroundImageDebug
 import jr.brian.commandpannel.system.DisplayTopology
+import jr.brian.commandpannel.system.FocusedAppWatcher
 import jr.brian.commandpannel.system.KeyboardTile
 import jr.brian.commandpannel.system.MonetSeedSync
 import jr.brian.commandpannel.system.PerAppKeyboard
@@ -113,6 +114,8 @@ class AssistantService : Service() {
     private var replayPlayerWatch: Job? = null
     private lateinit var bdsa: BdsaDetector
     private lateinit var monetSeed: MonetSeedSync
+    /** Which app has focus, shared by the per-app features (#159); runs on standby too. */
+    private lateinit var focusedApps: FocusedAppWatcher
     /** Per-app keyboards (#157); runs on standby too, since it only touches the keyboard setting. */
     private lateinit var perAppKeyboard: PerAppKeyboard
     private lateinit var quickLaunchReturn: QuickLaunchReturnWatcher
@@ -343,8 +346,9 @@ class AssistantService : Service() {
         }
         bdsa = BdsaDetector(applicationContext, privileged)
         monetSeed = MonetSeedSync(applicationContext, scope)
-        perAppKeyboard = PerAppKeyboard(applicationContext, privileged, scope)
-        perAppKeyboard.setScreenOn(interactive)
+        focusedApps = FocusedAppWatcher(applicationContext, privileged, scope)
+        focusedApps.setScreenOn(interactive)
+        perAppKeyboard = PerAppKeyboard(applicationContext, focusedApps, scope)
         plugins = PanelPluginRegistry(applicationContext, scope)
         Prefs.of(applicationContext).let {
             navHiddenPlugins.value = PluginNavPrefs.parse(it.getString(PluginNavPrefs.KEY, null))
@@ -435,6 +439,7 @@ class AssistantService : Service() {
             monetSeed.start()
             // Also after initialize: puts back a keyboard a rule left (crash, kill, reboot), then watches.
             perAppKeyboard.start()
+            focusedApps.start()
             // Decide standby before touching the stock process or screen modes, so Command Panel never acts, even
             // briefly, while Better Dual Screen Assistant or the other build is in control (e.g. at boot).
             val inControl = withContext(Dispatchers.IO) {
@@ -483,6 +488,7 @@ class AssistantService : Service() {
         coexistence.onStop()
         monetSeed.stop()
         perAppKeyboard.stop()
+        focusedApps.stop()
         if (hardwareRunning) tapWaker.stop()
         runCatching { replay.disarm() }
         quickLaunchReturn.cancel()
@@ -646,7 +652,7 @@ class AssistantService : Service() {
     private fun onScreenPower(on: Boolean) {
         screenOff = !on
         repository.setScreenInteractive(on)
-        perAppKeyboard.setScreenOn(on)
+        focusedApps.setScreenOn(on)
         scope.launch(replayOps) {
             val action = if (on) replayPauseGate.onScreenOn(replayEnabled()) else replayPauseGate.onScreenOff(replay.isArmed)
             applyReplayPauseAction(action, if (on) "screen on" else "screen off")
