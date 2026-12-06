@@ -417,6 +417,21 @@
     <string name="settings_per_app_kb_picker_empty">No apps to show.</string>
     <string name="settings_per_app_kb_chooser_desc">Pick the keyboard to use while this app has focus. Only keyboards turned on in Android\'s keyboard settings are listed.</string>
     <string name="settings_per_app_kb_chooser_empty">No keyboards are turned on.</string>
+    <!-- Per-app: per-app refresh rate (#162) -->
+    <string name="settings_per_app_rr_header">Per-app refresh rate</string>
+    <string name="settings_per_app_rr_title">Refresh rate by app</string>
+    <string name="settings_per_app_rr_desc">Switch to 60 or 120 Hz while an app has focus, on either screen. Android has one refresh rate for both screens, so a rule changes both. Leaving the app puts your rate back. If you change the rate yourself while in the app, yours stays.</string>
+    <string name="settings_per_app_rr_switch">Switch refresh rate by app</string>
+    <string name="settings_per_app_rr_switch_desc">Follows the apps below. Off, your refresh rate stays as it is.</string>
+    <string name="settings_per_app_rr_no_root">Command Panel changes the refresh rate through root, which isn\'t available right now. Run the checks in Diagnostics.</string>
+    <string name="settings_per_app_rr_empty">No apps yet. Your refresh rate stays the same in every app.</string>
+    <string name="settings_per_app_rr_hz">%1$d Hz</string>
+    <string name="settings_per_app_rr_remove">Remove</string>
+    <string name="settings_per_app_rr_add">Add an app</string>
+    <string name="settings_per_app_rr_picker_title">Pick an app</string>
+    <string name="settings_per_app_rr_search">Search apps</string>
+    <string name="settings_per_app_rr_picker_empty">No apps to show.</string>
+    <string name="settings_per_app_rr_chooser_desc">Pick the refresh rate to use while this app has focus. It applies to both screens.</string>
     <string name="settings_clustertune_title">ClusterTune</string>
     <string name="settings_clustertune_desc">ClusterTune caps the Thor\'s CPU and GPU clocks with PServer or root, and keeps them as profiles. Command Panel can switch those profiles for you.</string>
     <string name="settings_clustertune_app_note">Its own app. Command Panel asks it for access once.</string>
@@ -1354,6 +1369,7 @@
     <string name="tour_builtin_body">All the looks that ship with Command Panel. Pick one to apply it to the overlay right away.</string>
     <string name="tour_keyboard_body">Get ThorKBM, the keyboard and trackpad app for the Thor, and choose whether the panel shows its nav bar button and Keyboard tile.</string>
     <string name="tour_per_app_body">Set things that change with the app you\'re using. Each card here follows the app that has focus.</string>
+    <string name="tour_per_app_rr_body">Pick 60 or 120 Hz for an app, and Command Panel switches to it while that app has focus, then puts your rate back when you leave.</string>
     <string name="tour_per_app_kb_body">Pick a keyboard for an app, and Command Panel switches to it while that app has focus, then puts yours back when you leave.</string>
     <string name="tour_thorkbm_body">Install ThorKBM here once and it keeps itself up to date. After that, the card shows which version you have, and Open starts it.</string>
     <string name="tour_clustertune_body">Use ClusterTune from the panel, if you have it: a tile to switch profiles, a page to tune limits, and settings for each game.</string>

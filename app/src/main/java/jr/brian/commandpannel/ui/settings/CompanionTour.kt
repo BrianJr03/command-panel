@@ -123,6 +123,8 @@ internal enum class TourSpot(val inPane: Boolean = true) {
     SWAP_SCREENS_EXCLUDED,
     /** Per-app's Per-app keyboard card (#157, moved from Keyboard in #160). */
     PER_APP_KEYBOARD,
+    /** Per-app's Per-app refresh rate card (#162). */
+    PER_APP_REFRESH,
     /** Tiles' Swap Screens row and Nav Bar's Swap screens button switch, where the Swap Screens card's links land. */
     SWAP_SCREENS_TILE, SWAP_SCREENS_NAV_BUTTON,
     OVERLAY_THEME, FOLLOW_LOOK, RGB_ACCENT,
@@ -252,6 +254,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
 
         sectionIntro(perApp, R.string.tour_per_app_body),
         TourStep(perApp, TourSpot.PER_APP_KEYBOARD, R.string.settings_per_app_kb_title, R.string.tour_per_app_kb_body),
+        TourStep(perApp, TourSpot.PER_APP_REFRESH, R.string.settings_per_app_rr_title, R.string.tour_per_app_rr_body),
 
         sectionIntro(clusterTune, R.string.tour_clustertune_body),
         TourStep(clusterTune, TourSpot.CLUSTERTUNE_SECTION, R.string.settings_clustertune_title, R.string.tour_clustertune_section_body),

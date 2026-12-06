@@ -77,6 +77,14 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun perAppRefreshRulesAreBackedUpButNotTheRestoreState() {
+        val rules = PerAppRefreshPrefs.encodeRules(mapOf("com.android.settings" to 60))
+        val kept = mapOf(PerAppRefreshPrefs.ENABLED to true, PerAppRefreshPrefs.RULES to rules)
+        val prefs = kept + mapOf(PerAppRefreshPrefs.RESTORE_POINT to "60:120", PerAppRefreshPrefs.LAST_SET to "60:60")
+        assertEquals(kept, SettingsBackup.decode(SettingsBackup.encode(prefs, "1.0")))
+    }
+
+    @Test
     fun onlyNamesExportWritesAreBackups() {
         assertTrue(SettingsBackup.isBackupName("command-panel-backup-20261121-134500.json"))
         // Planted files in the shared folder: shell metacharacters, spaces, other names, paths.

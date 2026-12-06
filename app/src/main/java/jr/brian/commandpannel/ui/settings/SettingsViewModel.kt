@@ -342,6 +342,9 @@ class SettingsViewModel @Inject constructor(
     /** Extras → Keyboard → Per-app keyboard (#157). */
     val perAppKeyboard = PerAppKeyboardModel(app, viewModelScope, prefs)
 
+    /** Extras → Per-app → Per-app refresh rate (#162). */
+    val perAppRefresh = PerAppRefreshModel(app, viewModelScope, prefs)
+
     private val _state = MutableStateFlow(load())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
@@ -1934,6 +1937,7 @@ class SettingsViewModel @Inject constructor(
         appDock.closePicker()
         swapExcluded.closePicker()
         perAppKeyboard.closeSubViews()
+        perAppRefresh.closeSubViews()
         clusterTuneApps.closeSubViews()
         _state.value = _state.value.copy(tourStep = 0, tourWhatsNew = whatsNew, appPickerOpen = false)
     }

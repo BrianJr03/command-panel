@@ -36,6 +36,8 @@ object SettingsBackup {
         SwapScreensPrefs.EXCLUDED,
         // Per-app keyboards (#157): the switch and the rules (not the restore state, which is this device's own).
         ImeRulesPrefs.ENABLED, ImeRulesPrefs.RULES,
+        // Per-app refresh rate (#162): the same, the switch and the rules.
+        PerAppRefreshPrefs.ENABLED, PerAppRefreshPrefs.RULES,
     ) + RailLayout.KEYS
 
     /** Serializes the exported prefs to JSON. Pure, so it is unit-tested. */

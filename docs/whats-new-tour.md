@@ -18,6 +18,10 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Where: Tiles section, tile picker (Keyboard, Keyboard Switcher, Replay Buffer, Replay Studio, ClusterTune, Swap Screens, Background image)
   - Spot: TILE_PICKER
   - Callout: Tiles with their own settings now take you there. Focus the tile and press right for its gear, or hold the tile with a finger.
+- **Per-app refresh rate** (#162)
+  - Where: Per-app section, Per-app refresh rate card (under Per-app keyboard)
+  - Spot: PER_APP_REFRESH
+  - Callout: Pick 60 or 120 Hz for an app, and Command Panel switches both screens to it while that app has focus, then puts your rate back when you leave.
 
 ## v0.17.1
 

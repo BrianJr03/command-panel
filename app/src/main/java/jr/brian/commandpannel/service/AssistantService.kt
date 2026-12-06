@@ -42,6 +42,7 @@ import jr.brian.commandpannel.system.FocusedAppWatcher
 import jr.brian.commandpannel.system.KeyboardTile
 import jr.brian.commandpannel.system.MonetSeedSync
 import jr.brian.commandpannel.system.PerAppKeyboard
+import jr.brian.commandpannel.system.PerAppRefresh
 import jr.brian.commandpannel.system.QuickSettingTileId
 import jr.brian.commandpannel.system.ReplayBufferController
 import jr.brian.commandpannel.system.ScreenModePlan
@@ -118,6 +119,8 @@ class AssistantService : Service() {
     private lateinit var focusedApps: FocusedAppWatcher
     /** Per-app keyboards (#157); runs on standby too, since it only touches the keyboard setting. */
     private lateinit var perAppKeyboard: PerAppKeyboard
+    /** Per-app refresh rate (#162); runs on standby too, like per-app keyboards. */
+    private lateinit var perAppRefresh: PerAppRefresh
     private lateinit var quickLaunchReturn: QuickLaunchReturnWatcher
     /** Installed Panel plugins (their nav buttons) and the session that hands them the bottom screen (#19). */
     private lateinit var plugins: PanelPluginRegistry
@@ -269,6 +272,13 @@ class AssistantService : Service() {
                 enabled = if (intent.hasExtra(EXTRA_ENABLE)) intent.getBooleanExtra(EXTRA_ENABLE, false) else null,
                 clear = intent.getBooleanExtra(EXTRA_CLEAR, false),
             )
+            // Per-app refresh rate (#162): the same, with `--es hz 60|120` for the rule.
+            ACTION_DEBUG_PER_APP_REFRESH -> if (BuildConfig.DEBUG) perAppRefresh.debug(
+                rulePackage = intent.getStringExtra(EXTRA_PACKAGE),
+                hz = intent.getStringExtra(EXTRA_HZ),
+                enabled = if (intent.hasExtra(EXTRA_ENABLE)) intent.getBooleanExtra(EXTRA_ENABLE, false) else null,
+                clear = intent.getBooleanExtra(EXTRA_CLEAR, false),
+            )
             // Simulated out of memory (#154), for scripts: `--es where capture` (default) fails the ring's next new
             // chunk while recording, `--es where save` fails the next save while it cuts its clip.
             ACTION_DEBUG_REPLAY_OOM -> if (BuildConfig.DEBUG) {
@@ -349,6 +359,7 @@ class AssistantService : Service() {
         focusedApps = FocusedAppWatcher(applicationContext, privileged, scope)
         focusedApps.setScreenOn(interactive)
         perAppKeyboard = PerAppKeyboard(applicationContext, focusedApps, scope)
+        perAppRefresh = PerAppRefresh(applicationContext, privileged, focusedApps, scope)
         plugins = PanelPluginRegistry(applicationContext, scope)
         Prefs.of(applicationContext).let {
             navHiddenPlugins.value = PluginNavPrefs.parse(it.getString(PluginNavPrefs.KEY, null))
@@ -439,6 +450,7 @@ class AssistantService : Service() {
             monetSeed.start()
             // Also after initialize: puts back a keyboard a rule left (crash, kill, reboot), then watches.
             perAppKeyboard.start()
+            perAppRefresh.start()
             focusedApps.start()
             // Decide standby before touching the stock process or screen modes, so Command Panel never acts, even
             // briefly, while Better Dual Screen Assistant or the other build is in control (e.g. at boot).
@@ -488,6 +500,7 @@ class AssistantService : Service() {
         coexistence.onStop()
         monetSeed.stop()
         perAppKeyboard.stop()
+        perAppRefresh.stop()
         focusedApps.stop()
         if (hardwareRunning) tapWaker.stop()
         runCatching { replay.disarm() }
@@ -894,6 +907,7 @@ class AssistantService : Service() {
             addAction(ACTION_DEBUG_SWAP_SCREENS_TILE)
             addAction(ACTION_DEBUG_KEYBOARD_SWITCHER_TILE)
             addAction(ACTION_DEBUG_PER_APP_KEYBOARD)
+            addAction(ACTION_DEBUG_PER_APP_REFRESH)
             addAction(ACTION_DEBUG_REPLAY_OOM)
         }
     }
@@ -1016,6 +1030,13 @@ class AssistantService : Service() {
         const val EXTRA_PACKAGE = "pkg"
         const val EXTRA_IME = "ime"
         const val EXTRA_CLEAR = "clear"
+        /**
+         * Debug builds only (#162): [EXTRA_PACKAGE] with [EXTRA_HZ] (60 or 120) sets that app's rule (no or another
+         * [EXTRA_HZ] removes it), [EXTRA_ENABLE] turns per-app refresh rate on or off, [EXTRA_CLEAR] removes every
+         * rule. Then logs, tag `RefreshRules`, `debug: enabled=... rules=... current=... restore=... lastSet=...`.
+         */
+        const val ACTION_DEBUG_PER_APP_REFRESH = "jr.brian.commandpannel.action.DEBUG_PER_APP_REFRESH"
+        const val EXTRA_HZ = "hz"
         /**
          * Debug only (#154): simulates the Replay Buffer running out of memory. [EXTRA_WHERE] `capture` (default) or
          * `save`. Logs `debug replay oom armed: <where>`.
