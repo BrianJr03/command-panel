@@ -56,6 +56,19 @@ class WhatsNewTourTest {
     @Test
     fun `the pinned tour covers its notes`() {
         val steps = whatsNewTourFor(WHATS_NEW_TOUR_VERSION)!!
+        // Intro, Per-app keyboard and refresh rate, the tile gear, the Keyboard Switcher tile (text only), done.
+        assertEquals(6, steps.size)
+        val perApp = steps.filter { it.section == SettingsCategory.PER_APP }
+        assertEquals(listOf(TourSpot.PER_APP_KEYBOARD, TourSpot.PER_APP_REFRESH), perApp.map { it.spot })
+        val gear = steps.single { it.spot == TourSpot.TILE_PICKER }
+        assertEquals(SettingsCategory.QUICK_TOGGLES, gear.section)
+        val switcher = steps.single { it.titleRes == R.string.tile_name_keyboard_switcher }
+        assertNull(switcher.spot)
+    }
+
+    @Test
+    fun `the 0_17_1 tour still covers its notes`() {
+        val steps = whatsNewTourFor("0.17.1")!!
         // Intro, Replay Buffer's sharper clips, frame rate and fill status, fixes, done.
         assertEquals(6, steps.size)
         val replay = steps.filter { it.spot == TourSpot.REPLAY }

@@ -6,6 +6,8 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
 
 ## Unreleased
 
+## v0.18.0
+
 - **Keyboard Switcher tile** (#156)
   - Where: Panel > Tiles, tile picker (Tools: Keyboard Switcher), then panel: the Keyboard Switcher tile
   - Spot: none
@@ -15,7 +17,7 @@ The steps live in `WHATS_NEW_TOURS` (`ui/settings/CompanionTour.kt`), keyed by `
   - Spot: PER_APP_KEYBOARD
   - Callout: Pick a keyboard for an app, and Command Panel switches to it while that app has focus, then puts yours back when you leave.
 - **Jump to a tile's settings** (#158)
-  - Where: Tiles section, tile picker (Keyboard, Keyboard Switcher, Replay Buffer, Replay Studio, ClusterTune, Swap Screens, Background image)
+  - Where: Tiles section, tile picker (ThorKBM, Keyboard Switcher, Replay Buffer, Replay Studio, ClusterTune, Swap Screens, Background image)
   - Spot: TILE_PICKER
   - Callout: Tiles with their own settings now take you there. Focus the tile and press right for its gear, or hold the tile with a finger.
 - **Per-app refresh rate** (#162)

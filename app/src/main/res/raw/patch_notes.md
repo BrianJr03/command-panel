@@ -1,21 +1,20 @@
-## Command Panel v0.17.1
+## Command Panel v0.18.0
 
-A Replay Buffer upgrade: 60 FPS clips, sharper quality, and clips that always cover the length you pick.
+Per-app rules: Command Panel can now switch your keyboard and refresh rate for each app.
 
 ### New
-- **60 FPS Replay Buffer.** Pick 30 or 60 FPS under Frame rate on Replay Buffer's Capture card. 60 FPS is smoother but uses more memory, storage and battery.
-- **See when Replay Buffer is ready.** After you turn it on, a message tells you when it will be ready, and the Capture card counts up the seconds ready to save. Save early and it tells you how long until full-length clips.
+- **Per-app section.** A new Per-app section in the companion, under Extras, for rules that follow the app you're using.
+- **Per-app keyboard.** Pick a keyboard for an app. Command Panel switches to it while that app has focus, on either screen, and puts yours back when you leave. If you change the keyboard yourself in that app, yours stays.
+- **Per-app refresh rate.** Pick 60 or 120 Hz for an app. Command Panel switches to it while that app has focus and puts your rate back when you leave. If you change the rate yourself in that app, yours stays. It changes both screens, since Android has one refresh rate for both.
+- **Keyboard Switcher tile.** A new panel tile that switches to your next keyboard with each tap and shows the keyboard you're using.
+- **Jump to a tile's settings.** In Tiles, a tile with its own settings shows a gear when it has focus. Press right to reach it, or hold the tile with a finger, to jump to its settings.
 
-### Fixes
-- **Sharper replay clips.** Clips now reach the full quality of your Quality setting at a steady frame rate, instead of coming out soft or choppy.
-- **Saving works on a still screen.** Saving a clip no longer fails when nothing on screen is moving.
-- **Clips match the length you pick.** A 90 second window now saves 90 seconds, even on Both screens at High quality.
-- **No crash when memory runs low.** If memory runs out, Replay Buffer turns itself off and tells you why instead of closing Command Panel. A save that runs out of memory says so, and the buffer keeps running.
-- **Replay Buffer switch stays in sync.** Turning Replay Buffer on or off from the panel tile now updates the switch in the companion.
+### Changes
+- **The Keyboard tile is now called ThorKBM,** so it's easy to tell apart from Keyboard Switcher.
 
-See the [v0.17.0 notes](https://github.com/BrianJr03/command-panel/releases/tag/v0.17.0) for the previous release.
+See the [v0.17.1 notes](https://github.com/BrianJr03/command-panel/releases/tag/v0.17.1) for the previous release.
 
-> **About `tcp-sc-0.17.1.apk`:** an optional helper app, TCP SC. It's a shortcut for Replay Buffer: open it from a home screen shortcut, a gesture app or an app like Back Button Hero to save a clip. You only need it for that, and Command Panel can install it for you from its Replay Buffer section. If you install it by hand, install it after Command Panel.
+> **About `tcp-sc-0.18.0.apk`:** an optional helper app, TCP SC. It's a shortcut for Replay Buffer: open it from a home screen shortcut, a gesture app or an app like Back Button Hero to save a clip. You only need it for that, and Command Panel can install it for you from its Replay Buffer section. If you install it by hand, install it after Command Panel.
 
 ---
 *Licensed under the GPL v3. Bundles OFL fonts (see THIRD_PARTY_NOTICES); AYN's icons are loaded from the stock app on your device, not shipped.*

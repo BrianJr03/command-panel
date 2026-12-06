@@ -277,7 +277,7 @@ internal val TOUR_STEPS: List<TourStep> = run {
  * The version the newest what's-new tour belongs to, pinned at "ship it" to the release that brought those changes.
  * The next release's tour goes under its own key. Pinned to the shipped v0.17.1.
  */
-internal const val WHATS_NEW_TOUR_VERSION = "0.17.1"
+internal const val WHATS_NEW_TOUR_VERSION = "0.18.0"
 
 /** The opening step of a what's-new tour: "What's new in <version>", with no section or spotlight. */
 private fun whatsNewIntro(version: String) =
@@ -294,6 +294,15 @@ private val whatsNewDone = TourStep(null, null, R.string.tour_whats_new_done_tit
 internal val WHATS_NEW_TOURS: Map<String, List<TourStep>> = mapOf(
     WHATS_NEW_TOUR_VERSION to listOf(
         whatsNewIntro(WHATS_NEW_TOUR_VERSION),
+        // Per-app rules (#157, #160, #162), the tile gear (#158), then the panel-only Keyboard Switcher tile (#156).
+        TourStep(SettingsCategory.PER_APP, TourSpot.PER_APP_KEYBOARD, R.string.settings_per_app_kb_header, R.string.tour_per_app_kb_body),
+        TourStep(SettingsCategory.PER_APP, TourSpot.PER_APP_REFRESH, R.string.settings_per_app_rr_header, R.string.tour_per_app_rr_body),
+        TourStep(SettingsCategory.QUICK_TOGGLES, TourSpot.TILE_PICKER, R.string.tour_new_tile_gear_title, R.string.tour_new_tile_gear_body),
+        TourStep(null, null, R.string.tile_name_keyboard_switcher, R.string.tour_new_keyboard_switcher_body),
+        whatsNewDone,
+    ),
+    "0.17.1" to listOf(
+        whatsNewIntro("0.17.1"),
         // Replay Buffer: sharper, full-length clips (#150, #152), the frame rate (#93) and fill status (#153).
         TourStep(SettingsCategory.REPLAY, TourSpot.REPLAY, R.string.tour_new_replay_quality_title, R.string.tour_new_replay_quality_body),
         TourStep(SettingsCategory.REPLAY, TourSpot.REPLAY, R.string.settings_replay_fps_title, R.string.tour_new_replay_fps_body),
