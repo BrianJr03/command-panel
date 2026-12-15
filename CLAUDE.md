@@ -18,14 +18,14 @@ Global rules in `~/.claude/CLAUDE.md` apply. Project procedures are skills in `.
 
 ## ThorKBM (sister repo)
 
-- ThorKBM is part of this project: the on-screen keyboard and trackpad for the Thor's lower screen, and the first Command Panel add-on (panel plugin). GitHub `BrianJr03/Thor-Ergo-Android`, local `~/Desktop/Projects/ThorKBM`. App id `jr.brian.thorkbm` (debug `.debug`), its own releases (`ThorKBM-v<version>.apk`) and in-app updater.
+- ThorKBM is part of this project: the on-screen keyboard and trackpad for the Thor's lower screen, and the first Command Panel add-on (panel plugin). GitHub `BrianJr03/Thor-Ergo-Android`, sibling clone `../ThorKBM`. App id `jr.brian.thorkbm` (debug `.debug`), its own releases (`ThorKBM-v<version>.apk`) and in-app updater.
 - The squad works in both repos and its tickets follow the same flow. Read its `CLAUDE.md` and `docs/ARCHITECTURE.md` before changing it.
 - It is signed with a different key (`thor-ergo`), so Command Panel's signature permissions don't cover it. Never re-sign it with Command Panel's key.
 - Cross-repo changes (e.g. the panel plugin contract) land in both repos; say in each ticket which side it covers and which version of the other it needs.
 
 ## Promo videos
 
-Videos live in the private repo `BrianJr03/command-panel-reveal` (`~/Desktop/Projects/command-panel-reveal`). Read its `CLAUDE.md` before starting a new one (Audrea's territory).
+Videos live in the private repo `BrianJr03/command-panel-reveal` (sibling clone `../command-panel-reveal`). Read its `CLAUDE.md` before starting a new one (Audrea's territory).
 
 ## What's new tour notes
 

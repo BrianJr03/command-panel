@@ -61,7 +61,7 @@ No device connected: say so, keep the APK path in the report, and install when i
 
 ## 9. Check ThorKBM
 
-In `~/Desktop/Projects/ThorKBM`, look for uncommitted work, local commits not on `origin/main`, and commits since its last tag (`git -C ~/Desktop/Projects/ThorKBM log $(git -C ~/Desktop/Projects/ThorKBM describe --tags --abbrev=0)..origin/main`). If anything needs a push or release, say what and ask whether to ship ThorKBM too, using ThorKBM's own `ship-it` skill. Mention it in the report even when nothing is pending.
+In `../ThorKBM`, look for uncommitted work, local commits not on `origin/main`, and commits since its last tag (`git -C ../ThorKBM log $(git -C ../ThorKBM describe --tags --abbrev=0)..origin/main`). If anything needs a push or release, say what and ask whether to ship ThorKBM too, using ThorKBM's own `ship-it` skill. Mention it in the report even when nothing is pending.
 
 ## Never
 
