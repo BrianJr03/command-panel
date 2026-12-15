@@ -306,7 +306,7 @@ Rows marked "untested" are inferences from the code, not something tried on the 
 ## 10. Probe results (measured, 2026-11-16)
 
 Ran a throwaway user app (`jr.brian.thorprobe`, uid 10255, non-system, non-platform-signed; source in
-`../thor-probe/`, full log in `device/probe-report.txt`). Headline: **`PServerBinder` gives a normal app a root
+`../other/thor-probe/`, full log in `device/probe-report.txt`). Headline: **`PServerBinder` gives a normal app a root
 shell** — `id` through it reports `uid=0(root) … context=u:r:pservice:s0`, and SELinux `getenforce` = **Permissive**.
 That one fact means a user-app clone can reach everything the stock app does.
 
