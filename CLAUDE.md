@@ -1,6 +1,6 @@
 # Command Panel
 
-Global rules in `~/.claude/CLAUDE.md` apply. Project procedures are skills in `.claude/skills/`: `ship-it`, `hotfix-it`, `fix-now`. "New issue" uses the global `draft-ticket` skill with the board details below.
+Global rules in `~/.claude/CLAUDE.md` apply. Release commands (`ship-it`, `hotfix-it`, `install-release`) are global skills driven by the `## Release` block below and `.claude/release.md`. Project skill: `fix-now`. "New issue" uses the global `draft-ticket` skill with the board details below.
 
 ## UI strings
 
@@ -42,6 +42,16 @@ Every release gets a short "what's new" tour (the **Tour** button next to "Got i
 - Panel-only changes (bottom-screen overlay) get `Spot: none` and a callout that says where to find it.
 - If a later change replaces or removes something already noted, edit or delete that entry.
 - `ship-it` turns `## Unreleased` into the version's tour steps.
+
+## Release
+
+- Ships from: `main`, directly (no `dev`, no PRs). Full procedures for ship it and hotfix it: `.claude/release.md`.
+- Cut: `build-release.yml` workflow dispatch (`create_release=true`, `release_tag=v<versionName>`, `release_name="Command Panel v<versionName>"`).
+- Version: `versionName` / `versionCode` (default +1) in `app/build.gradle.kts`.
+- Build check: `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest`.
+- Hotfix: workflow upload mode (`create_release=false`, `release_tag=v<versionName>`), adds `### Fixes` lines to the release notes. The release must equal `versionName`.
+- Install: app id `jr.brian.commandpannel` (debug `.debug`). After every ship, install the shipped asset `command-panel-<versionName>.apk` from the GitHub release.
+- Sister repo: ThorKBM (`../ThorKBM`), checked at every ship.
 
 ## Release notes
 
